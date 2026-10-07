@@ -21,6 +21,11 @@ package org.drools.base.reteoo.sequencing.signalprocessors;
 import org.drools.base.base.ValueResolver;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.LongBiPredicate;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
+import org.drools.base.time.Job;
+import org.drools.base.time.JobContext;
+import org.drools.base.time.JobHandle;
+import org.drools.base.time.Trigger;
+import org.drools.base.time.impl.Timer;
 
 public class LogicGate extends SignalProcessor {
     protected long allMatched;
@@ -42,6 +47,8 @@ public class LogicGate extends SignalProcessor {
     private boolean statusCanRevert;
 
     private static final LogicGate[] EMPTY_INPUT_GATES = new LogicGate[0];
+
+    private PropagationTimer propagationTimer;
 
     public LogicGate(LongBiPredicate predicate, int gateIndex, int[] filterIndexes, int[] signalAdapterIndexes, int nbrOfInputGates) {
         this.predicate = predicate;
@@ -67,8 +74,16 @@ public class LogicGate extends SignalProcessor {
         this.statusCanRevert = statusCanRevert;
     }
 
+    public int getGateIndex() {
+        return gateIndex;
+    }
+
     public boolean isStatusCanRevert() {
         return statusCanRevert;
+    }
+
+    public void setPropagationTimer(PropagationTimer propagationTimer) {
+        this.propagationTimer = propagationTimer;
     }
 
     public int[] getSignalAdapterIndexes() {
@@ -101,7 +116,11 @@ public class LogicGate extends SignalProcessor {
 
         if (matched && !memory.isLogicGateMatched(gateIndex)) {
             memory.setLogicGateMatched(gateIndex, true);
-            propagate(memory, valueResolver);
+            if (propagationTimer != null) {
+                propagationTimer.matched(memory, valueResolver);
+            } else {
+                propagate(memory, valueResolver);
+            }
         } else if (!matched && statusCanRevert) {
             if (memory.isLogicGateMatched(gateIndex)) {
                 // Gate was previously MATCHED and is now reverting.
@@ -163,7 +182,13 @@ public class LogicGate extends SignalProcessor {
         }
         if (!memory.isLogicGateMatched(gateIndex) && predicate.test(memory.getLogicGateMemory()[gateIndex], allMatched)) {
             memory.setLogicGateMatched(gateIndex, true);
-            propagate(memory, valueResolver);
+            if (propagationTimer != null) {
+                propagationTimer.matched(memory, valueResolver);
+            } else {
+                propagate(memory, valueResolver);
+            }
+        } else if (propagationTimer != null) {
+            propagationTimer.activated(memory, valueResolver);
         }
     }
 
@@ -171,8 +196,149 @@ public class LogicGate extends SignalProcessor {
         for (int i = 0; i < filterIndexes.length; i++) {
             memory.deactivateSignalAdapter(filterIndexes[i], signalAdapterIndexes[i]);
         }
+        if (propagationTimer != null) {
+            propagationTimer.failed(memory, valueResolver);
+        }
 
         memory.resetLogicGateMemory(gateIndex, valueResolver);
+    }
+
+    /**
+     * Timer attached to a gate that fires when the gate has been activated but not yet
+     * matched within a deadline.  Used to implement {@code within(Duration, step)}.
+     */
+    public interface PropagationTimer {
+        /** Called when the gate activates (step becomes active). */
+        default void activated(SequenceMemory memory, ValueResolver valueResolver) {}
+
+        /** Called when the gate matches (step fires). */
+        default void matched(SequenceMemory memory, ValueResolver valueResolver) {
+            // default: propagate immediately
+        }
+
+        /** Called when the gate deactivates without having matched (timeout or step reset). */
+        default void failed(SequenceMemory memory, ValueResolver valueResolver) {}
+    }
+
+    /**
+     * A {@link PropagationTimer} that schedules a timeout job when the gate activates.
+     * If the gate matches before the deadline, the job is cancelled.
+     * If the deadline fires first, the sequence fails.
+     */
+    public static class TimeoutTimer implements PropagationTimer {
+        private final LogicGate gate;
+        private final Timer     timer;
+
+        public TimeoutTimer(LogicGate gate, Timer timer) {
+            this.gate  = gate;
+            this.timer = timer;
+        }
+
+        @Override
+        public void activated(SequenceMemory memory, ValueResolver valueResolver) {
+            Trigger trigger = timer.createTrigger(valueResolver.getTimerService().getCurrentTime(), null, null);
+            LogicGateTimerJobContext ctx = new LogicGateTimerJobContext(valueResolver, gate, memory);
+            JobHandle jobHandle = valueResolver.getTimerService().scheduleJob(LogicGateJob.getInstance(), ctx, trigger);
+            memory.setJobHandle(gate.getGateIndex(), jobHandle);
+        }
+
+        @Override
+        public void matched(SequenceMemory memory, ValueResolver valueResolver) {
+            memory.cancelJobHandle(gate.getGateIndex(), valueResolver);
+            gate.propagate(memory, valueResolver);
+        }
+
+        @Override
+        public void failed(SequenceMemory memory, ValueResolver valueResolver) {
+            memory.cancelJobHandle(gate.getGateIndex(), valueResolver);
+        }
+    }
+
+    /**
+     * The job executed by the timer service when a per-step timeout fires.
+     */
+    public static class LogicGateJob implements Job {
+        private static final LogicGateJob INSTANCE = new LogicGateJob();
+
+        public static LogicGateJob getInstance() {
+            return INSTANCE;
+        }
+
+        @Override
+        public void execute(JobContext ctx) {
+            LogicGateTimerJobContext timerJobCtx = (LogicGateTimerJobContext) ctx;
+            ValueResolver valueResolver = timerJobCtx.getValueResolver();
+            valueResolver.addTimerAction(new LogicGateTimerAction(timerJobCtx));
+        }
+    }
+
+    /**
+     * Context passed to the {@link LogicGateJob} when a per-step timeout is scheduled.
+     */
+    public static class LogicGateTimerJobContext implements JobContext {
+        private static final long serialVersionUID = 1L;
+
+        private       JobHandle     jobHandle;
+        private final ValueResolver valueResolver;
+        private final LogicGate     gate;
+        private final SequenceMemory sequenceMemory;
+
+        public LogicGateTimerJobContext(ValueResolver valueResolver,
+                                        LogicGate gate, SequenceMemory sequenceMemory) {
+            this.valueResolver  = valueResolver;
+            this.gate           = gate;
+            this.sequenceMemory = sequenceMemory;
+        }
+
+        @Override
+        public JobHandle getJobHandle() {
+            return jobHandle;
+        }
+
+        @Override
+        public ValueResolver getValueResolver() {
+            return valueResolver;
+        }
+
+        @Override
+        public void setJobHandle(JobHandle jobHandle) {
+            this.jobHandle = jobHandle;
+        }
+
+        public LogicGate getGate() {
+            return gate;
+        }
+
+        public SequenceMemory getSequenceMemory() {
+            return sequenceMemory;
+        }
+    }
+
+    /**
+     * Action executed on the session thread when a per-step timeout fires.
+     */
+    public static class LogicGateTimerAction implements ValueResolver.TimerAction {
+
+        private final LogicGateTimerJobContext jobCtx;
+
+        public LogicGateTimerAction(LogicGateTimerJobContext jobCtx) {
+            this.jobCtx = jobCtx;
+        }
+
+        @Override
+        public void execute(ValueResolver valueResolver) {
+            LogicGate gate = jobCtx.getGate();
+            SequenceMemory sequenceMemory = jobCtx.getSequenceMemory();
+
+            // Clear the handle first — the job is firing, not being cancelled.
+            sequenceMemory.clearJobHandle(gate.getGateIndex());
+
+            // Match-monotonicity: if the gate already matched (step advanced), do nothing.
+            if (!sequenceMemory.isLogicGateMatched(gate.getGateIndex())) {
+                // Timeout: fail the sequence silently.
+                sequenceMemory.getSequence().fail(sequenceMemory, valueResolver);
+            }
+        }
     }
 
 }
