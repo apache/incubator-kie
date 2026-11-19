@@ -25,19 +25,18 @@ import org.kie.kogito.jobs.service.model.JobDetails;
 import org.kie.kogito.process.Process;
 import org.kie.kogito.process.ProcessInstance;
 import org.kie.kogito.process.Processes;
-import org.kie.kogito.services.uow.UnitOfWorkExecutor;
-import org.kie.kogito.uow.UnitOfWorkManager;
+import org.kie.kogito.uow.UnitOfWorkExecutor;
 
 public class ProcessJobExecutor implements JobExecutor {
     public static final String SIGNAL = "timerTriggered";
 
     private Processes processes;
 
-    private UnitOfWorkManager uom;
+    private final UnitOfWorkExecutor executor;
 
-    public ProcessJobExecutor(Processes processes, UnitOfWorkManager unitOfWorkManager) {
+    public ProcessJobExecutor(Processes processes, UnitOfWorkExecutor executor) {
         this.processes = processes;
-        this.uom = unitOfWorkManager;
+        this.executor = executor;
     }
 
     @Override
@@ -49,7 +48,7 @@ public class ProcessJobExecutor implements JobExecutor {
     public void execute(JobDetails jobDetails) {
         ProcessJobDescription processJobDescription = (ProcessJobDescription) JobDetailsHelper.extractJobDescription(jobDetails);
 
-        UnitOfWorkExecutor.executeInUnitOfWork(uom, () -> {
+        executor.execute(() -> {
             Process processDefinition = processes.processById(processJobDescription.processId());
             if (processDefinition == null) {
                 return null;

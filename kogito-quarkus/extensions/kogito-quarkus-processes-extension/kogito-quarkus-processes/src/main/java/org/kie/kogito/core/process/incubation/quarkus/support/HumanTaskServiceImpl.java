@@ -52,7 +52,6 @@ import org.kie.kogito.process.Process;
 import org.kie.kogito.process.ProcessService;
 import org.kie.kogito.process.Processes;
 import org.kie.kogito.process.WorkItem;
-import org.kie.kogito.services.uow.UnitOfWorkExecutor;
 
 class HumanTaskServiceImpl implements HumanTaskService {
 
@@ -190,8 +189,8 @@ class HumanTaskServiceImpl implements HumanTaskService {
 
         Map<String, Object> map = dataContext.as(MapDataContext.class).toMap();
 
-        Map<String, Object> result = UnitOfWorkExecutor.executeInUnitOfWork(
-                application.unitOfWorkManager(), () -> process
+        Map<String, Object> result = application.unitOfWorkExecutor().execute(
+                () -> process
                         .instances()
                         .findById(processInstanceIdString)
                         .map(pi -> {

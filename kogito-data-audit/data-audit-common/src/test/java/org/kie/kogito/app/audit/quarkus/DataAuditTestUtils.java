@@ -24,6 +24,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.kie.kogito.event.job.JobInstanceDataEvent;
 import org.kie.kogito.event.process.ProcessInstanceDataEvent;
@@ -60,6 +61,12 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 public class DataAuditTestUtils {
 
     public static final String ADDONS = "jobs-management,prometheus-monitoring,process-management";
+
+    private static final AtomicLong LAST_EVENT_TIME = new AtomicLong(System.currentTimeMillis());
+
+    public static Date nextDate() {
+        return new Date(LAST_EVENT_TIME.updateAndGet(prev -> Math.max(System.currentTimeMillis(), prev + 10)));
+    }
 
     private static String toURIEndpoint(String processId) {
         return URI.create("http://localhost:8080/" + processId).toString();
@@ -196,7 +203,7 @@ public class DataAuditTestUtils {
                 .processType(processType)
                 .processVersion(processVersion)
                 .processName(UUID.randomUUID().toString())
-                .eventDate(new Date())
+                .eventDate(nextDate())
                 .state(status)
                 .businessKey("BusinessKey" + processInstanceId)
                 .roles("admin", "role2")
@@ -240,7 +247,7 @@ public class DataAuditTestUtils {
                 .processType(processType)
                 .processVersion(processVersion)
                 .processName(UUID.randomUUID().toString())
-                .eventDate(new Date())
+                .eventDate(nextDate())
                 .state(status)
                 .businessKey("BusinessKey" + processInstanceId)
                 .roles("admin", "role2")
@@ -280,7 +287,7 @@ public class DataAuditTestUtils {
                 .processType(event.getData().getProcessType())
                 .processVersion(event.getData().getProcessVersion())
                 .processName(event.getData().getProcessName())
-                .eventDate(new Date())
+                .eventDate(nextDate())
                 .state(status)
                 .businessKey(event.getData().getBusinessKey())
                 .roles("admin")
@@ -306,7 +313,7 @@ public class DataAuditTestUtils {
                 .processInstanceId(pEvent.getData().getProcessInstanceId())
                 .processId(pEvent.getData().getProcessId())
                 .processVersion(pEvent.getData().getProcessVersion())
-                .eventDate(new Date())
+                .eventDate(nextDate())
                 .eventUser(identity)
                 .eventType(eventType)
                 .nodeName(nodeName)
@@ -331,7 +338,7 @@ public class DataAuditTestUtils {
             String variableId, String variableName, Object variableValue, String identity) {
 
         ProcessInstanceVariableEventBody body = ProcessInstanceVariableEventBody.create()
-                .eventDate(new Date())
+                .eventDate(nextDate())
                 .eventUser(identity)
                 .processId(pEvent.getData().getProcessId())
                 .processVersion(pEvent.getData().getProcessVersion())
@@ -356,7 +363,7 @@ public class DataAuditTestUtils {
             String nodeDefintionId, String nodeInstanceId, String errorMessage, String identity) {
 
         ProcessInstanceErrorEventBody body = ProcessInstanceErrorEventBody.create()
-                .eventDate(new Date())
+                .eventDate(nextDate())
                 .eventUser(identity)
                 .processId(pEvent.getData().getProcessId())
                 .processVersion(pEvent.getData().getProcessVersion())
@@ -401,7 +408,7 @@ public class DataAuditTestUtils {
 
         UserTaskInstanceStateEventBody body = UserTaskInstanceStateEventBody.create()
                 .eventUser(eventUser)
-                .eventDate(new Date())
+                .eventDate(nextDate())
                 .userTaskDefinitionId(userTaskDefinitionId)
                 .userTaskInstanceId(userTaskInstanceId)
                 .userTaskName(userTaskName)
@@ -446,7 +453,7 @@ public class DataAuditTestUtils {
 
         UserTaskInstanceStateEventBody body = UserTaskInstanceStateEventBody.create()
                 .eventUser(eventUser)
-                .eventDate(new Date())
+                .eventDate(nextDate())
                 .userTaskDefinitionId(userTaskDefinitionId)
                 .userTaskInstanceId(userTaskInstanceId)
                 .userTaskName(userTaskName)
@@ -486,7 +493,7 @@ public class DataAuditTestUtils {
 
         UserTaskInstanceVariableEventBody body = UserTaskInstanceVariableEventBody.create()
                 .eventUser(eventUser)
-                .eventDate(new Date())
+                .eventDate(nextDate())
                 .userTaskDefinitionId(pEvent.getData().getUserTaskDefinitionId())
                 .userTaskInstanceId(pEvent.getData().getUserTaskInstanceId())
                 .userTaskName(pEvent.getData().getUserTaskName())
@@ -511,7 +518,7 @@ public class DataAuditTestUtils {
 
         UserTaskInstanceAssignmentEventBody body = UserTaskInstanceAssignmentEventBody.create()
                 .eventUser(eventUser)
-                .eventDate(new Date())
+                .eventDate(nextDate())
                 .userTaskDefinitionId(pEvent.getData().getUserTaskDefinitionId())
                 .userTaskInstanceId(pEvent.getData().getUserTaskInstanceId())
                 .userTaskName(pEvent.getData().getUserTaskName())
@@ -534,7 +541,7 @@ public class DataAuditTestUtils {
 
         UserTaskInstanceAttachmentEventBody body = UserTaskInstanceAttachmentEventBody.create()
                 .eventUser(eventUser)
-                .eventDate(new Date())
+                .eventDate(nextDate())
                 .userTaskDefinitionId(pEvent.getData().getUserTaskDefinitionId())
                 .userTaskInstanceId(pEvent.getData().getUserTaskInstanceId())
                 .userTaskName(pEvent.getData().getUserTaskName())
@@ -558,7 +565,7 @@ public class DataAuditTestUtils {
 
         UserTaskInstanceDeadlineEventBody body = UserTaskInstanceDeadlineEventBody.create()
                 .eventUser(eventUser)
-                .eventDate(new Date())
+                .eventDate(nextDate())
                 .userTaskDefinitionId(pEvent.getData().getUserTaskDefinitionId())
                 .userTaskInstanceId(pEvent.getData().getUserTaskInstanceId())
                 .userTaskName(pEvent.getData().getUserTaskName())
@@ -581,7 +588,7 @@ public class DataAuditTestUtils {
 
         UserTaskInstanceCommentEventBody body = UserTaskInstanceCommentEventBody.create()
                 .eventUser(eventUser)
-                .eventDate(new Date())
+                .eventDate(nextDate())
                 .userTaskDefinitionId(pEvent.getData().getUserTaskDefinitionId())
                 .userTaskInstanceId(pEvent.getData().getUserTaskInstanceId())
                 .userTaskName(pEvent.getData().getUserTaskName())

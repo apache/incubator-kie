@@ -22,8 +22,7 @@ import org.kie.kogito.app.jobs.api.JobExecutor;
 import org.kie.kogito.app.jobs.impl.JobDetailsHelper;
 import org.kie.kogito.jobs.descriptors.UserTaskInstanceJobDescription;
 import org.kie.kogito.jobs.service.model.JobDetails;
-import org.kie.kogito.services.uow.UnitOfWorkExecutor;
-import org.kie.kogito.uow.UnitOfWorkManager;
+import org.kie.kogito.uow.UnitOfWorkExecutor;
 import org.kie.kogito.usertask.UserTaskInstance;
 import org.kie.kogito.usertask.UserTasks;
 
@@ -32,11 +31,11 @@ public class UserTaskInstanceJobExecutor implements JobExecutor {
 
     private UserTasks userTasks;
 
-    private UnitOfWorkManager uom;
+    private final UnitOfWorkExecutor executor;
 
-    public UserTaskInstanceJobExecutor(UserTasks userTasks, UnitOfWorkManager unitOfWorkManager) {
+    public UserTaskInstanceJobExecutor(UserTasks userTasks, UnitOfWorkExecutor executor) {
         this.userTasks = userTasks;
-        this.uom = unitOfWorkManager;
+        this.executor = executor;
     }
 
     @Override
@@ -49,7 +48,7 @@ public class UserTaskInstanceJobExecutor implements JobExecutor {
     public void execute(JobDetails jobDetails) {
         UserTaskInstanceJobDescription userTaskInstanceJobDescription = (UserTaskInstanceJobDescription) JobDetailsHelper.extractJobDescription(jobDetails);
 
-        UnitOfWorkExecutor.executeInUnitOfWork(uom, () -> {
+        executor.execute(() -> {
             UserTaskInstance userTaskInstance = userTasks.instances().findById(userTaskInstanceJobDescription.userTaskInstanceId()).get();
             userTaskInstance.trigger(userTaskInstanceJobDescription);
             return null;

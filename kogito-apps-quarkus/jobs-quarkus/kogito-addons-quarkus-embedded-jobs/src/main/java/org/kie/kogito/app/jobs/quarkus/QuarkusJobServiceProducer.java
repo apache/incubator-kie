@@ -27,7 +27,7 @@ import org.kie.kogito.app.jobs.spi.JobStore;
 import org.kie.kogito.app.jobs.spi.memory.MemoryJobContextFactory;
 import org.kie.kogito.app.jobs.spi.memory.MemoryJobStore;
 import org.kie.kogito.process.Processes;
-import org.kie.kogito.uow.UnitOfWorkManager;
+import org.kie.kogito.uow.UnitOfWorkExecutor;
 import org.kie.kogito.usertask.UserTasks;
 
 import io.quarkus.arc.DefaultBean;
@@ -47,7 +47,7 @@ public class QuarkusJobServiceProducer {
     Instance<UserTasks> userTasks;
 
     @Inject
-    UnitOfWorkManager unitOfWorkManager;
+    UnitOfWorkExecutor unitOfWorkExecutor;
 
     @Produces
     @DefaultBean
@@ -64,7 +64,7 @@ public class QuarkusJobServiceProducer {
     @Produces
     public JobExecutor produceExecutors() {
         if (processes.isResolvable()) {
-            return new ProcessJobExecutor(processes.get(), unitOfWorkManager);
+            return new ProcessJobExecutor(processes.get(), unitOfWorkExecutor);
         }
 
         return new QuarkusEmptyJobExecutor();
@@ -73,7 +73,7 @@ public class QuarkusJobServiceProducer {
     @Produces
     public JobExecutor produceUserTaskExecutor() {
         if (userTasks.isResolvable()) {
-            return new UserTaskInstanceJobExecutor(userTasks.get(), unitOfWorkManager);
+            return new UserTaskInstanceJobExecutor(userTasks.get(), unitOfWorkExecutor);
         }
         return new QuarkusEmptyJobExecutor();
     }
@@ -81,7 +81,7 @@ public class QuarkusJobServiceProducer {
     @Produces
     public JobExecutor produceProcessInstanceExecutors() {
         if (processes.isResolvable()) {
-            return new ProcessInstanceJobExecutor(processes.get(), unitOfWorkManager);
+            return new ProcessInstanceJobExecutor(processes.get(), unitOfWorkExecutor);
         }
 
         return new QuarkusEmptyJobExecutor();

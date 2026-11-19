@@ -24,9 +24,8 @@ import java.util.Optional;
 import org.kie.kogito.process.Process;
 import org.kie.kogito.process.ProcessInstance;
 import org.kie.kogito.process.Signal;
-import org.kie.kogito.services.uow.UnitOfWorkExecutor;
 import org.kie.kogito.timer.TimerInstance;
-import org.kie.kogito.uow.UnitOfWorkManager;
+import org.kie.kogito.uow.UnitOfWorkExecutor;
 
 public class TriggerJobCommand {
 
@@ -35,7 +34,7 @@ public class TriggerJobCommand {
     private String timerId;
     private Integer limit;
     private Process<?> process;
-    private UnitOfWorkManager uom;
+    private UnitOfWorkExecutor executor;
     public static final String SIGNAL = "timerTriggered";
 
     /**
@@ -44,19 +43,19 @@ public class TriggerJobCommand {
      * @param timerId Identifier of the timer to execute.
      * @param limit The job execution limit, a value of 0 indicates the last execution.
      * @param process The Process to which the processInstanceId belongs.
-     * @param uom The unit of work manager to produce the execution.
+     * @param executor The unit of work executor to produce the execution.
      */
-    public TriggerJobCommand(String processInstanceId, String correlationId, String timerId, Integer limit, Process<?> process, UnitOfWorkManager uom) {
+    public TriggerJobCommand(String processInstanceId, String correlationId, String timerId, Integer limit, Process<?> process, UnitOfWorkExecutor executor) {
         this.processInstanceId = processInstanceId;
         this.correlationId = correlationId;
         this.timerId = timerId;
         this.limit = limit;
         this.process = process;
-        this.uom = uom;
+        this.executor = executor;
     }
 
     public boolean execute() {
-        return UnitOfWorkExecutor.executeInUnitOfWork(uom, () -> {
+        return executor.execute(() -> {
             Optional<? extends ProcessInstance<?>> processInstanceFound = process.instances().findById(processInstanceId);
             return processInstanceFound.map(processInstance -> {
                 processInstance.send(new JobSignal(SIGNAL, TimerInstance.with(correlationId, timerId, limit)));

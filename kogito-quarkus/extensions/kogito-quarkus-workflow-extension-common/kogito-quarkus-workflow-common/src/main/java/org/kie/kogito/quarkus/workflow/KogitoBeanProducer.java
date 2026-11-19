@@ -32,7 +32,9 @@ import org.kie.kogito.services.jobs.impl.InMemoryJobContext;
 import org.kie.kogito.services.jobs.impl.InMemoryJobService;
 import org.kie.kogito.services.jobs.impl.InMemoryProcessJobExecutorFactory;
 import org.kie.kogito.services.uow.CollectingUnitOfWorkFactory;
+import org.kie.kogito.services.uow.DefaultUnitOfWorkExecutor;
 import org.kie.kogito.services.uow.DefaultUnitOfWorkManager;
+import org.kie.kogito.uow.UnitOfWorkExecutor;
 import org.kie.kogito.uow.UnitOfWorkManager;
 import org.kie.kogito.usertask.UserTasks;
 
@@ -69,8 +71,14 @@ public class KogitoBeanProducer {
 
     @DefaultBean
     @Produces
-    JobsService jobsService(Instance<Processes> processes, Instance<UserTasks> userTasks, UnitOfWorkManager uowm, ScheduledExecutorService executor) {
-        InMemoryJobContext context = new InMemoryJobContext(null, uowm, processes.isResolvable() ? processes.get() : null, userTasks.isResolvable() ? userTasks.get() : null);
+    UnitOfWorkExecutor unitOfWorkExecutor(UnitOfWorkManager uowm) {
+        return new DefaultUnitOfWorkExecutor(uowm);
+    }
+
+    @DefaultBean
+    @Produces
+    JobsService jobsService(Instance<Processes> processes, Instance<UserTasks> userTasks, UnitOfWorkManager uowm, UnitOfWorkExecutor uowe, ScheduledExecutorService executor) {
+        InMemoryJobContext context = new InMemoryJobContext(null, uowm, uowe, processes.isResolvable() ? processes.get() : null, userTasks.isResolvable() ? userTasks.get() : null);
         InMemoryJobService inMemoryJobService = new InMemoryJobService(executor);
         inMemoryJobService.registerJobExecutorFactory(new InMemoryProcessJobExecutorFactory(context));
         return inMemoryJobService;

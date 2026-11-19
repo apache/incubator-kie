@@ -47,7 +47,6 @@ import org.kie.kogito.process.Process;
 import org.kie.kogito.process.ProcessInstanceExecutionException;
 import org.kie.kogito.process.Processes;
 import org.kie.kogito.process.impl.AbstractProcess;
-import org.kie.kogito.services.uow.UnitOfWorkExecutor;
 import org.kie.kogito.source.files.SourceFilesProvider;
 import org.kie.kogito.svg.ProcessSvgService;
 
@@ -320,7 +319,7 @@ public class KogitoAddonRuntimeClient extends KogitoRuntimeCommonClient implemen
         if (process == null) {
             throw new DataIndexServiceException(String.format("Unable to find Process instance with id %s to perform the operation requested", processInstanceId));
         }
-        return UnitOfWorkExecutor.executeInUnitOfWork(application.unitOfWorkManager(), () -> {
+        return application.unitOfWorkExecutor().execute(() -> {
             Optional<? extends org.kie.kogito.process.ProcessInstance<?>> processInstanceFound = process.instances().findById(processInstanceId);
             if (processInstanceFound.isPresent()) {
                 org.kie.kogito.process.ProcessInstance<?> processInstance = processInstanceFound.get();

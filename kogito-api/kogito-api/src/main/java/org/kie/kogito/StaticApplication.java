@@ -23,6 +23,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import org.kie.kogito.process.ProcessConfig;
+import org.kie.kogito.uow.UnitOfWorkExecutor;
 import org.kie.kogito.uow.UnitOfWorkManager;
 
 public class StaticApplication implements Application {
@@ -83,6 +84,11 @@ public class StaticApplication implements Application {
     @Override
     public UnitOfWorkManager unitOfWorkManager() {
         return config().get(ProcessConfig.class).unitOfWorkManager();
+    }
+
+    @Override
+    public UnitOfWorkExecutor unitOfWorkExecutor() {
+        return config().get(ProcessConfig.class).unitOfWorkExecutor();
     }
 
 }

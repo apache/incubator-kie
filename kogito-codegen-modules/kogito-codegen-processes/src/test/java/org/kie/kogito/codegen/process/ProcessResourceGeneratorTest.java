@@ -27,7 +27,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
 
-import org.assertj.core.api.ListAssert;
 import org.drools.io.FileSystemResource;
 import org.jbpm.compiler.canonical.ProcessMetaData;
 import org.jbpm.compiler.canonical.ProcessToExecModelGenerator;
@@ -38,8 +37,6 @@ import org.kie.api.definition.process.Process;
 import org.kie.kogito.codegen.api.AddonsConfig;
 import org.kie.kogito.codegen.api.context.KogitoBuildContext;
 import org.kie.kogito.codegen.api.context.impl.JavaKogitoBuildContext;
-import org.kie.kogito.codegen.faultTolerance.FaultToleranceAnnotator;
-import org.kie.kogito.codegen.faultTolerance.FaultToleranceUtil;
 import org.kie.kogito.codegen.process.config.WorkItemRestConfig;
 import org.kie.kogito.internal.process.runtime.KogitoWorkflowProcess;
 
@@ -69,12 +66,10 @@ public class ProcessResourceGeneratorTest {
     void testProcessResourceGeneratorForJava() {
         KogitoBuildContext.Builder contextBuilder = JavaKogitoBuildContext.builder();
         String fileName = "src/test/resources/startsignal/StartSignalEventNoPayload.bpmn2"; // not relevant
-        boolean transactionEnabled = true; // not relevant
         String expectedMessage = String.format(INVALID_CONTEXT_TEMPLATE, JavaKogitoBuildContext.CONTEXT_NAME);
-        assertThatThrownBy(() -> getProcessResourceGenerator(contextBuilder, fileName,
-                transactionEnabled))
-                        .isInstanceOf(IllegalArgumentException.class)
-                        .hasMessageContaining(expectedMessage);
+        assertThatThrownBy(() -> getProcessResourceGenerator(contextBuilder, fileName))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining(expectedMessage);
     }
 
     @ParameterizedTest
@@ -273,7 +268,7 @@ public class ProcessResourceGeneratorTest {
     @MethodSource("org.kie.kogito.codegen.api.utils.KogitoContextTestUtils#restContextBuilders")
     void testWorkItemsWithoutEndpointsKeepTheirTaskModelFactoryEntry(KogitoBuildContext.Builder contextBuilder) {
         KogitoBuildContext context = createContext(contextBuilder);
-        ProcessResourceGenerator generator = getProcessResourceGenerator(context, parseProcess("src/test/resources/workitem/DuplicateWorkItemWithoutTaskNameInput.bpmn"), true, false);
+        ProcessResourceGenerator generator = getProcessResourceGenerator(context, parseProcess("src/test/resources/workitem/DuplicateWorkItemWithoutTaskNameInput.bpmn"));
 
         assertThat(generator.generate()).doesNotContain("completeTask_Rest");
         String factory = generator.getTaskModelFactory();
@@ -447,108 +442,33 @@ public class ProcessResourceGeneratorTest {
 
     @ParameterizedTest
     @MethodSource("org.kie.kogito.codegen.api.utils.KogitoContextTestUtils#restContextBuilders")
-    void testManageTransactionalEnabled(KogitoBuildContext.Builder contextBuilder) {
+    void testRestMethodsAreNeverTransactionalNorRetried(KogitoBuildContext.Builder contextBuilder) {
         String fileName = "src/test/resources/startsignal/StartSignalEventNoPayload.bpmn2";
-
-        boolean transactionEnabled = true;
-        ProcessResourceGenerator processResourceGenerator = getProcessResourceGenerator(contextBuilder, fileName,
-                transactionEnabled);
-        CompilationUnit compilationUnit =
-                processResourceGenerator.createCompilationUnit(processResourceGenerator.createTemplatedGeneratorBuilder());
-        assertThat(compilationUnit).isNotNull();
-        KogitoBuildContext kogitoBuildContext = contextBuilder.build();
-        Collection<MethodDeclaration> restEndpoints = processResourceGenerator.getRestMethods(compilationUnit);
-        // before processResourceGenerator.manageTransactional, the annotation is not there
-        testTransactionAnnotationIsPresent(restEndpoints, kogitoBuildContext, false);
-        processResourceGenerator.manageTransactional(compilationUnit);
-        // the annotation is (conditionally) added after processResourceGenerator.manageTransactional
-        testTransactionAnnotationIsPresent(restEndpoints, kogitoBuildContext, transactionEnabled);
-    }
-
-    @ParameterizedTest
-    @MethodSource("org.kie.kogito.codegen.api.utils.KogitoContextTestUtils#restContextBuilders")
-    void testManageTransactionalDisabled(KogitoBuildContext.Builder contextBuilder) {
-        String fileName = "src/test/resources/startsignal/StartSignalEventNoPayload.bpmn2";
-        boolean transactionEnabled = false;
-        ProcessResourceGenerator processResourceGenerator = getProcessResourceGenerator(contextBuilder, fileName,
-                transactionEnabled);
-        CompilationUnit compilationUnit =
-                processResourceGenerator.createCompilationUnit(processResourceGenerator.createTemplatedGeneratorBuilder());
-        assertThat(compilationUnit).isNotNull();
-        KogitoBuildContext kogitoBuildContext = contextBuilder.build();
-        Collection<MethodDeclaration> restEndpoints = processResourceGenerator.getRestMethods(compilationUnit);
-        // before processResourceGenerator.manageTransactional, the annotation is not there
-        testTransactionAnnotationIsPresent(restEndpoints, kogitoBuildContext, false);
-        processResourceGenerator.manageTransactional(compilationUnit);
-        // the annotation is (conditionally) added after processResourceGenerator.manageTransactional
-        testTransactionAnnotationIsPresent(restEndpoints, kogitoBuildContext, transactionEnabled);
-    }
-
-    @ParameterizedTest
-    @MethodSource("org.kie.kogito.codegen.api.utils.KogitoContextTestUtils#restContextBuilders")
-    void testProcessRestResourceGenerationWithFaultToleranceDisabled(KogitoBuildContext.Builder contextBuilder) {
-        String fileName = "src/test/resources/startsignal/StartSignalEventNoPayload.bpmn2";
-        ProcessResourceGenerator processResourceGenerator = getProcessResourceGenerator(contextBuilder, fileName, false, false);
+        ProcessResourceGenerator processResourceGenerator = getProcessResourceGenerator(contextBuilder, fileName);
         CompilationUnit compilationUnit =
                 processResourceGenerator.createCompilationUnit(processResourceGenerator.createTemplatedGeneratorBuilder());
         assertThat(compilationUnit).isNotNull();
 
         KogitoBuildContext context = contextBuilder.build();
-        Collection<MethodDeclaration> restEndpoints = processResourceGenerator.getRestMethods(compilationUnit);
-
-        // before processResourceGenerator.manageFaultTolerance, the annotation is not there
-        testFaultToleranceAnnotationIsPresent(restEndpoints, context, false);
-
-        processResourceGenerator.manageFaultTolerance(compilationUnit);
-        // the annotation is (conditionally) added after processResourceGenerator.manageFaultTolerance
-        testFaultToleranceAnnotationIsPresent(restEndpoints, context, false);
+        Collection<MethodDeclaration> restEndpoints = getRestMethods(compilationUnit, context);
+        assertThat(restEndpoints).isNotEmpty();
+        assertNoTransactionOrRetryAnnotation(restEndpoints, context);
     }
 
-    @ParameterizedTest
-    @MethodSource("org.kie.kogito.codegen.api.utils.KogitoContextTestUtils#restContextBuilders")
-    void testProcessRestResourceGenerationWithFaultToleranceEnabled(KogitoBuildContext.Builder contextBuilder) {
-        String fileName = "src/test/resources/startsignal/StartSignalEventNoPayload.bpmn2";
-        ProcessResourceGenerator processResourceGenerator = getProcessResourceGenerator(contextBuilder, fileName, true, true);
-        CompilationUnit compilationUnit =
-                processResourceGenerator.createCompilationUnit(processResourceGenerator.createTemplatedGeneratorBuilder());
-        assertThat(compilationUnit).isNotNull();
-
-        KogitoBuildContext context = contextBuilder.build();
-        Collection<MethodDeclaration> restEndpoints = processResourceGenerator.getRestMethods(compilationUnit);
-
-        // before processResourceGenerator.manageFaultTolerance, the annotation is not there
-        testFaultToleranceAnnotationIsPresent(restEndpoints, context, false);
-
-        processResourceGenerator.manageFaultTolerance(compilationUnit);
-        // the annotation is (conditionally) added after processResourceGenerator.manageFaultTolerance
-        testFaultToleranceAnnotationIsPresent(restEndpoints, context, true);
+    public static Collection<MethodDeclaration> getRestMethods(CompilationUnit compilationUnit, KogitoBuildContext context) {
+        return compilationUnit.findAll(MethodDeclaration.class).stream()
+                .filter(context.getRestAnnotator()::isRestAnnotated)
+                .toList();
     }
 
-    @ParameterizedTest
-    @MethodSource("org.kie.kogito.codegen.api.utils.KogitoContextTestUtils#restContextBuilders")
-    void testProcessRestResourceGenerationWithFaultToleranceEnabledWithTransactionsDisabled(KogitoBuildContext.Builder contextBuilder) {
-        String fileName = "src/test/resources/startsignal/StartSignalEventNoPayload.bpmn2";
-        ProcessResourceGenerator processResourceGenerator = getProcessResourceGenerator(contextBuilder, fileName, false, true);
-        CompilationUnit compilationUnit =
-                processResourceGenerator.createCompilationUnit(processResourceGenerator.createTemplatedGeneratorBuilder());
-        assertThat(compilationUnit).isNotNull();
-
-        assertThatThrownBy(() -> {
-            processResourceGenerator.manageFaultTolerance(compilationUnit);
-        }).isInstanceOf(ProcessCodegenException.class)
-                .hasMessageContaining("Fault tolerance is enabled, but transactions are disabled. Please enable transactions before fault tolerance.");
-    }
-
-    public static void testFaultToleranceAnnotationIsPresent(Collection<MethodDeclaration> restEndpoints, KogitoBuildContext context, boolean shouldAnnotationBeThere) {
-        FaultToleranceAnnotator faultToleranceAnnotator = FaultToleranceUtil.lookFaultToleranceAnnotatorForContext(context);
-
-        for (MethodDeclaration method : restEndpoints) {
-            if (shouldAnnotationBeThere) {
-                assertThat(findAnnotationExpr(method, faultToleranceAnnotator.getRetryAnnotationName())).isPresent();
-            } else {
-                assertThat(findAnnotationExpr(method, faultToleranceAnnotator.getRetryAnnotationName())).isNotPresent();
-            }
-        }
+    public static void assertNoTransactionOrRetryAnnotation(Collection<MethodDeclaration> restEndpoints, KogitoBuildContext context) {
+        String transactionalAnnotation = context.getDependencyInjectionAnnotator().getTransactionalAnnotation();
+        restEndpoints.forEach(method -> {
+            assertThat(method.getAnnotations())
+                    .as("annotations of %s", method.getNameAsString())
+                    .noneMatch(annotation -> annotation.getNameAsString().equals(transactionalAnnotation))
+                    .noneMatch(annotation -> annotation.getNameAsString().endsWith("Retry"));
+        });
     }
 
     public static Optional<AnnotationExpr> findAnnotationExpr(MethodDeclaration method, String fqn) {
@@ -558,29 +478,6 @@ public class ProcessResourceGeneratorTest {
             }
         }
         return Optional.empty();
-    }
-
-    public static void testTransactionAnnotationIsPresent(Collection<MethodDeclaration> restEndpoints,
-            KogitoBuildContext kogitoBuildContext,
-            boolean enabled) {
-        String transactionalAnnotation =
-                kogitoBuildContext.getDependencyInjectionAnnotator().getTransactionalAnnotation();
-        restEndpoints.forEach(methodDeclaration -> {
-            ListAssert<?> transactionAnnotationAssert = assertThat(
-                    methodDeclaration.getAnnotations().stream().filter(annotationExpr -> annotationExpr.getNameAsString().equals(transactionalAnnotation)));
-            if (enabled) {
-                transactionAnnotationAssert.hasSize(1);
-            } else {
-                transactionAnnotationAssert.isEmpty();
-            }
-            if (methodDeclaration.getName().toString().startsWith("createResource_")) {
-                ListAssert<?> stmtsAsserts = assertThat(
-                        methodDeclaration.getBody()
-                                .get()
-                                .getStatements());
-                stmtsAsserts.hasSize(2);
-            }
-        });
     }
 
     void testOpenApiDocumentation(KogitoBuildContext.Builder contextBuilder, String fileName, String expectedSummary, String expectedDescription) {
@@ -599,7 +496,7 @@ public class ProcessResourceGeneratorTest {
         KogitoWorkflowProcess process = parseProcess(fileName);
         KogitoBuildContext context = createContext(contextBuilder);
         properties.forEach(context::setApplicationProperty);
-        CompilationUnit compilationUnit = StaticJavaParser.parse(getProcessResourceGenerator(context, process, true, false).generate());
+        CompilationUnit compilationUnit = StaticJavaParser.parse(getProcessResourceGenerator(context, process).generate());
         String className = sanitizeClassName(process.getId() + "Resource");
         Optional<ClassOrInterfaceDeclaration> classDeclaration = compilationUnit.getClassByName(className);
         assertThat(classDeclaration).isNotEmpty();
@@ -607,26 +504,17 @@ public class ProcessResourceGeneratorTest {
     }
 
     private ProcessResourceGenerator getProcessResourceGenerator(KogitoBuildContext.Builder contextBuilder,
-            String fileName, boolean withTransaction) {
-        return getProcessResourceGenerator(contextBuilder, parseProcess(fileName), withTransaction, false);
+            String fileName) {
+        return getProcessResourceGenerator(contextBuilder, parseProcess(fileName));
     }
 
     private ProcessResourceGenerator getProcessResourceGenerator(KogitoBuildContext.Builder contextBuilder,
-            String fileName, boolean withTransaction, boolean wihtFaultTolerance) {
-        return getProcessResourceGenerator(contextBuilder, parseProcess(fileName), withTransaction, wihtFaultTolerance);
-    }
-
-    private ProcessResourceGenerator getProcessResourceGenerator(KogitoBuildContext.Builder contextBuilder,
-            KogitoWorkflowProcess process,
-            boolean withTransaction,
-            boolean withFaultTolerance) {
-        return getProcessResourceGenerator(createContext(contextBuilder), process, withTransaction, withFaultTolerance);
+            KogitoWorkflowProcess process) {
+        return getProcessResourceGenerator(createContext(contextBuilder), process);
     }
 
     private ProcessResourceGenerator getProcessResourceGenerator(KogitoBuildContext context,
-            KogitoWorkflowProcess process,
-            boolean withTransaction,
-            boolean withFaultTolerance) {
+            KogitoWorkflowProcess process) {
         ProcessExecutableModelGenerator execModelGen =
                 new ProcessExecutableModelGenerator(process, new ProcessToExecModelGenerator(context.getClassLoader()));
 
@@ -643,9 +531,7 @@ public class ProcessResourceGeneratorTest {
         toReturn
                 .withWorkItems(new WorkItemModelClassGenerator(workFlowProcess).generate())
                 .withSignals(metaData.getSignals())
-                .withTriggers(metaData.isStartable(), metaData.isDynamic(), metaData.getTriggers())
-                .withTransaction(withTransaction)
-                .withFaultTolerance(withFaultTolerance);
+                .withTriggers(metaData.isStartable(), metaData.isDynamic(), metaData.getTriggers());
         return toReturn;
     }
 

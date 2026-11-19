@@ -88,7 +88,7 @@ public class CallbackJobsServiceResource {
             }
         }
 
-        return new TriggerJobCommand(processInstanceId, correlationId, timerId, limit, process.get(), application.get().unitOfWorkManager()).execute()
+        return new TriggerJobCommand(processInstanceId, correlationId, timerId, limit, process.get(), application.get().unitOfWorkExecutor()).execute()
                 ? Response.status(Status.OK).build()
                 : Response.status(Status.NOT_FOUND).entity("Process instance with id " + processInstanceId + " not found").build();
 

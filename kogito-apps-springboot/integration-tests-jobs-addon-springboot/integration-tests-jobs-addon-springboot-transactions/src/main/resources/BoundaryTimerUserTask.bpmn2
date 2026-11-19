@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ~ Licensed to the Apache Software Foundation (ASF) under one
+  ~ or more contributor license agreements.  See the NOTICE file
+  ~ distributed with this work for additional information
+  ~ regarding copyright ownership.  The ASF licenses this file
+  ~ to you under the Apache License, Version 2.0 (the
+  ~ "License"); you may not use this file except in compliance
+  ~ with the License.  You may obtain a copy of the License at
+  ~
+  ~   http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing,
+  ~ software distributed under the License is distributed on an
+  ~ "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+  ~ KIND, either express or implied.  See the License for the
+  ~ specific language governing permissions and limitations
+  ~ under the License.
+  -->
+<bpmn2:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmn2="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:drools="http://www.jboss.org/drools" id="_BOUNDARY_TIMER" xsi:schemaLocation="http://www.omg.org/spec/BPMN/20100524/MODEL BPMN20.xsd http://www.jboss.org/drools drools.xsd" exporter="jBPM Process Modeler" exporterVersion="2.0" targetNamespace="http://www.omg.org/bpmn20">
+  <bpmn2:itemDefinition id="__50979C7B-9277-4E1E-B08E-B1EED8DD3BB0_SkippableInputXItem" structureRef="Object"/>
+  <bpmn2:itemDefinition id="__50979C7B-9277-4E1E-B08E-B1EED8DD3BB0_TaskNameInputXItem" structureRef="Object"/>
+  <bpmn2:process id="BoundaryTimerUserTask" drools:packageName="com.example" drools:version="1.0" drools:adHoc="false" name="BoundaryTimerUserTask" isExecutable="true" processType="Public">
+    <bpmn2:startEvent id="_start">
+      <bpmn2:outgoing>_flow1</bpmn2:outgoing>
+    </bpmn2:startEvent>
+    <bpmn2:userTask id="_50979C7B-9277-4E1E-B08E-B1EED8DD3BB0" name="User Task">
+      <bpmn2:incoming>_flow1</bpmn2:incoming>
+      <bpmn2:outgoing>_flow2</bpmn2:outgoing>
+      <bpmn2:ioSpecification>
+        <bpmn2:dataInput id="_50979C7B-9277-4E1E-B08E-B1EED8DD3BB0_TaskNameInputX" drools:dtype="Object" itemSubjectRef="__50979C7B-9277-4E1E-B08E-B1EED8DD3BB0_TaskNameInputXItem" name="TaskName"/>
+        <bpmn2:dataInput id="_50979C7B-9277-4E1E-B08E-B1EED8DD3BB0_SkippableInputX" drools:dtype="Object" itemSubjectRef="__50979C7B-9277-4E1E-B08E-B1EED8DD3BB0_SkippableInputXItem" name="Skippable"/>
+        <bpmn2:inputSet>
+          <bpmn2:dataInputRefs>_50979C7B-9277-4E1E-B08E-B1EED8DD3BB0_TaskNameInputX</bpmn2:dataInputRefs>
+          <bpmn2:dataInputRefs>_50979C7B-9277-4E1E-B08E-B1EED8DD3BB0_SkippableInputX</bpmn2:dataInputRefs>
+        </bpmn2:inputSet>
+      </bpmn2:ioSpecification>
+      <bpmn2:dataInputAssociation>
+        <bpmn2:targetRef>_50979C7B-9277-4E1E-B08E-B1EED8DD3BB0_TaskNameInputX</bpmn2:targetRef>
+        <bpmn2:assignment>
+          <bpmn2:from xsi:type="bpmn2:tFormalExpression"><![CDATA[Task]]></bpmn2:from>
+          <bpmn2:to xsi:type="bpmn2:tFormalExpression"><![CDATA[_50979C7B-9277-4E1E-B08E-B1EED8DD3BB0_TaskNameInputX]]></bpmn2:to>
+        </bpmn2:assignment>
+      </bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation>
+        <bpmn2:targetRef>_50979C7B-9277-4E1E-B08E-B1EED8DD3BB0_SkippableInputX</bpmn2:targetRef>
+        <bpmn2:assignment>
+          <bpmn2:from xsi:type="bpmn2:tFormalExpression"><![CDATA[false]]></bpmn2:from>
+          <bpmn2:to xsi:type="bpmn2:tFormalExpression"><![CDATA[_50979C7B-9277-4E1E-B08E-B1EED8DD3BB0_SkippableInputX]]></bpmn2:to>
+        </bpmn2:assignment>
+      </bpmn2:dataInputAssociation>
+      <bpmn2:potentialOwner id="_owner">
+        <bpmn2:resourceAssignmentExpression id="_ownerExpr">
+          <bpmn2:formalExpression>jdoe</bpmn2:formalExpression>
+        </bpmn2:resourceAssignmentExpression>
+      </bpmn2:potentialOwner>
+    </bpmn2:userTask>
+    <bpmn2:endEvent id="_endCompleted" name="User task completed">
+      <bpmn2:incoming>_flow2</bpmn2:incoming>
+    </bpmn2:endEvent>
+    <bpmn2:endEvent id="_endTimedOut" name="User task timed out">
+      <bpmn2:incoming>_flow3</bpmn2:incoming>
+    </bpmn2:endEvent>
+    <bpmn2:boundaryEvent id="_boundary" drools:boundaryca="true" attachedToRef="_50979C7B-9277-4E1E-B08E-B1EED8DD3BB0">
+      <bpmn2:outgoing>_flow3</bpmn2:outgoing>
+      <bpmn2:timerEventDefinition>
+        <bpmn2:timeDuration xsi:type="bpmn2:tFormalExpression">PT1S</bpmn2:timeDuration>
+      </bpmn2:timerEventDefinition>
+    </bpmn2:boundaryEvent>
+    <bpmn2:sequenceFlow id="_flow1" sourceRef="_start" targetRef="_50979C7B-9277-4E1E-B08E-B1EED8DD3BB0"/>
+    <bpmn2:sequenceFlow id="_flow2" sourceRef="_50979C7B-9277-4E1E-B08E-B1EED8DD3BB0" targetRef="_endCompleted"/>
+    <bpmn2:sequenceFlow id="_flow3" sourceRef="_boundary" targetRef="_endTimedOut"/>
+  </bpmn2:process>
+</bpmn2:definitions>

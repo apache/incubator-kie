@@ -45,8 +45,6 @@ import jakarta.enterprise.inject.Alternative;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 
-import static org.kie.kogito.services.uow.UnitOfWorkExecutor.executeInUnitOfWork;
-
 @ApplicationScoped
 @Alternative
 public class EmbeddedJobExecutor implements JobExecutor {
@@ -81,7 +79,7 @@ public class EmbeddedJobExecutor implements JobExecutor {
     }
 
     private Uni<JobExecutionResponse> processJobDescription(JobDetails jobDetails, UserTaskInstanceJobDescription userTaskInstanceJobDescription) {
-        Supplier<Void> execute = () -> executeInUnitOfWork(application.unitOfWorkManager(), () -> {
+        Supplier<Void> execute = () -> application.unitOfWorkExecutor().execute(() -> {
             Optional<UserTaskInstance> userTaskInstance = userTasks.get().instances().findById(userTaskInstanceJobDescription.userTaskInstanceId());
             if (userTaskInstance.isEmpty()) {
                 return null;
@@ -122,8 +120,8 @@ public class EmbeddedJobExecutor implements JobExecutor {
 
         Integer limit = jobDetails.getRetries();
 
-        Supplier<Boolean> execute = () -> executeInUnitOfWork(application.unitOfWorkManager(), () -> {
-            TriggerJobCommand command = new TriggerJobCommand(processInstanceId, jobDetails.getCorrelationId(), timerId, limit, process.get(), application.unitOfWorkManager());
+        Supplier<Boolean> execute = () -> application.unitOfWorkExecutor().execute(() -> {
+            TriggerJobCommand command = new TriggerJobCommand(processInstanceId, jobDetails.getCorrelationId(), timerId, limit, process.get(), application.unitOfWorkExecutor());
             return command.execute();
         });
 

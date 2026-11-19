@@ -48,7 +48,6 @@ import org.kie.kogito.process.ProcessInstanceReadMode;
 import org.kie.kogito.process.ProcessService;
 import org.kie.kogito.process.SignalFactory;
 import org.kie.kogito.process.WorkItem;
-import org.kie.kogito.services.uow.UnitOfWorkExecutor;
 
 import static java.util.Collections.emptyMap;
 
@@ -66,7 +65,7 @@ public class ProcessServiceImpl implements ProcessService {
     public <T extends Model> ProcessInstance<T> createProcessInstance(Process<T> process, String businessKey,
             T model, Map<String, List<String>> headers,
             String startFromNodeId) {
-        return UnitOfWorkExecutor.executeInUnitOfWork(application.unitOfWorkManager(), () -> {
+        return application.unitOfWorkExecutor().execute(() -> {
             ProcessInstance<T> pi = process.createInstance(businessKey, model);
             if (startFromNodeId != null) {
                 pi.startFrom(startFromNodeId, headers);
@@ -85,7 +84,7 @@ public class ProcessServiceImpl implements ProcessService {
             String trigger,
             String kogitoReferenceId,
             CompositeCorrelation correlation) {
-        return UnitOfWorkExecutor.executeInUnitOfWork(application.unitOfWorkManager(), () -> {
+        return application.unitOfWorkExecutor().execute(() -> {
             ProcessInstance<T> pi = process.createInstance(businessKey, correlation, model);
             if (startFromNodeId != null) {
                 pi.startFrom(startFromNodeId, kogitoReferenceId, headers);
@@ -125,8 +124,7 @@ public class ProcessServiceImpl implements ProcessService {
 
     @Override
     public <T extends MappableToModel<R>, R> Optional<R> delete(Process<T> process, String id) {
-        return UnitOfWorkExecutor.executeInUnitOfWork(
-                application.unitOfWorkManager(),
+        return application.unitOfWorkExecutor().execute(
                 () -> process
                         .instances()
                         .findById(id)
@@ -140,8 +138,7 @@ public class ProcessServiceImpl implements ProcessService {
 
     @Override
     public <T extends MappableToModel<R>, R> Optional<R> update(Process<T> process, String id, T resource) {
-        return UnitOfWorkExecutor.executeInUnitOfWork(
-                application.unitOfWorkManager(),
+        return application.unitOfWorkExecutor().execute(
                 () -> process
                         .instances()
                         .findById(id)
@@ -151,8 +148,7 @@ public class ProcessServiceImpl implements ProcessService {
 
     @Override
     public <T extends MappableToModel<R>, R> Optional<R> updatePartial(Process<T> process, String id, T resource) {
-        return UnitOfWorkExecutor.executeInUnitOfWork(
-                application.unitOfWorkManager(),
+        return application.unitOfWorkExecutor().execute(
                 () -> process
                         .instances()
                         .findById(id)
@@ -163,8 +159,7 @@ public class ProcessServiceImpl implements ProcessService {
     @Override
     public <T extends MappableToModel<R>, R> Optional<R> signalProcessInstance(Process<T> process, String id, Object data, String signalName) {
         Objects.requireNonNull(signalName, "signalName must not be null");
-        return UnitOfWorkExecutor.executeInUnitOfWork(
-                application.unitOfWorkManager(),
+        return application.unitOfWorkExecutor().execute(
                 () -> process.instances()
                         .findById(id)
                         .filter(pi -> {
@@ -184,8 +179,7 @@ public class ProcessServiceImpl implements ProcessService {
     @Override
     public <T extends Model> void signalProcess(Process<T> process, Object data, String signalName) {
         Objects.requireNonNull(signalName, "signalName must not be null");
-        UnitOfWorkExecutor.executeInUnitOfWork(
-                application.unitOfWorkManager(),
+        application.unitOfWorkExecutor().execute(
                 () -> {
                     process.send(SignalFactory.of(signalName, data));
                     return null;
@@ -201,7 +195,7 @@ public class ProcessServiceImpl implements ProcessService {
 
     @Override
     public <T extends Model> Optional<WorkItem> signalWorkItem(Process<T> process, String id, String taskNodeName, Policy... policy) {
-        return UnitOfWorkExecutor.executeInUnitOfWork(application.unitOfWorkManager(), () -> {
+        return application.unitOfWorkExecutor().execute(() -> {
             Optional<ProcessInstance<T>> piFound = process.instances().findById(id);
             if (piFound.isEmpty()) {
                 return Optional.empty();
@@ -243,7 +237,7 @@ public class ProcessServiceImpl implements ProcessService {
             Policy policy,
             MapOutput model) {
 
-        return UnitOfWorkExecutor.executeInUnitOfWork(application.unitOfWorkManager(), () -> {
+        return application.unitOfWorkExecutor().execute(() -> {
             return process.instances()
                     .findById(processInstanceId)
                     .map(pi -> {
@@ -273,7 +267,7 @@ public class ProcessServiceImpl implements ProcessService {
             Policy policy,
             MapOutput model,
             Function<Map<String, Object>, R> mapper) {
-        return UnitOfWorkExecutor.executeInUnitOfWork(application.unitOfWorkManager(), () -> {
+        return application.unitOfWorkExecutor().execute(() -> {
             return process.instances().findById(id)
                     .map(pi -> pi.updateWorkItem(taskId, wi -> {
                         wi.setOutputs(model.toMap());

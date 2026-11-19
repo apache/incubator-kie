@@ -37,11 +37,14 @@ import org.kie.kogito.codegen.api.context.KogitoBuildContext;
 import org.kie.kogito.codegen.api.context.impl.JavaKogitoBuildContext;
 import org.kie.kogito.codegen.api.context.impl.QuarkusKogitoBuildContext;
 import org.kie.kogito.codegen.api.context.impl.SpringBootKogitoBuildContext;
+import org.kie.kogito.codegen.api.utils.KogitoCodeGenConstants;
 import org.kie.kogito.codegen.core.DashboardGeneratedFileUtils;
 import org.kie.kogito.codegen.core.io.CollectedResourceProducer;
 
+import static java.util.Collections.emptyList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.kie.kogito.codegen.api.utils.KogitoContextTestUtils.mockClassAvailabilityResolver;
 import static org.kie.kogito.codegen.process.ProcessCodegen.BUSINESS_CALENDAR_PRODUCER_TEMPLATE;
 import static org.kie.kogito.grafana.utils.GrafanaDashboardUtils.DISABLED_OPERATIONAL_DASHBOARDS;
 
@@ -302,5 +305,31 @@ class ProcessCodegenTest {
         assertThatThrownBy(codeGenerator::generate)
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("resolve to the same generated model class 'com.example.tasknames.MatchingTaskNames_My_Task_TaskModel'");
+    }
+
+    private static Stream<Arguments> frameworkContextBuilders() {
+        return Stream.of(
+                Arguments.of(QuarkusKogitoBuildContext.builder()),
+                Arguments.of(SpringBootKogitoBuildContext.builder()));
+    }
+
+    @ParameterizedTest
+    @MethodSource("frameworkContextBuilders")
+    public void generateFailsWhenFaultToleranceEnabledAndTransactionsDisabled(KogitoBuildContext.Builder contextBuilder) {
+        KogitoBuildContext context = contextBuilder
+                .withClassAvailabilityResolver(mockClassAvailabilityResolver(
+                        List.of(KogitoCodeGenConstants.QUARKUS_TRANSACTION_MANAGER_CLASS, KogitoCodeGenConstants.SPRING_TRANSACTION_MANAGER_CLASS), emptyList()))
+                .build();
+        context.setApplicationProperty("kogito.transactionEnabled", "false");
+        context.setApplicationProperty("kogito.faultToleranceEnabled", "true");
+
+        ProcessCodegen codeGenerator = ProcessCodegen.ofCollectedResources(
+                context,
+                CollectedResourceProducer.fromFiles(BASE_PATH, MESSAGE_USERTASK_SOURCE_FULL_SOURCE.toFile()));
+
+        assertThatThrownBy(codeGenerator::generate)
+                .isInstanceOf(ProcessCodegenException.class)
+                .hasMessageContaining("kogito.faultToleranceEnabled=true")
+                .hasMessageContaining("kogito.transactionEnabled=false");
     }
 }

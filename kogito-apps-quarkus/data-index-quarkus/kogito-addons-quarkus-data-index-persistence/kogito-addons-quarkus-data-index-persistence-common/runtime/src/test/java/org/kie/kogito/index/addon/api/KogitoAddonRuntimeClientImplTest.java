@@ -139,7 +139,9 @@ public class KogitoAddonRuntimeClientImplTest {
         lenient().when(processInstance.updateVariables(any())).then(AdditionalAnswers.returnsFirstArg());
         lenient().when(error.failedNodeId()).thenReturn(NODE_ID_ERROR);
         lenient().when(error.errorMessage()).thenReturn("Test error message");
-        lenient().when(application.unitOfWorkManager()).thenReturn(new DefaultUnitOfWorkManager(new CollectingUnitOfWorkFactory()));
+        DefaultUnitOfWorkManager unitOfWorkManager = new DefaultUnitOfWorkManager(new CollectingUnitOfWorkFactory());
+        lenient().when(application.unitOfWorkManager()).thenReturn(unitOfWorkManager);
+        lenient().when(application.unitOfWorkExecutor()).thenReturn(new org.kie.kogito.services.uow.DefaultUnitOfWorkExecutor(unitOfWorkManager));
 
         client = spy(new KogitoAddonRuntimeClient(Optional.empty(), authTokenReader, Vertx.vertx(), List.of(processSvgService), List.of(sourceFilesProvider), List.of(processes), List.of(application),
                 ManagedExecutor.builder().build()));

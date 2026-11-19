@@ -29,6 +29,7 @@ import org.kie.kogito.jobs.JobsService;
 import org.kie.kogito.process.ProcessEventListenerConfig;
 import org.kie.kogito.process.ProcessVersionResolver;
 import org.kie.kogito.process.WorkItemHandlerConfig;
+import org.kie.kogito.uow.UnitOfWorkExecutor;
 import org.kie.kogito.uow.UnitOfWorkManager;
 import org.kie.kogito.uow.events.UnitOfWorkEventListener;
 
@@ -39,6 +40,7 @@ public class ProcessConfig extends org.kie.kogito.process.impl.AbstractProcessCo
     public ProcessConfig(
             List<WorkItemHandlerConfig> workItemHandlerConfig,
             List<UnitOfWorkManager> unitOfWorkManager,
+            List<UnitOfWorkExecutor> unitOfWorkExecutor,
             List<JobsService> jobsService,
             List<ProcessEventListenerConfig> processEventListenerConfigs,
             List<ProcessEventListener> processEventListeners,
@@ -54,6 +56,7 @@ public class ProcessConfig extends org.kie.kogito.process.impl.AbstractProcessCo
                 processEventListenerConfigs,
                 processEventListeners,
                 unitOfWorkManager,
+                unitOfWorkExecutor,
                 jobsService,
                 eventPublishers,
                 configBean.getServiceUrl(),

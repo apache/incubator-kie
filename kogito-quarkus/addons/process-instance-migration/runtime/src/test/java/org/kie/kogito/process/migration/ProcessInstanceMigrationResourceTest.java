@@ -107,7 +107,11 @@ public class ProcessInstanceMigrationResourceTest {
         lenient().when(error.errorMessage()).thenReturn("Test error message");
         lenient().when(process.get()).thenReturn(mock(KogitoWorkflowProcess.class));
 
-        lenient().when(application.unitOfWorkManager()).thenReturn(new DefaultUnitOfWorkManager(new CollectingUnitOfWorkFactory()));
+        DefaultUnitOfWorkManager unitOfWorkManager = new DefaultUnitOfWorkManager(new CollectingUnitOfWorkFactory());
+
+        lenient().when(application.unitOfWorkManager()).thenReturn(unitOfWorkManager);
+
+        lenient().when(application.unitOfWorkExecutor()).thenReturn(new org.kie.kogito.services.uow.DefaultUnitOfWorkExecutor(unitOfWorkManager));
         resource = spy(new ProcessInstanceMigrationResource(processesInstance, application));
     }
 

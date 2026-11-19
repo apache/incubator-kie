@@ -28,7 +28,6 @@ import org.kie.kogito.jobs.descriptors.ProcessInstanceJobDescription;
 import org.kie.kogito.jobs.descriptors.ProcessJobDescription;
 import org.kie.kogito.process.Process;
 import org.kie.kogito.process.ProcessInstanceOptimisticLockingException;
-import org.kie.kogito.services.uow.UnitOfWorkExecutor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -121,7 +120,7 @@ class SignalProcessInstanceOnExpiredTimer implements Runnable {
             }
             LOGGER.info("Job {} started", id);
             limit--;
-            boolean executed = new TriggerJobCommand(processInstanceId, id, timerId, limit, process.get(), jobsConfiguration.unitOfWorkManager()).execute();
+            boolean executed = new TriggerJobCommand(processInstanceId, id, timerId, limit, process.get(), jobsConfiguration.unitOfWorkExecutor()).execute();
             if (limit == 0 || !executed) {
                 jobService.cancelJob(id);
             }
@@ -169,7 +168,7 @@ class StartProcessOnExpiredTimer implements Runnable {
     public void run() {
         try {
             LOGGER.debug("Job {} started", id);
-            UnitOfWorkExecutor.executeInUnitOfWork(jobsConfiguration.unitOfWorkManager(), () -> {
+            jobsConfiguration.unitOfWorkExecutor().execute(() -> {
                 org.kie.kogito.process.Process process = jobsConfiguration.processes().processById(processId);
                 org.kie.kogito.process.ProcessInstance<?> pi = process.createInstance(process.createModel());
                 if (pi != null) {

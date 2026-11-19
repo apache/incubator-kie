@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ~ Licensed to the Apache Software Foundation (ASF) under one
+  ~ or more contributor license agreements.  See the NOTICE file
+  ~ distributed with this work for additional information
+  ~ regarding copyright ownership.  The ASF licenses this file
+  ~ to you under the Apache License, Version 2.0 (the
+  ~ "License"); you may not use this file except in compliance
+  ~ with the License.  You may obtain a copy of the License at
+  ~
+  ~   http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing,
+  ~ software distributed under the License is distributed on an
+  ~ "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+  ~ KIND, either express or implied.  See the License for the
+  ~ specific language governing permissions and limitations
+  ~ under the License.
+  -->
+
+<bpmn2:definitions xmlns:bpmn2="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:drools="http://www.jboss.org/drools" id="_SimpleTx" exporter="jBPM Process Modeler" exporterVersion="2.0" targetNamespace="http://www.omg.org/bpmn20">
+  <bpmn2:itemDefinition id="_greetingItem" structureRef="String"/>
+  <bpmn2:process id="simple_tx" drools:packageName="org.kie.kogito.integrationtests" drools:version="1.0" drools:adHoc="false" name="simple_tx" isExecutable="true" processType="Public">
+    <bpmn2:property id="greeting" itemSubjectRef="_greetingItem" name="greeting"/>
+    <bpmn2:sequenceFlow id="_SEQ_1" sourceRef="_START_EVENT" targetRef="_SCRIPT_TASK"/>
+    <bpmn2:sequenceFlow id="_SEQ_2" sourceRef="_SCRIPT_TASK" targetRef="_END_EVENT"/>
+    <bpmn2:startEvent id="_START_EVENT" name="Start">
+      <bpmn2:outgoing>_SEQ_1</bpmn2:outgoing>
+    </bpmn2:startEvent>
+    <bpmn2:scriptTask id="_SCRIPT_TASK" name="Greet" scriptFormat="http://www.java.com/java">
+      <bpmn2:extensionElements>
+        <drools:metaData name="elementname">
+          <drools:metaValue><![CDATA[Greet]]></drools:metaValue>
+        </drools:metaData>
+      </bpmn2:extensionElements>
+      <bpmn2:incoming>_SEQ_1</bpmn2:incoming>
+      <bpmn2:outgoing>_SEQ_2</bpmn2:outgoing>
+      <bpmn2:script><![CDATA[kcontext.setVariable("greeting", "hello");]]></bpmn2:script>
+    </bpmn2:scriptTask>
+    <bpmn2:endEvent id="_END_EVENT" name="End">
+      <bpmn2:incoming>_SEQ_2</bpmn2:incoming>
+    </bpmn2:endEvent>
+  </bpmn2:process>
+  <bpmndi:BPMNDiagram>
+    <bpmndi:BPMNPlane bpmnElement="simple_tx">
+      <bpmndi:BPMNShape id="shape__START_EVENT" bpmnElement="_START_EVENT">
+        <dc:Bounds height="56" width="56" x="100" y="100"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shape__SCRIPT_TASK" bpmnElement="_SCRIPT_TASK">
+        <dc:Bounds height="102" width="154" x="230" y="77"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shape__END_EVENT" bpmnElement="_END_EVENT">
+        <dc:Bounds height="56" width="56" x="460" y="100"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="edge__START_EVENT_to__SCRIPT_TASK" bpmnElement="_SEQ_1">
+        <di:waypoint x="156" y="128"/>
+        <di:waypoint x="230" y="128"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="edge__SCRIPT_TASK_to__END_EVENT" bpmnElement="_SEQ_2">
+        <di:waypoint x="384" y="128"/>
+        <di:waypoint x="460" y="128"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn2:definitions>

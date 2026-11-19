@@ -31,7 +31,9 @@ import org.kie.kogito.process.ProcessVersionResolver;
 import org.kie.kogito.process.WorkItemHandlerConfig;
 import org.kie.kogito.services.identity.NoOpIdentityProvider;
 import org.kie.kogito.services.signal.DefaultSignalManagerHub;
+import org.kie.kogito.services.uow.DefaultUnitOfWorkExecutor;
 import org.kie.kogito.signal.SignalManagerHub;
+import org.kie.kogito.uow.UnitOfWorkExecutor;
 import org.kie.kogito.uow.UnitOfWorkManager;
 
 import static org.kie.kogito.services.jobs.impl.StaticJobService.staticJobService;
@@ -43,6 +45,7 @@ public class StaticProcessConfig implements ProcessConfig {
     private ProcessEventListenerConfig processEventListenerConfig;
     private SignalManagerHub signalManager;
     private UnitOfWorkManager unitOfWorkManager;
+    private UnitOfWorkExecutor unitOfWorkExecutor;
     private JobsService jobsService;
     private ProcessVersionResolver versionResolver;
 
@@ -96,6 +99,7 @@ public class StaticProcessConfig implements ProcessConfig {
             AuthTokenProvider authTokenProvider,
             BusinessCalendar calendar) {
         this.unitOfWorkManager = unitOfWorkManager;
+        this.unitOfWorkExecutor = new DefaultUnitOfWorkExecutor(unitOfWorkManager);
         this.workItemHandlerConfig = workItemHandlerConfig;
         this.processEventListenerConfig = processEventListenerConfig;
         this.signalManager = new DefaultSignalManagerHub();
@@ -134,6 +138,11 @@ public class StaticProcessConfig implements ProcessConfig {
     @Override
     public UnitOfWorkManager unitOfWorkManager() {
         return this.unitOfWorkManager;
+    }
+
+    @Override
+    public UnitOfWorkExecutor unitOfWorkExecutor() {
+        return this.unitOfWorkExecutor;
     }
 
     @Override

@@ -41,8 +41,10 @@ import org.kie.kogito.services.identity.NoOpIdentityProvider;
 import org.kie.kogito.services.jobs.impl.StaticJobService;
 import org.kie.kogito.services.signal.DefaultSignalManagerHub;
 import org.kie.kogito.services.uow.CollectingUnitOfWorkFactory;
+import org.kie.kogito.services.uow.DefaultUnitOfWorkExecutor;
 import org.kie.kogito.services.uow.DefaultUnitOfWorkManager;
 import org.kie.kogito.signal.SignalManagerHub;
+import org.kie.kogito.uow.UnitOfWorkExecutor;
 import org.kie.kogito.uow.UnitOfWorkManager;
 import org.kie.kogito.uow.events.UnitOfWorkEventListener;
 
@@ -52,6 +54,7 @@ public abstract class AbstractProcessConfig implements ProcessConfig {
     private final SignalManagerHub signalManagerHub = new DefaultSignalManagerHub();
     private final ProcessEventListenerConfig processEventListenerConfig;
     private final UnitOfWorkManager unitOfWorkManager;
+    private final UnitOfWorkExecutor unitOfWorkExecutor;
     private final JobsService jobsService;
     private final ProcessVersionResolver versionResolver;
     private final IdentityProvider identityProvider;
@@ -71,10 +74,29 @@ public abstract class AbstractProcessConfig implements ProcessConfig {
             Iterable<IdentityProvider> identityProvider,
             Iterable<AuthTokenProvider> authTokenProvider,
             Iterable<BusinessCalendar> businessCalendar) {
+        this(workItemHandlerConfig, processEventListenerConfigs, processEventListeners, unitOfWorkManager, List.of(), jobsService, eventPublishers, kogitoService,
+                unitOfWorkListeners, versionResolver, identityProvider, authTokenProvider, businessCalendar);
+    }
+
+    protected AbstractProcessConfig(
+            Iterable<WorkItemHandlerConfig> workItemHandlerConfig,
+            Iterable<ProcessEventListenerConfig> processEventListenerConfigs,
+            Iterable<ProcessEventListener> processEventListeners,
+            Iterable<UnitOfWorkManager> unitOfWorkManager,
+            Iterable<UnitOfWorkExecutor> unitOfWorkExecutor,
+            Iterable<JobsService> jobsService,
+            Iterable<EventPublisher> eventPublishers,
+            String kogitoService,
+            Iterable<UnitOfWorkEventListener> unitOfWorkListeners,
+            Iterable<ProcessVersionResolver> versionResolver,
+            Iterable<IdentityProvider> identityProvider,
+            Iterable<AuthTokenProvider> authTokenProvider,
+            Iterable<BusinessCalendar> businessCalendar) {
 
         this.workItemHandlerConfig = mergeWorkItemHandler(workItemHandlerConfig, DefaultWorkItemHandlerConfig::new);
         this.processEventListenerConfig = merge(processEventListenerConfigs, processEventListeners);
         this.unitOfWorkManager = orDefault(unitOfWorkManager, () -> new DefaultUnitOfWorkManager(new CollectingUnitOfWorkFactory()));
+        this.unitOfWorkExecutor = orDefault(unitOfWorkExecutor, () -> new DefaultUnitOfWorkExecutor(this.unitOfWorkManager));
         this.jobsService = orDefault(jobsService, StaticJobService::staticJobService);
         this.versionResolver = orDefault(versionResolver, () -> null);
         this.identityProvider = orDefault(identityProvider, NoOpIdentityProvider::new);
@@ -115,6 +137,11 @@ public abstract class AbstractProcessConfig implements ProcessConfig {
     @Override
     public UnitOfWorkManager unitOfWorkManager() {
         return unitOfWorkManager;
+    }
+
+    @Override
+    public UnitOfWorkExecutor unitOfWorkExecutor() {
+        return unitOfWorkExecutor;
     }
 
     @Override

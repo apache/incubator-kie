@@ -27,7 +27,6 @@ import org.kie.kogito.jobs.JobDescription;
 import org.kie.kogito.jobs.JobsService;
 import org.kie.kogito.jobs.descriptors.ProcessInstanceJobDescription;
 import org.kie.kogito.jobs.descriptors.ProcessJobDescription;
-import org.kie.kogito.services.uow.UnitOfWorkExecutor;
 import org.kie.kogito.timer.TimerInstance;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -76,7 +75,7 @@ public class LegacyInMemoryJobExecutorFactory implements JobExecutorFactory {
         AtomicInteger counter = new AtomicInteger(limit);
         return () -> {
             try {
-                UnitOfWorkExecutor.executeInUnitOfWork(jobsConfiguration.unitOfWorkManager(), () -> {
+                jobsConfiguration.unitOfWorkExecutor().execute(() -> {
                     ProcessInstance pi = jobsConfiguration.runtime().getProcessInstance(description.processInstanceId());
                     if (pi != null) {
                         pi.signalEvent(SIGNAL, TimerInstance.with(description.id(), description.timerId(), counter.decrementAndGet()));
@@ -114,7 +113,7 @@ public class LegacyInMemoryJobExecutorFactory implements JobExecutorFactory {
         return () -> {
             try {
                 LOGGER.debug("Job {} started", id);
-                UnitOfWorkExecutor.executeInUnitOfWork(jobsConfiguration.unitOfWorkManager(), () -> {
+                jobsConfiguration.unitOfWorkExecutor().execute(() -> {
                     KogitoProcessInstance pi = jobsConfiguration.runtime().createProcessInstance(processId, null);
                     if (pi != null) {
                         jobsConfiguration.runtime().startProcessInstance(pi.getStringId(), TRIGGER);
