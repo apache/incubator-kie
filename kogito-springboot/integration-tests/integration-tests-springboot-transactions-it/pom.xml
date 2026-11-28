@@ -174,7 +174,6 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
-        <version>${version.surefire.plugin}</version>
         <configuration>
           <systemPropertyVariables combine.children="append">
             <container.image.kafka>${container.image.kafka}</container.image.kafka>

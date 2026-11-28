@@ -32,7 +32,6 @@
   <properties>
     <quarkus.version>@version.io.quarkus@</quarkus.version>
     <kogito.version>@project.version@</kogito.version>
-    <surefire.version>2.22.2</surefire.version>
 
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
   </properties>
@@ -76,7 +75,7 @@
       <plugin> <!-- Maven properties were not respected to compile the RuleUnit, hence projected explicitly the maven compiler plugin settings. -->
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
-        <version>@version.compiler.plugin@</version>
+        <version>@version.maven-compiler-plugin@</version>
         <configuration>
           <release>17</release>
         </configuration>
