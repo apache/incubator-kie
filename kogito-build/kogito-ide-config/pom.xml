@@ -25,7 +25,7 @@
   <parent>
     <groupId>org.apache</groupId>
     <artifactId>apache</artifactId>
-    <version>39</version>
+    <version>32</version>
   </parent>
   <name>Kogito :: IDE/Tools - Config</name>
   <groupId>org.kie.kogito</groupId>

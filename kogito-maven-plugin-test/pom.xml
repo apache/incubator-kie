@@ -75,6 +75,7 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-jar-plugin</artifactId>
+        <version>${version.jar.plugin}</version>
         <executions>
           <execution>
             <id>default-jar</id>
@@ -145,6 +146,7 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-failsafe-plugin</artifactId>
+        <version>${version.surefire.plugin}</version>
         <executions>
           <execution>
             <id>integration-test</id>

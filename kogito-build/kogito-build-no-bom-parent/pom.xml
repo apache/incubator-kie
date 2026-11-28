@@ -79,16 +79,23 @@
 
     <!-- plugin versions -->
     <version.antapacheregexp>1.8.2</version.antapacheregexp>
+    <version.antrun.plugin>1.8</version.antrun.plugin>
     <version.archetype.plugin>3.4.0</version.archetype.plugin>
     <version.asciidoctor.plugin>1.5.2.1</version.asciidoctor.plugin>
     <version.build.helper.plugin>3.0.0</version.build.helper.plugin>
+    <version.clean.plugin>3.1.0</version.clean.plugin>
+    <version.compiler.plugin>3.13.0</version.compiler.plugin>
     <version.copyrename.plugin>1.0</version.copyrename.plugin>
     <version.dependency.plugin>3.5.0</version.dependency.plugin>
     <version.de.skuzzle.enforcer>1.1.0</version.de.skuzzle.enforcer>
+    <version.enforcer.plugin>3.3.0</version.enforcer.plugin>
     <version.exec.plugin>3.1.1</version.exec.plugin>
     <version.findbugs.plugin>3.0.5</version.findbugs.plugin>
+    <version.install.plugin>3.1.1</version.install.plugin>
+    <version.invoker.plugin>3.7.0</version.invoker.plugin>
     <version.jacoco.plugin>0.8.11</version.jacoco.plugin>
     <version.jandex.plugin>3.2.3</version.jandex.plugin>
+    <version.jar.plugin>3.2.0</version.jar.plugin>
     <version.javancss.plugin>2.0</version.javancss.plugin>
     <version.jdocbook.plugin>2.3.9</version.jdocbook.plugin>
     <version.formatter.plugin>2.13.0</version.formatter.plugin>
@@ -101,15 +108,20 @@
     <version.project.sources.plugin>0.3</version.project.sources.plugin>
     <version.rpkgtests.maven.plugin>1.0.0</version.rpkgtests.maven.plugin>
     <version.resources.plugin>3.1.0</version.resources.plugin>
-    <version.site.plugin>3.22.1</version.site.plugin>
-    <version.maven-shade-plugin>3.6.2</version.maven-shade-plugin>
+    <version.site.plugin>3.7.1</version.site.plugin>
+    <version.maven-shade-plugin>3.5.3</version.maven-shade-plugin>
     <version.sonar.plugin>3.6.1.1688</version.sonar.plugin>
     <version.source.plugin>3.2.1</version.source.plugin>
+    <version.surefire.plugin>3.3.1</version.surefire.plugin> <!-- minimum required by JUnit 5 -->
+    <version.surefire.report.plugin>3.1.2</version.surefire.report.plugin>
     <version.taglist.plugin>2.4</version.taglist.plugin>
     <version.versions.plugin>2.5</version.versions.plugin>
     <version.org.jsonschema2pojo-maven-plugin>1.0.1</version.org.jsonschema2pojo-maven-plugin>
     <version.org.codehaus.gmavenplus.plugin>1.5</version.org.codehaus.gmavenplus.plugin>
 
+    <!-- These are added as part of the migration from JBoss to Apache parent pom.xml. They may be extracted to a KIE parent bom. -->
+    <version.maven-checkstyle>3.3.0</version.maven-checkstyle>
+    
     <version.com.societegenerale.commons>4.0.2</version.com.societegenerale.commons>
     <version.io.github.download-maven-plugin>2.0.0</version.io.github.download-maven-plugin>
 
@@ -165,6 +177,7 @@
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-checkstyle-plugin</artifactId>
+          <version>${version.maven-checkstyle}</version>
           <configuration>
             <checkstyleRules>
               <module name="Checker">
@@ -210,6 +223,7 @@
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-enforcer-plugin</artifactId>
+          <version>${version.enforcer.plugin}</version>
           <executions>
             <execution>
               <id>enforce-versions</id>
@@ -231,6 +245,7 @@
         </plugin>
         <plugin>
           <artifactId>maven-clean-plugin</artifactId>
+          <version>${version.clean.plugin}</version>
           <executions>
             <execution>
               <id>default-clean</id>
@@ -243,6 +258,7 @@
         </plugin>
         <plugin>
           <artifactId>maven-install-plugin</artifactId>
+          <version>${version.install.plugin}</version>
           <executions>
             <execution>
               <id>default-install</id>
@@ -267,7 +283,16 @@
           </executions>
         </plugin>
         <plugin>
+          <artifactId>maven-dependency-plugin</artifactId>
+          <version>${version.dependency.plugin}</version>
+        </plugin>
+        <plugin>
+          <artifactId>maven-deploy-plugin</artifactId>
+          <version>${version.maven-deploy-plugin}</version>
+        </plugin>
+        <plugin>
           <artifactId>maven-compiler-plugin</artifactId>
+          <version>${version.compiler.plugin}</version>
           <configuration>
             <showDeprecation>true</showDeprecation>
             <showWarnings>true</showWarnings>
@@ -279,6 +304,7 @@
         </plugin>
         <plugin>
           <artifactId>maven-antrun-plugin</artifactId>
+          <version>${version.antrun.plugin}</version>
           <dependencies>
             <dependency>
               <groupId>org.apache.ant</groupId>
@@ -297,6 +323,7 @@
         </plugin>
         <plugin>
           <artifactId>maven-failsafe-plugin</artifactId>
+          <version>${version.maven-surefire}</version>
           <executions>
             <execution>
               <id>integration-test</id>
@@ -329,6 +356,7 @@
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-surefire-plugin</artifactId>
+          <version>${version.surefire.plugin}</version>
           <configuration>
             <includes>
               <include>${tests.surefire.include}</include>
@@ -359,6 +387,7 @@
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-jar-plugin</artifactId>
+          <version>${version.jar.plugin}</version>
           <executions>
             <execution>
               <id>default-jar</id>
@@ -429,6 +458,7 @@
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-invoker-plugin</artifactId>
+          <version>${version.invoker.plugin}</version>
           <configuration>
             <skipInstallation>${skipTests}</skipInstallation>
             <skipInvocation>${skipTests}</skipInvocation>
@@ -700,6 +730,7 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-report-plugin</artifactId>
+        <version>${version.surefire.report.plugin}</version>
         <reportSets>
           <reportSet>
             <reports>

@@ -68,6 +68,7 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-jar-plugin</artifactId>
+        <version>${version.jar.plugin}</version>
         <executions>
           <execution>
             <id>test-jar</id>

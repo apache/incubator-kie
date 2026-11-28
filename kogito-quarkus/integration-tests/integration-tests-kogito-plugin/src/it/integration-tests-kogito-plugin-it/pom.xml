@@ -28,8 +28,8 @@
     <properties>
         <quarkus.version>@version.io.quarkus@</quarkus.version>
         <kogito.version>@project.version@</kogito.version>
-        <surefire.version>@version.maven-surefire@</surefire.version>
-        <compiler.version>@version.maven-compiler-plugin@</compiler.version>
+        <surefire.version>@version.surefire.plugin@</surefire.version>
+        <compiler.version>@version.compiler.plugin@</compiler.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>@maven.compiler.release@</maven.compiler.release>
     </properties>
@@ -87,7 +87,7 @@
                 </plugin>
                 <plugin>
                     <artifactId>maven-clean-plugin</artifactId>
-                    <version>@version.maven-clean-plugin@</version>
+                    <version>@version.clean.plugin@</version>
                 </plugin>
             </plugins>
         </pluginManagement>
@@ -116,7 +116,7 @@
             </plugin>
             <plugin>
                 <artifactId>maven-surefire-plugin</artifactId>
-                <version>@version.maven-surefire@</version>
+                <version>@version.surefire.plugin@</version>
                 <configuration>
                     <systemPropertyVariables>
                         <java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager>

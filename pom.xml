@@ -25,7 +25,7 @@
   <parent>
     <groupId>org.apache</groupId>
     <artifactId>apache</artifactId>
-    <version>39</version>
+    <version>32</version>
   </parent>
 
   <groupId>org.kie</groupId>
@@ -114,7 +114,10 @@
 
   <properties>
     <project.build.outputTimestamp>2024-01-12T00:00:00Z</project.build.outputTimestamp>
+    <version.maven-remote-resources-plugin>3.3.0</version.maven-remote-resources-plugin>
     <version.maven.artifact.plugin>3.6.1</version.maven.artifact.plugin>
+    <!-- Groovy bundled in older invoker plugin versions cannot read JDK 25 class files -->
+    <version.maven-invoker-plugin>3.10.1</version.maven-invoker-plugin>
   </properties>
 
   <!-- Block apache.snapshots inherited from org.apache:apache parent -->

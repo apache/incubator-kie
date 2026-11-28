@@ -56,11 +56,11 @@
     <java.module.name/>
     <latestReleasedVersionFromThisBranch>notYetReleased</latestReleasedVersionFromThisBranch>
     <maven.build.timestamp.format>yyyyMMddHHmm</maven.build.timestamp.format>
-    <!-- Javadoc is disabled by default; modules that publish a javadoc jar must set this property to false. -->
     <maven.compiler.release>17</maven.compiler.release>
+    <!-- Javadoc is disabled by default; modules that publish a javadoc jar must set this property to false. -->
+    <maven.javadoc.skip>true</maven.javadoc.skip>
     <maven.compiler.source>17</maven.compiler.source>
     <maven.compiler.target>17</maven.compiler.target>
-    <maven.javadoc.skip>true</maven.javadoc.skip>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <!--suppress UnresolvedMavenProperty -->
     <project.root.dir>${maven.multiModuleProjectDirectory}</project.root.dir>
@@ -134,7 +134,9 @@
     <version.commons-collections>3.2.2</version.commons-collections>
     <version.commons-io>2.20.0</version.commons-io>
     <version.commons-logging>1.1.1</version.commons-logging>
+    <version.compiler.plugin>3.13.0</version.compiler.plugin>
     <version.copy-rename-maven-plugin>1.0</version.copy-rename-maven-plugin>
+    <version.dependency-plugin>3.6.1</version.dependency-plugin>
     <version.domino-slf4j-logger>1.0.1</version.domino-slf4j-logger>
     <!-- download-maven-plugin used to download arbitrary files at compile time -->
     <version.download-maven-plugin>2.0.0</version.download-maven-plugin>
@@ -196,9 +198,12 @@
     <version.lifecycle-mapping>1.0.0</version.lifecycle-mapping>
     <version.maven>${version.org.apache.maven}</version.maven>
     <!-- These are added as part of the migration from JBoss to Apache parent pom.xml. They may be extracted to a KIE parent bom. -->
+    <version.maven-checkstyle>3.3.0</version.maven-checkstyle>
+    <version.maven.enforcer>3.3.0</version.maven.enforcer>
     <version.maven-javadoc-plugin>3.12.0</version.maven-javadoc-plugin>
     <!-- Note: following ones are two different plugins -->
     <version.maven.invoker>3.2.0</version.maven.invoker>
+    <version.maven-invoker-plugin>3.10.1</version.maven-invoker-plugin>
     <version.maven.min>3.8.1</version.maven.min>
     <version.maven.plugin>3.15.1</version.maven.plugin>
     <version.maven.project>2.2.1</version.maven.project>
@@ -2424,6 +2429,7 @@
       <plugins>
         <plugin>
           <artifactId>maven-compiler-plugin</artifactId>
+          <version>${version.compiler.plugin}</version>
           <configuration>
             <encoding>UTF-8</encoding>
             <!-- JDK 23+ disables implicit annotation processing (processors discovered on the classpath) by default -->
@@ -2433,6 +2439,7 @@
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-enforcer-plugin</artifactId>
+          <version>${version.maven.enforcer}</version>
           <dependencies>
             <dependency>
               <groupId>de.is24.maven.enforcer.rules</groupId>
@@ -2955,11 +2962,16 @@
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-invoker-plugin</artifactId>
+          <version>${version.maven-invoker-plugin}</version>
           <configuration>
             <writeJunitReport>true</writeJunitReport>
           </configuration>
         </plugin>
-
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-deploy-plugin</artifactId>
+          <version>${version.maven-deploy-plugin}</version>
+        </plugin>
         <plugin>
           <groupId>org.codehaus.mojo</groupId>
           <artifactId>versions-maven-plugin</artifactId>
@@ -3131,6 +3143,16 @@
             </goals>
           </execution>
         </executions>
+      </plugin>
+      <plugin>
+        <!-- Entry needed to create test-jars even for packaging types war, bundle, ... -->
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <version>${version.maven-jar-plugin}</version>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
       </plugin>
     </plugins>
   </build>
@@ -3521,6 +3543,16 @@
       <properties>
         <version.archunit.junit5>1.2.0</version.archunit.junit5>
         <version.archunit.maven.plugin>2.9.1</version.archunit.maven.plugin>
+      </properties>
+    </profile>
+    <profile>
+      <!-- arch-unit-maven-plugin 5.x requires Java 25 to run -->
+      <id>archunit-java21</id>
+      <activation>
+        <jdk>[21,25)</jdk>
+      </activation>
+      <properties>
+        <version.archunit.maven.plugin>4.0.2</version.archunit.maven.plugin>
       </properties>
     </profile>
   </profiles>

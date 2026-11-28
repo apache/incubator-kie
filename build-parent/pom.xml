@@ -216,6 +216,7 @@
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-checkstyle-plugin</artifactId>
+          <version>${version.maven-checkstyle}</version>
           <executions>
             <execution>
               <id>validate</id>
