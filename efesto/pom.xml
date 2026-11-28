@@ -91,7 +91,7 @@
           <excludes>
             <exclude>**/*IntegrationTest.java</exclude>
           </excludes>
-          <argLine>@{argLine} -Xmx1024m -Dfile.encoding=UTF-8</argLine>
+          <argLine>-Xmx1024m -Dfile.encoding=UTF-8</argLine>
         </configuration>
       </plugin>
       <plugin>

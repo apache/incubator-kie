@@ -316,7 +316,7 @@
             <excludes>
               <exclude>${tests.surefire.include}</exclude>
             </excludes>
-            <argLine>@{argLine} -Xms2048m -Xmx4g  -XX:-TieredCompilation -XX:TieredStopAtLevel=1</argLine>
+            <argLine>-Xms2048m -Xmx4g  -XX:-TieredCompilation -XX:TieredStopAtLevel=1</argLine>
             <systemPropertyVariables>
               <maven.repo.local>${session.request.localRepositoryPath.path}</maven.repo.local>
               <maven.settings>${session.request.userSettingsFile.path}</maven.settings>
@@ -339,7 +339,7 @@
             <excludes>
               <exclude>${tests.failsafe.include}</exclude>
             </excludes>
-            <argLine>@{argLine} -Xms2048m -Xmx4g -XX:-TieredCompilation -XX:TieredStopAtLevel=1 -Dfile.encoding=UTF-8</argLine>
+            <argLine>-Xms2048m -Xmx4g -XX:-TieredCompilation -XX:TieredStopAtLevel=1 -Dfile.encoding=UTF-8</argLine>
             <systemPropertyVariables>
               <apple.awt.UIElement>true</apple.awt.UIElement>
               <maven.repo.local>${session.request.localRepositoryPath.path}</maven.repo.local>

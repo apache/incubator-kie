@@ -2743,7 +2743,7 @@
             </excludes>
             <!-- Fixed locale: DRL numeric literals are parsed with a locale-sensitive NumberFormat (see FieldFactory),
                  which gives different results on JDK 25 for e.g. en_IT. TODO: open point, fix in product code. -->
-            <argLine>@{argLine} -Xmx1024m -Dfile.encoding=UTF-8 -Duser.language=en -Duser.region=US</argLine>
+            <argLine>-Xmx1024m -Dfile.encoding=UTF-8 -Duser.language=en -Duser.region=US</argLine>
             <systemPropertyVariables>
               <apple.awt.UIElement>true</apple.awt.UIElement>
             </systemPropertyVariables>
@@ -2757,7 +2757,7 @@
               <include>**/*IntegrationTest.java</include>
               <include>**/*IT.java</include>
             </includes>
-            <argLine>@{argLine} -Xmx1024m -Dfile.encoding=UTF-8 -Duser.language=en -Duser.region=US</argLine>
+            <argLine>-Xmx1024m -Dfile.encoding=UTF-8 -Duser.language=en -Duser.region=US</argLine>
           </configuration>
           <executions>
             <execution>
@@ -3426,14 +3426,14 @@
               <groupId>org.apache.maven.plugins</groupId>
               <artifactId>maven-surefire-plugin</artifactId>
               <configuration>
-                <argLine>@{argLine} -Xmx1024m -Dfile.encoding=UTF-8 -Duser.language=en -Duser.region=US</argLine>
+                <argLine>-Xmx1024m -Dfile.encoding=UTF-8 -Duser.language=en -Duser.region=US</argLine>
               </configuration>
             </plugin>
             <plugin>
               <groupId>org.apache.maven.plugins</groupId>
               <artifactId>maven-failsafe-plugin</artifactId>
               <configuration>
-                <argLine>@{argLine} -Xmx1024m -Dfile.encoding=UTF-8 -Duser.language=en -Duser.region=US</argLine>
+                <argLine>-Xmx1024m -Dfile.encoding=UTF-8 -Duser.language=en -Duser.region=US</argLine>
               </configuration>
             </plugin>
           </plugins>
@@ -3446,7 +3446,7 @@
         <!--suppress UnresolvedMavenProperty -->
         <jacoco.agent.line>-javaagent:${settings.localRepository}/org/jacoco/org.jacoco.agent/${version.jacoco.plugin}/org.jacoco.agent-${version.jacoco.plugin}-runtime.jar=destfile=${jacoco.exec.file},append=true,excludes=${jacoco.excludes}</jacoco.agent.line>
         <jacoco.excludes>*Lexer</jacoco.excludes>
-        <surefire.argLine>@{argLine} -Dfile.encoding=${project.build.sourceEncoding}
+        <surefire.argLine>-Dfile.encoding=${project.build.sourceEncoding}
           ${jacoco.agent.line}</surefire.argLine>
       </properties>
       <build>
