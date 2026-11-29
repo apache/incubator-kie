@@ -2749,7 +2749,7 @@
             <excludes>
               <exclude>**/*IntegrationTest.java</exclude>
             </excludes>
-            <!-- Pin locale: JDK 25 changed the en_IT number format, which breaks locale-sensitive parsing (e.g. FieldFactory) -->
+            <!-- Pin the default locale: some tests assume en_US number/currency formatting, and locale data changes between JDKs (JDK 25 ships newer CLDR) -->
             <argLine>-Xmx1024m -Dfile.encoding=UTF-8 -Duser.language=en -Duser.region=US</argLine>
             <systemPropertyVariables>
               <apple.awt.UIElement>true</apple.awt.UIElement>
