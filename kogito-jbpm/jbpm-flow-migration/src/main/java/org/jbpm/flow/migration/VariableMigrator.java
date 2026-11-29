@@ -20,7 +20,9 @@ package org.jbpm.flow.migration;
 
 import java.math.BigDecimal;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import org.jbpm.flow.migration.model.VariableMigrationPlan;
@@ -37,6 +39,8 @@ import org.slf4j.LoggerFactory;
 /**
  * Applies the variable migration rules of a migration plan to one process instance.
  * <p>
+ * Rules run on a staged copy first. Nothing changes unless all rules succeed.
+ * <p>
  * Each change fires the before / after variable changed events (when a runtime is given) so that listeners
  * such as data-index and data-audit see the migrated values.
  * <p>
@@ -51,6 +55,7 @@ final class VariableMigrator {
     private final RuleFlowProcessInstance processInstance;
     private final VariableScopeInstance variables;
     private final VariableScope targetDefinition;
+    private final Map<String, Object> staged = new LinkedHashMap<>();
 
     private VariableMigrator(KogitoProcessRuntime runtime, RuleFlowProcessInstance processInstance, VariableScopeInstance variables) {
         this.runtime = runtime;
@@ -62,19 +67,23 @@ final class VariableMigrator {
     }
 
     /**
-     * @param runtime runtime used to fire variable changed events; when {@code null} no events are fired
+     * Runs all rules without changing the instance. Call {@link #commit()} to save the result.
+     *
+     * @param runtime fires change events, can be {@code null}
+     * @throws IllegalArgumentException if a rule fails
      */
-    static void migrate(KogitoProcessRuntime runtime, RuleFlowProcessInstance processInstance, List<VariableMigrationPlan> plans) {
+    static VariableMigrator prepare(KogitoProcessRuntime runtime, RuleFlowProcessInstance processInstance, List<VariableMigrationPlan> plans) {
         if (plans.isEmpty()) {
-            return;
+            return new VariableMigrator(runtime, processInstance, null);
         }
         VariableScopeInstance variables = (VariableScopeInstance) processInstance.getContextInstance(VariableScope.VARIABLE_SCOPE);
+        VariableMigrator migrator = new VariableMigrator(runtime, processInstance, variables);
         if (variables == null) {
             LOGGER.warn("Process instance {} has no variable scope, {} variable migration rule(s) not applied", processInstance.getStringId(), plans.size());
-            return;
+        } else {
+            plans.forEach(migrator::apply);
         }
-        VariableMigrator migrator = new VariableMigrator(runtime, processInstance, variables);
-        plans.forEach(migrator::apply);
+        return migrator;
     }
 
     private void apply(VariableMigrationPlan plan) {
@@ -119,8 +128,7 @@ final class VariableMigrator {
     }
 
     /**
-     * Converts the value of {@code name} to {@code type}. Fails the migration when the value cannot be
-     * converted without losing information.
+     * Converts {@code name} to {@code type}. Fails if the value would change.
      */
     private void convert(String name, VariableMigrationType type) {
         Object value = valueOf(name);
@@ -138,11 +146,15 @@ final class VariableMigrator {
     }
 
     /**
-     * @return the converted value, or {@code null} when the value cannot be converted
+     * @return the new value, or {@code null} if it can't be converted
      */
     private static Object convertValue(Object value, VariableMigrationType type) {
         if (type == VariableMigrationType.STRING) {
-            return value instanceof BigDecimal ? ((BigDecimal) value).toPlainString() : value.toString();
+            if (value instanceof BigDecimal) {
+                return ((BigDecimal) value).toPlainString();
+            }
+            // no toString on objects
+            return value instanceof Number || value instanceof Boolean || value instanceof Character ? value.toString() : null;
         }
         if (type == VariableMigrationType.BOOLEAN) {
             String text = value instanceof String ? ((String) value).trim() : null;
@@ -163,33 +175,43 @@ final class VariableMigrator {
                     return number.longValueExact();
                 case DOUBLE:
                     double result = number.doubleValue();
-                    return Double.isInfinite(result) ? null : result;
+                    // must not lose precision
+                    return !Double.isInfinite(result) && BigDecimal.valueOf(result).compareTo(number) == 0 ? result : null;
                 default:
                     return number;
             }
         } catch (NumberFormatException | ArithmeticException e) {
-            // not a number, or overflow
+            // not a valid number
             return null;
         }
     }
 
     private void change(String name, Object newValue) {
-        Object oldValue = valueOf(name);
-        if (Objects.equals(oldValue, newValue)) {
-            return;
-        }
-        List<String> tags = targetDefinition != null ? targetDefinition.tags(name) : Collections.emptyList();
-        if (runtime != null) {
-            runtime.getProcessEventSupport().fireBeforeVariableChanged(name, name, oldValue, newValue, tags, processInstance, null, runtime.getKieRuntime());
-        }
-        variables.internalSetVariable(name, newValue);
-        if (runtime != null) {
-            runtime.getProcessEventSupport().fireAfterVariableChanged(name, name, oldValue, newValue, tags, processInstance, null, runtime.getKieRuntime());
-        }
+        staged.put(name, newValue);
+    }
+
+    /**
+     * Saves the staged values and fires change events.
+     */
+    void commit() {
+        staged.forEach((name, newValue) -> {
+            Object oldValue = variables.getVariables().get(name);
+            if (Objects.equals(oldValue, newValue)) {
+                return;
+            }
+            List<String> tags = targetDefinition != null ? targetDefinition.tags(name) : Collections.emptyList();
+            if (runtime != null) {
+                runtime.getProcessEventSupport().fireBeforeVariableChanged(name, name, oldValue, newValue, tags, processInstance, null, runtime.getKieRuntime());
+            }
+            variables.internalSetVariable(name, newValue);
+            if (runtime != null) {
+                runtime.getProcessEventSupport().fireAfterVariableChanged(name, name, oldValue, newValue, tags, processInstance, null, runtime.getKieRuntime());
+            }
+        });
     }
 
     private Object valueOf(String name) {
-        return variables.getVariables().get(name);
+        return staged.containsKey(name) ? staged.get(name) : variables.getVariables().get(name);
     }
 
     /**
@@ -201,7 +223,7 @@ final class VariableMigrator {
         if (value != null && variable != null && variable.getType() != null && !variable.getType().verifyDataType(value)) {
             throw new IllegalArgumentException(String.format(
                     "Cannot migrate process instance %s: variable '%s' in target process %s expects type %s but the value is of type %s",
-                    processInstance.getStringId(), name, processInstance.getProcessId(), variable.getType().getStringType(), value.getClass().getName()));
+                    processInstance.getStringId(), name, processInstance.getProcess().getId(), variable.getType().getStringType(), value.getClass().getName()));
         }
     }
 }

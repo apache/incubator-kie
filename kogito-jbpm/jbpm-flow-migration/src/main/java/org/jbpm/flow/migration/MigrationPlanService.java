@@ -75,9 +75,11 @@ public class MigrationPlanService {
                     plan.getName());
 
             RuleFlowProcessInstance ruleFlowProcessInstance = (RuleFlowProcessInstance) processInstance;
+            // check rules before switching
+            VariableMigrator variableMigrator = VariableMigrator.prepare(runtime, ruleFlowProcessInstance, plan.getProcessMigrationPlan().getVariableMigrationPlan());
             ruleFlowProcessInstance.setProcessId(plan.getProcessMigrationPlan().getTargetProcessDefinition().getProcessId());
             ruleFlowProcessInstance.setProcessVersion(plan.getProcessMigrationPlan().getTargetProcessDefinition().getProcessVersion());
-            VariableMigrator.migrate(runtime, ruleFlowProcessInstance, plan.getProcessMigrationPlan().getVariableMigrationPlan());
+            variableMigrator.commit();
         } else {
             LOGGER.debug("Process instance {} won't be migrated", processInstance);
         }

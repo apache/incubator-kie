@@ -19,6 +19,8 @@
 package org.jbpm.flow.migration;
 
 import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -306,9 +308,112 @@ public class MigrationPlanServiceTest {
         RuleFlowProcessInstance processImpl = newProcessInstanceToMigrate(new DummyProcess("process_B", "2"));
         VariableScopeInstance variableScope = (VariableScopeInstance) processImpl.getContextInstance(VariableScope.VARIABLE_SCOPE);
 
-        VariableMigrator.migrate(null, processImpl, List.of(convertPlan(VariableMigrationType.INTEGER)));
+        VariableMigrator.prepare(null, processImpl, List.of(convertPlan(VariableMigrationType.INTEGER))).commit();
 
         assertThat(variableScope.getVariables()).doesNotContainKey("loanAmount");
+    }
+
+    @Test
+    public void testConvertVariableToDoubleWithoutPrecisionLoss() {
+        assertThat(convert("0.1", VariableMigrationType.DOUBLE)).isEqualTo(0.1d);
+        assertThat(convert("100", VariableMigrationType.DOUBLE)).isEqualTo(100d);
+        assertThat(convert(9007199254740992L, VariableMigrationType.DOUBLE)).isEqualTo(9007199254740992d);
+        assertConvertFails("12345678901234567890", VariableMigrationType.DOUBLE);
+        assertConvertFails(9007199254740993L, VariableMigrationType.DOUBLE);
+        assertConvertFails("1e-400", VariableMigrationType.DOUBLE);
+        assertConvertFails("0.30000000000000001", VariableMigrationType.DOUBLE);
+    }
+
+    @Test
+    public void testConvertVariableToStringOnlyForSimpleValues() {
+        assertThat(convert(12.5d, VariableMigrationType.STRING)).isEqualTo("12.5");
+        assertThat(convert('x', VariableMigrationType.STRING)).isEqualTo("x");
+        assertConvertFails(new Object(), VariableMigrationType.STRING);
+        assertConvertFails(List.of("a"), VariableMigrationType.STRING);
+    }
+
+    @Test
+    public void testConvertVariableInvalidInput() {
+        assertConvertFails("", VariableMigrationType.INTEGER);
+        assertConvertFails("  ", VariableMigrationType.BOOLEAN);
+        assertConvertFails("1,000", VariableMigrationType.INTEGER);
+        assertConvertFails(Double.NaN, VariableMigrationType.INTEGER);
+        assertConvertFails(Double.POSITIVE_INFINITY, VariableMigrationType.BIGDECIMAL);
+        assertConvertFails(new BigInteger("99999999999999999999"), VariableMigrationType.LONG);
+        assertConvertFails('7', VariableMigrationType.INTEGER);
+    }
+
+    @Test
+    public void testRulesSeeChangesOfEarlierRules() {
+        RuleFlowProcessInstance processImpl = newProcessInstanceToMigrate(new DummyProcess("process_B", "2"));
+        VariableScopeInstance variableScope = (VariableScopeInstance) processImpl.getContextInstance(VariableScope.VARIABLE_SCOPE);
+        variableScope.internalSetVariable("custNo", "123");
+        variableScope.internalSetVariable("tempFlag", "old");
+
+        VariableMigrator.prepare(null, processImpl, List.of(
+                new VariableMigrationPlan(VariableMigrationAction.CONVERT, "custNo", null, null, null, VariableMigrationType.INTEGER),
+                new VariableMigrationPlan(VariableMigrationAction.RENAME, null, "custNo", "customerNo", null),
+                new VariableMigrationPlan(VariableMigrationAction.REMOVE, "tempFlag", null, null, null),
+                new VariableMigrationPlan(VariableMigrationAction.DEFAULT, "tempFlag", null, null, "new"))).commit();
+
+        assertThat(variableScope.getVariables())
+                .containsEntry("customerNo", 123)
+                .containsEntry("custNo", null)
+                .containsEntry("tempFlag", "new");
+    }
+
+    @Test
+    public void testFailedMigrationLeavesProcessInstanceUnchanged() {
+        MigrationPlanService service = new MigrationPlanService();
+        KogitoProcessEventSupport events = Mockito.mock(KogitoProcessEventSupport.class);
+        KogitoProcessRuntime runtime = Mockito.mock(KogitoProcessRuntime.class);
+        when(runtime.getProcessEventSupport()).thenReturn(events);
+
+        RuleFlowProcessInstance processImpl = newProcessInstanceToMigrate(new DummyProcess("process_B", "2"));
+        VariableScopeInstance variableScope = (VariableScopeInstance) processImpl.getContextInstance(VariableScope.VARIABLE_SCOPE);
+        variableScope.internalSetVariable("custName", "John");
+        variableScope.internalSetVariable("loanAmount", "abc");
+
+        assertThatThrownBy(() -> service.migrateProcessElement(runtime, processes, processImpl))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("loanAmount");
+
+        assertThat(processImpl)
+                .hasFieldOrPropertyWithValue("processId", "process_E")
+                .hasFieldOrPropertyWithValue("processVersion", "1");
+        assertThat(variableScope.getVariables())
+                .containsEntry("custName", "John")
+                .containsEntry("loanAmount", "abc")
+                .doesNotContainKeys("customerName", "riskLevel");
+        Mockito.verifyNoInteractions(events);
+
+        // retry after fixing the value
+        variableScope.internalSetVariable("loanAmount", "15000");
+        service.migrateProcessElement(runtime, processes, processImpl);
+
+        assertThat(processImpl).hasFieldOrPropertyWithValue("processId", "process_B");
+        assertThat(variableScope.getVariables())
+                .containsEntry("customerName", "John")
+                .containsEntry("loanAmount", new BigDecimal("15000"));
+    }
+
+    @Test
+    public void testVariableEventsFiredAfterVersionSwitch() {
+        MigrationPlanService service = new MigrationPlanService();
+        KogitoProcessEventSupport events = Mockito.mock(KogitoProcessEventSupport.class);
+        KogitoProcessRuntime runtime = Mockito.mock(KogitoProcessRuntime.class);
+        when(runtime.getProcessEventSupport()).thenReturn(events);
+
+        RuleFlowProcessInstance processImpl = newProcessInstanceToMigrate(new DummyProcess("process_B", "2"));
+        VariableScopeInstance variableScope = (VariableScopeInstance) processImpl.getContextInstance(VariableScope.VARIABLE_SCOPE);
+        variableScope.internalSetVariable("custName", "John");
+        List<String> versionsSeen = new ArrayList<>();
+        Mockito.doAnswer(invocation -> versionsSeen.add(processImpl.getProcessId() + ":" + processImpl.getProcessVersion()))
+                .when(events).fireBeforeVariableChanged(any(), any(), any(), any(), any(), any(), any(), any());
+
+        service.migrateProcessElement(runtime, processes, processImpl);
+
+        assertThat(versionsSeen).isNotEmpty().containsOnly("process_B:2");
     }
 
     @Test
@@ -327,7 +432,7 @@ public class MigrationPlanServiceTest {
         VariableScopeInstance variableScope = (VariableScopeInstance) processImpl.getContextInstance(VariableScope.VARIABLE_SCOPE);
         variableScope.internalSetVariable("loanAmount", value);
 
-        VariableMigrator.migrate(null, processImpl, List.of(convertPlan(type)));
+        VariableMigrator.prepare(null, processImpl, List.of(convertPlan(type))).commit();
 
         return variableScope.getVariables().get("loanAmount");
     }

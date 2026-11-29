@@ -29,6 +29,7 @@ import org.kie.api.definition.process.WorkflowElementIdentifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.module.SimpleModule;
 
@@ -40,6 +41,8 @@ public class JsonMigrationPlanFileReader implements MigrationPlanFileReader {
 
     public JsonMigrationPlanFileReader() {
         objectMapper = new ObjectMapper();
+        // no numbers for enums
+        objectMapper.enable(DeserializationFeature.FAIL_ON_NUMBERS_FOR_ENUMS);
         SimpleModule simpleModule = new SimpleModule();
         simpleModule.addDeserializer(WorkflowElementIdentifier.class, new JsonWorkflowElementIdentifierDeserializer());
         objectMapper.registerModule(simpleModule);

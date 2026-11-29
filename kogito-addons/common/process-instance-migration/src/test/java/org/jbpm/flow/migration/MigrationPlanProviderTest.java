@@ -95,6 +95,24 @@ public class MigrationPlanProviderTest {
     }
 
     @Test
+    public void testReadingVariableMigrationPlanRejectsNumbersForNames() {
+        String[] rules = {
+                "{ \"action\" : \"convert\", \"name\" : \"loanAmount\", \"toType\" : 1 }",
+                "{ \"action\" : \"convert\", \"name\" : \"loanAmount\", \"toType\" : \"1\" }",
+                "{ \"action\" : 3, \"name\" : \"loanAmount\", \"toType\" : \"integer\" }",
+                "{ \"action\" : \"convert\", \"name\" : \"loanAmount\", \"toType\" : \"\" }",
+                "{ \"action\" : \"convert\", \"name\" : \"loanAmount\", \"toType\" : \"Integer\" }"
+        };
+        for (String rule : rules) {
+            String json = "{ \"processMigrationPlan\" : { \"variableMigrationPlan\" : [ " + rule + " ] } }";
+
+            assertThatThrownBy(() -> new JsonMigrationPlanFileReader().read(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8))))
+                    .as(rule)
+                    .isInstanceOf(MigrationPlanFileFormatException.class);
+        }
+    }
+
+    @Test
     public void testReadingVariableMigrationPlanConvertWithUnknownType() {
         String json = "{ \"processMigrationPlan\" : { \"variableMigrationPlan\" : [ { \"action\" : \"convert\", \"name\" : \"loanAmount\", \"toType\" : \"date\" } ] } }";
 
