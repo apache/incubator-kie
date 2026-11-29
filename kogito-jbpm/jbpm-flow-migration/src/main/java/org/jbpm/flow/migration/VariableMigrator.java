@@ -39,7 +39,7 @@ import org.slf4j.LoggerFactory;
 /**
  * Applies the variable migration rules of a migration plan to one process instance.
  * <p>
- * Rules run on a staged copy first. Nothing changes unless all rules succeed.
+ * All rules must pass before anything is saved.
  * <p>
  * Each change fires the before / after variable changed events (when a runtime is given) so that listeners
  * such as data-index and data-audit see the migrated values.
@@ -67,9 +67,9 @@ final class VariableMigrator {
     }
 
     /**
-     * Runs all rules without changing the instance. Call {@link #commit()} to save the result.
+     * Runs the rules without saving. Call {@link #commit()} to save.
      *
-     * @param runtime fires change events, can be {@code null}
+     * @param runtime used for change events, can be {@code null}
      * @throws IllegalArgumentException if a rule fails
      */
     static VariableMigrator prepare(KogitoProcessRuntime runtime, RuleFlowProcessInstance processInstance, List<VariableMigrationPlan> plans) {
@@ -128,7 +128,7 @@ final class VariableMigrator {
     }
 
     /**
-     * Converts {@code name} to {@code type}. Fails if the value would change.
+     * Changes the type of {@code name}. Fails if the value would change.
      */
     private void convert(String name, VariableMigrationType type) {
         Object value = valueOf(name);
@@ -153,7 +153,7 @@ final class VariableMigrator {
             if (value instanceof BigDecimal) {
                 return ((BigDecimal) value).toPlainString();
             }
-            // no toString on objects
+            // only simple values
             return value instanceof Number || value instanceof Boolean || value instanceof Character ? value.toString() : null;
         }
         if (type == VariableMigrationType.BOOLEAN) {
@@ -166,19 +166,24 @@ final class VariableMigrator {
         if (!(value instanceof String || value instanceof Number)) {
             return null;
         }
+        if (type == VariableMigrationType.DOUBLE && value instanceof Float) {
+            double result = ((Float) value).doubleValue();
+            return Double.isFinite(result) ? result : null;
+        }
         try {
-            BigDecimal number = new BigDecimal(value.toString().trim());
+            // use real value, not text
+            BigDecimal number = value instanceof Double || value instanceof Float
+                    ? new BigDecimal(((Number) value).doubleValue())
+                    : new BigDecimal(value.toString().trim());
             switch (type) {
                 case INTEGER:
                     return number.intValueExact();
                 case LONG:
                     return number.longValueExact();
                 case DOUBLE:
-                    double result = number.doubleValue();
-                    // must not lose precision
-                    return !Double.isInfinite(result) && BigDecimal.valueOf(result).compareTo(number) == 0 ? result : null;
+                    return toDouble(number, value instanceof String || value instanceof BigDecimal);
                 default:
-                    return number;
+                    return toBigDecimal(value, number);
             }
         } catch (NumberFormatException | ArithmeticException e) {
             // not a valid number
@@ -186,12 +191,35 @@ final class VariableMigrator {
         }
     }
 
+    /**
+     * Returns {@code null} if a double can't hold the same value. Text like "0.1" is allowed.
+     */
+    private static Double toDouble(BigDecimal number, boolean decimalText) {
+        double result = number.doubleValue();
+        if (Double.isInfinite(result)) {
+            return null;
+        }
+        boolean same = new BigDecimal(result).compareTo(number) == 0
+                || decimalText && BigDecimal.valueOf(result).compareTo(number) == 0;
+        return same ? result : null;
+    }
+
+    /**
+     * Keeps 0.1 as 0.1 for floats and doubles.
+     */
+    private static BigDecimal toBigDecimal(Object value, BigDecimal number) {
+        if (value instanceof Double) {
+            return BigDecimal.valueOf((Double) value);
+        }
+        return value instanceof Float ? new BigDecimal(value.toString()) : number;
+    }
+
     private void change(String name, Object newValue) {
         staged.put(name, newValue);
     }
 
     /**
-     * Saves the staged values and fires change events.
+     * Saves the changes and fires events.
      */
     void commit() {
         staged.forEach((name, newValue) -> {

@@ -325,6 +325,22 @@ public class MigrationPlanServiceTest {
     }
 
     @Test
+    public void testConvertFloatingPointByValueNotText() {
+        assertThat(convert(0.1f, VariableMigrationType.DOUBLE)).isEqualTo((double) 0.1f);
+        assertThat(convert(-0.0f, VariableMigrationType.DOUBLE)).isEqualTo(-0.0d);
+        assertThat(convert(Long.MIN_VALUE, VariableMigrationType.DOUBLE)).isEqualTo((double) Long.MIN_VALUE);
+        assertThat(convert(1L << 62, VariableMigrationType.DOUBLE)).isEqualTo((double) (1L << 62));
+        assertThat(convert("-9223372036854775808", VariableMigrationType.DOUBLE)).isEqualTo((double) Long.MIN_VALUE);
+        assertThat(convert(BigInteger.TWO.pow(100), VariableMigrationType.DOUBLE)).isEqualTo(Math.pow(2, 100));
+        assertThat(convert(Math.pow(2, 62), VariableMigrationType.LONG)).isEqualTo(1L << 62);
+        assertThat(convert(1.23456794E9f, VariableMigrationType.INTEGER)).isEqualTo(1234567936);
+        assertThat(convert(0.1d, VariableMigrationType.BIGDECIMAL)).isEqualTo(new BigDecimal("0.1"));
+        assertThat(convert(0.1f, VariableMigrationType.BIGDECIMAL)).isEqualTo(new BigDecimal("0.1"));
+        assertConvertFails(Float.NaN, VariableMigrationType.LONG);
+        assertConvertFails(0.5f, VariableMigrationType.INTEGER);
+    }
+
+    @Test
     public void testConvertVariableToStringOnlyForSimpleValues() {
         assertThat(convert(12.5d, VariableMigrationType.STRING)).isEqualTo("12.5");
         assertThat(convert('x', VariableMigrationType.STRING)).isEqualTo("x");

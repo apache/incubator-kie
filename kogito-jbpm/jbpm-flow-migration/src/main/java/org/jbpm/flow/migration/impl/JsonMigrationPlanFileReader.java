@@ -41,7 +41,7 @@ public class JsonMigrationPlanFileReader implements MigrationPlanFileReader {
 
     public JsonMigrationPlanFileReader() {
         objectMapper = new ObjectMapper();
-        // no numbers for enums
+        // reject numbers for enums
         objectMapper.enable(DeserializationFeature.FAIL_ON_NUMBERS_FOR_ENUMS);
         SimpleModule simpleModule = new SimpleModule();
         simpleModule.addDeserializer(WorkflowElementIdentifier.class, new JsonWorkflowElementIdentifierDeserializer());
