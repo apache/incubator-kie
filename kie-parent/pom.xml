@@ -82,7 +82,7 @@
     <version.apache.commons.commons-compress>1.28.0</version.apache.commons.commons-compress>
     <version.archunit.junit5>1.4.0</version.archunit.junit5>
     <!-- plugin used to enforce architectural constraints -->
-    <version.archunit.maven.plugin>5.0.0</version.archunit.maven.plugin>
+    <version.archunit.maven.plugin>4.0.2</version.archunit.maven.plugin>
     <version.artifact.transfer>0.9.1</version.artifact.transfer>
     <version.asciidoctor-maven-plugin>2.0.0-RC.1</version.asciidoctor-maven-plugin>
     <version.at.yawk.lz4.java>1.11.4</version.at.yawk.lz4.java>
@@ -333,7 +333,7 @@
     <!-- OpenRewrite plugin -->
     <version.rewrite.maven.plugin>4.42.0</version.rewrite.maven.plugin>
     <version.rewrite.testing.frameworks>1.22.0</version.rewrite.testing.frameworks>
-    <version.maven-shade-plugin>3.6.2</version.maven-shade-plugin>
+    <version.maven-shade-plugin>3.5.3</version.maven-shade-plugin>
     <version.shared.utils>3.4.2</version.shared.utils>
     <!-- simple-jndi is a small library that helps us avoid JNDI error messages during testing -->
     <version.simple-jndi>0.11.4.1</version.simple-jndi>
@@ -2432,7 +2432,7 @@
           <version>${version.compiler.plugin}</version>
           <configuration>
             <encoding>UTF-8</encoding>
-            <!-- JDK 23+ disables implicit annotation processing (processors discovered on the classpath) by default -->
+            <!-- JDK 23+ no longer runs annotation processors found on the classpath unless asked to (JDK 17/21 do) -->
             <proc>full</proc>
           </configuration>
         </plugin>
@@ -3543,16 +3543,6 @@
       <properties>
         <version.archunit.junit5>1.2.0</version.archunit.junit5>
         <version.archunit.maven.plugin>2.9.1</version.archunit.maven.plugin>
-      </properties>
-    </profile>
-    <profile>
-      <!-- arch-unit-maven-plugin 5.x requires Java 25 to run -->
-      <id>archunit-java21</id>
-      <activation>
-        <jdk>[21,25)</jdk>
-      </activation>
-      <properties>
-        <version.archunit.maven.plugin>4.0.2</version.archunit.maven.plugin>
       </properties>
     </profile>
   </profiles>

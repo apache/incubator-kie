@@ -655,7 +655,7 @@ public class BigDecimalTest extends BaseModelTest {
         ksession.insert(customer);
         ksession.fireAllRules();
 
-        assertThat(result).contains(String.format("%,d", 2000L));
+        assertThat(result).contains("2,000");
     }
 
     @ParameterizedTest
@@ -683,7 +683,7 @@ public class BigDecimalTest extends BaseModelTest {
         ksession.insert(customer);
         ksession.fireAllRules();
 
-        assertThat(result).contains(String.format("%,d", 2000L));
+        assertThat(result).contains("2,000");
     }
 
     @ParameterizedTest
@@ -712,7 +712,7 @@ public class BigDecimalTest extends BaseModelTest {
         ksession.insert(customer);
         ksession.fireAllRules();
 
-        assertThat(result).contains(String.format("%,d", 2000L));
+        assertThat(result).contains("2,000");
     }
 
     public static class Util {
