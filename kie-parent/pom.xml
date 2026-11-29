@@ -2432,7 +2432,8 @@
           <version>${version.compiler.plugin}</version>
           <configuration>
             <encoding>UTF-8</encoding>
-            <!-- JDK 23+ no longer runs annotation processors found on the classpath unless asked to (JDK 17/21 do) -->
+            <!-- JDK 23+ no longer runs annotation processors found on the classpath unless asked to.
+                 Required by: drools-reliability-tests (ProtoStream schema), drools-model-codegen (JMH BenchmarkList) -->
             <proc>full</proc>
           </configuration>
         </plugin>
