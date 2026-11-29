@@ -82,7 +82,7 @@
     <version.apache.commons.commons-compress>1.28.0</version.apache.commons.commons-compress>
     <version.archunit.junit5>1.4.0</version.archunit.junit5>
     <!-- plugin used to enforce architectural constraints -->
-    <version.archunit.maven.plugin>4.0.2</version.archunit.maven.plugin>
+    <version.archunit.maven.plugin>5.0.0</version.archunit.maven.plugin>
     <version.artifact.transfer>0.9.1</version.artifact.transfer>
     <version.asciidoctor-maven-plugin>2.0.0-RC.1</version.asciidoctor-maven-plugin>
     <version.at.yawk.lz4.java>1.11.4</version.at.yawk.lz4.java>
@@ -3543,6 +3543,16 @@
       <properties>
         <version.archunit.junit5>1.2.0</version.archunit.junit5>
         <version.archunit.maven.plugin>2.9.1</version.archunit.maven.plugin>
+      </properties>
+    </profile>
+    <profile>
+      <!-- arch-unit-maven-plugin 5.x requires Java 25 to run; 4.x bundles an ArchUnit that cannot read the JDK 25 classes -->
+      <id>archunit-java21</id>
+      <activation>
+        <jdk>[21,25)</jdk>
+      </activation>
+      <properties>
+        <version.archunit.maven.plugin>4.0.2</version.archunit.maven.plugin>
       </properties>
     </profile>
   </profiles>
