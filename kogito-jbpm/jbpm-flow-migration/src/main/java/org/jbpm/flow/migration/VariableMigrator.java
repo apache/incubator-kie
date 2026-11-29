@@ -18,11 +18,13 @@
  */
 package org.jbpm.flow.migration;
 
+import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
 import org.jbpm.flow.migration.model.VariableMigrationPlan;
+import org.jbpm.flow.migration.model.VariableMigrationType;
 import org.jbpm.process.core.ContextContainer;
 import org.jbpm.process.core.context.variable.Variable;
 import org.jbpm.process.core.context.variable.VariableScope;
@@ -87,6 +89,9 @@ final class VariableMigrator {
             case REMOVE:
                 change(plan.getName(), null);
                 break;
+            case CONVERT:
+                convert(plan.getName(), plan.getToType());
+                break;
         }
     }
 
@@ -110,6 +115,61 @@ final class VariableMigrator {
         if (valueOf(name) == null) {
             verifyTargetType(name, value);
             change(name, value);
+        }
+    }
+
+    /**
+     * Converts the value of {@code name} to {@code type}. Fails the migration when the value cannot be
+     * converted without losing information.
+     */
+    private void convert(String name, VariableMigrationType type) {
+        Object value = valueOf(name);
+        if (value == null || type.getJavaType().isInstance(value)) {
+            return;
+        }
+        Object converted = convertValue(value, type);
+        if (converted == null) {
+            throw new IllegalArgumentException(String.format(
+                    "Cannot migrate process instance %s: variable '%s' with value '%s' of type %s cannot be converted to %s",
+                    processInstance.getStringId(), name, value, value.getClass().getName(), type.getJavaType().getName()));
+        }
+        verifyTargetType(name, converted);
+        change(name, converted);
+    }
+
+    /**
+     * @return the converted value, or {@code null} when the value cannot be converted
+     */
+    private static Object convertValue(Object value, VariableMigrationType type) {
+        if (type == VariableMigrationType.STRING) {
+            return value instanceof BigDecimal ? ((BigDecimal) value).toPlainString() : value.toString();
+        }
+        if (type == VariableMigrationType.BOOLEAN) {
+            String text = value instanceof String ? ((String) value).trim() : null;
+            if ("true".equalsIgnoreCase(text)) {
+                return Boolean.TRUE;
+            }
+            return "false".equalsIgnoreCase(text) ? Boolean.FALSE : null;
+        }
+        if (!(value instanceof String || value instanceof Number)) {
+            return null;
+        }
+        try {
+            BigDecimal number = new BigDecimal(value.toString().trim());
+            switch (type) {
+                case INTEGER:
+                    return number.intValueExact();
+                case LONG:
+                    return number.longValueExact();
+                case DOUBLE:
+                    double result = number.doubleValue();
+                    return Double.isInfinite(result) ? null : result;
+                default:
+                    return number;
+            }
+        } catch (NumberFormatException | ArithmeticException e) {
+            // not a number, or overflow
+            return null;
         }
     }
 

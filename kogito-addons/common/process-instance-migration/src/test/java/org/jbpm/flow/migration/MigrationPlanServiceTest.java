@@ -18,8 +18,13 @@
  */
 package org.jbpm.flow.migration;
 
+import java.math.BigDecimal;
 import java.util.Collections;
+import java.util.List;
 
+import org.jbpm.flow.migration.model.VariableMigrationAction;
+import org.jbpm.flow.migration.model.VariableMigrationPlan;
+import org.jbpm.flow.migration.model.VariableMigrationType;
 import org.jbpm.process.core.context.variable.Variable;
 import org.jbpm.process.core.context.variable.VariableScope;
 import org.jbpm.process.core.datatype.impl.type.ObjectDataType;
@@ -238,6 +243,104 @@ public class MigrationPlanServiceTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("riskLevel")
                 .hasMessageContaining(Integer.class.getName());
+    }
+
+    @Test
+    public void testMigrationProcessInstanceConvertVariable() {
+        MigrationPlanService service = new MigrationPlanService();
+
+        RuleFlowProcessInstance processImpl = newProcessInstanceToMigrate(new DummyProcess("process_B", "2"));
+        VariableScopeInstance variableScope = (VariableScopeInstance) processImpl.getContextInstance(VariableScope.VARIABLE_SCOPE);
+        variableScope.internalSetVariable("loanAmount", "15000");
+
+        service.migrateProcessElement(processes, processImpl);
+
+        assertThat(variableScope.getVariables()).containsEntry("loanAmount", new BigDecimal("15000"));
+    }
+
+    @Test
+    public void testMigrationProcessInstanceConvertVariableTypeMismatch() {
+        MigrationPlanService service = new MigrationPlanService();
+
+        RuleFlowProcess targetProcess = new RuleFlowProcess();
+        targetProcess.setId("process_B");
+        targetProcess.setVersion("2");
+        Variable loanAmount = new Variable();
+        loanAmount.setName("loanAmount");
+        loanAmount.setType(new ObjectDataType(Integer.class));
+        targetProcess.getVariableScope().addVariable(loanAmount);
+
+        RuleFlowProcessInstance processImpl = newProcessInstanceToMigrate(targetProcess);
+        VariableScopeInstance variableScope = (VariableScopeInstance) processImpl.getContextInstance(VariableScope.VARIABLE_SCOPE);
+        variableScope.internalSetVariable("loanAmount", "15000");
+
+        assertThatThrownBy(() -> service.migrateProcessElement(processes, processImpl))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("loanAmount")
+                .hasMessageContaining(Integer.class.getName());
+    }
+
+    @Test
+    public void testConvertVariable() {
+        assertThat(convert("42", VariableMigrationType.INTEGER)).isEqualTo(42);
+        assertThat(convert(" 42 ", VariableMigrationType.LONG)).isEqualTo(42L);
+        assertThat(convert(42L, VariableMigrationType.INTEGER)).isEqualTo(42);
+        assertThat(convert(3.0d, VariableMigrationType.INTEGER)).isEqualTo(3);
+        assertThat(convert("12.5", VariableMigrationType.DOUBLE)).isEqualTo(12.5d);
+        assertThat(convert(15000, VariableMigrationType.BIGDECIMAL)).isEqualTo(new BigDecimal("15000"));
+        assertThat(convert(new BigDecimal("1E+3"), VariableMigrationType.STRING)).isEqualTo("1000");
+        assertThat(convert(Boolean.TRUE, VariableMigrationType.STRING)).isEqualTo("true");
+        assertThat(convert(" TRUE ", VariableMigrationType.BOOLEAN)).isEqualTo(Boolean.TRUE);
+        assertThat(convert("false", VariableMigrationType.BOOLEAN)).isEqualTo(Boolean.FALSE);
+    }
+
+    @Test
+    public void testConvertVariableAlreadyOfType() {
+        BigDecimal value = new BigDecimal("15000.00");
+
+        assertThat(convert(value, VariableMigrationType.BIGDECIMAL)).isSameAs(value);
+    }
+
+    @Test
+    public void testConvertVariableWithoutValue() {
+        RuleFlowProcessInstance processImpl = newProcessInstanceToMigrate(new DummyProcess("process_B", "2"));
+        VariableScopeInstance variableScope = (VariableScopeInstance) processImpl.getContextInstance(VariableScope.VARIABLE_SCOPE);
+
+        VariableMigrator.migrate(null, processImpl, List.of(convertPlan(VariableMigrationType.INTEGER)));
+
+        assertThat(variableScope.getVariables()).doesNotContainKey("loanAmount");
+    }
+
+    @Test
+    public void testConvertVariableNotConvertible() {
+        assertConvertFails("abc", VariableMigrationType.INTEGER);
+        assertConvertFails("12.5", VariableMigrationType.INTEGER);
+        assertConvertFails(Long.MAX_VALUE, VariableMigrationType.INTEGER);
+        assertConvertFails("1e400", VariableMigrationType.DOUBLE);
+        assertConvertFails(Boolean.TRUE, VariableMigrationType.LONG);
+        assertConvertFails("yes", VariableMigrationType.BOOLEAN);
+        assertConvertFails(1, VariableMigrationType.BOOLEAN);
+    }
+
+    private static Object convert(Object value, VariableMigrationType type) {
+        RuleFlowProcessInstance processImpl = newProcessInstanceToMigrate(new DummyProcess("process_B", "2"));
+        VariableScopeInstance variableScope = (VariableScopeInstance) processImpl.getContextInstance(VariableScope.VARIABLE_SCOPE);
+        variableScope.internalSetVariable("loanAmount", value);
+
+        VariableMigrator.migrate(null, processImpl, List.of(convertPlan(type)));
+
+        return variableScope.getVariables().get("loanAmount");
+    }
+
+    private static void assertConvertFails(Object value, VariableMigrationType type) {
+        assertThatThrownBy(() -> convert(value, type))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("loanAmount")
+                .hasMessageContaining(type.getJavaType().getName());
+    }
+
+    private static VariableMigrationPlan convertPlan(VariableMigrationType type) {
+        return new VariableMigrationPlan(VariableMigrationAction.CONVERT, "loanAmount", null, null, null, type);
     }
 
     @Test

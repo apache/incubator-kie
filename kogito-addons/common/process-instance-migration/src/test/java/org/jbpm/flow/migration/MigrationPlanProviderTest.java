@@ -30,6 +30,7 @@ import org.jbpm.flow.migration.model.ProcessDefinitionMigrationPlan;
 import org.jbpm.flow.migration.model.ProcessInstanceMigrationPlan;
 import org.jbpm.flow.migration.model.VariableMigrationAction;
 import org.jbpm.flow.migration.model.VariableMigrationPlan;
+import org.jbpm.flow.migration.model.VariableMigrationType;
 import org.jbpm.ruleflow.core.WorkflowElementIdentifierFactory;
 import org.junit.jupiter.api.Test;
 
@@ -80,7 +81,25 @@ public class MigrationPlanProviderTest {
                 new VariableMigrationPlan(VariableMigrationAction.RENAME, null, "custName", "customerName", null),
                 new VariableMigrationPlan(VariableMigrationAction.DEFAULT, "riskLevel", null, null, "LOW"),
                 new VariableMigrationPlan(VariableMigrationAction.DEFAULT, "approvedBy", null, null, "SYSTEM"),
-                new VariableMigrationPlan(VariableMigrationAction.REMOVE, "tempFlag", null, null, null));
+                new VariableMigrationPlan(VariableMigrationAction.REMOVE, "tempFlag", null, null, null),
+                new VariableMigrationPlan(VariableMigrationAction.CONVERT, "loanAmount", null, null, null, VariableMigrationType.BIGDECIMAL));
+    }
+
+    @Test
+    public void testReadingVariableMigrationPlanConvertWithoutType() {
+        String json = "{ \"processMigrationPlan\" : { \"variableMigrationPlan\" : [ { \"action\" : \"convert\", \"name\" : \"loanAmount\" } ] } }";
+
+        assertThatThrownBy(() -> new JsonMigrationPlanFileReader().read(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8))))
+                .isInstanceOf(MigrationPlanFileFormatException.class)
+                .hasMessageContaining("requires field toType");
+    }
+
+    @Test
+    public void testReadingVariableMigrationPlanConvertWithUnknownType() {
+        String json = "{ \"processMigrationPlan\" : { \"variableMigrationPlan\" : [ { \"action\" : \"convert\", \"name\" : \"loanAmount\", \"toType\" : \"date\" } ] } }";
+
+        assertThatThrownBy(() -> new JsonMigrationPlanFileReader().read(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8))))
+                .isInstanceOf(MigrationPlanFileFormatException.class);
     }
 
     @Test

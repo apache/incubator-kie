@@ -42,5 +42,12 @@ public enum VariableMigrationAction {
      * Clears {@code name} (sets it to {@code null}).
      */
     @JsonProperty("remove")
-    REMOVE
+    REMOVE,
+
+    /**
+     * Converts the value of {@code name} to {@code toType}.
+     * Does nothing when {@code name} has no value or already has that type.
+     */
+    @JsonProperty("convert")
+    CONVERT
 }

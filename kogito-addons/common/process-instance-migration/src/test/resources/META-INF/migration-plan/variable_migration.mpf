@@ -29,6 +29,11 @@
             {
                 "action" : "remove",
                 "name" : "tempFlag"
+            },
+            {
+                "action" : "convert",
+                "name" : "loanAmount",
+                "toType" : "bigdecimal"
             }
         ]
     }
