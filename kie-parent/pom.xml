@@ -2748,8 +2748,7 @@
             <excludes>
               <exclude>**/*IntegrationTest.java</exclude>
             </excludes>
-            <!-- Fixed locale: DRL numeric literals are parsed with a locale-sensitive NumberFormat (see FieldFactory),
-                 which gives different results on JDK 25 for e.g. en_IT. TODO: open point, fix in product code. -->
+            <!-- Pin locale: JDK 25 changed the en_IT number format, which breaks locale-sensitive parsing (e.g. FieldFactory) -->
             <argLine>-Xmx1024m -Dfile.encoding=UTF-8 -Duser.language=en -Duser.region=US</argLine>
             <systemPropertyVariables>
               <apple.awt.UIElement>true</apple.awt.UIElement>
