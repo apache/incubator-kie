@@ -179,6 +179,7 @@ org.kie:efesto-runtime-manager-core
 org.kie:jobs
 org.kie:jobs-common-embedded
 org.kie:jobs-quarkus
+org.kie:jobs-springboot
 org.kie:kie-addons-events-parent
 org.kie:kie-addons-flyway
 org.kie:kie-addons-kubernetes-service-catalog
@@ -343,6 +344,8 @@ org.kie:kogito-addons-springboot-data-index
 org.kie:kogito-addons-springboot-data-index-jpa-parent
 org.kie:kogito-addons-springboot-data-index-persistence
 org.kie:kogito-addons-springboot-data-index-persistence-jpa-parent
+org.kie:kogito-addons-springboot-embedded-jobs
+org.kie:kogito-addons-springboot-embedded-jobs-jpa
 org.kie:kogito-addons-springboot-parent
 org.optaplanner:optaplanner-bom
 org.optaplanner:optaplanner-build-parent
