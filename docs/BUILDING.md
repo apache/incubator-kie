@@ -21,7 +21,7 @@
 
 ## Prerequisites
 
-- Java SDK 17 or 21 (OpenJDK recommended) — CI builds with both — and Git
+- Java SDK 17, 21 or 25 (OpenJDK recommended) — CI builds with all three — and Git
 - Docker — not strictly required, but needed by some integration tests
   (Testcontainers-based); those tests can be skipped
 - For GraalVM native image builds, follow the
@@ -56,7 +56,9 @@ standard Maven reactor flags (`-pl <module> -am` / `-amd`).
 - Unit tests run with surefire; integration tests run with failsafe and are
   named with a trailing `IT` (e.g. `SomethingIT.java`).
 - Some tests assume an `en_US` locale. On machines with a different locale,
-  activate the `test-en` profile: `-Ptest-en` or `-DTestEn`.
+  activate the `test-en` profile: `-Ptest-en` or `-DTestEn`. This matters most
+  on JDK 25, whose newer locale data formats numbers and currencies differently
+  for some locales (e.g. `en_IT`) than JDK 21 does.
 - Test coverage (Jacoco): `mvn clean verify -Ptest-coverage`, report under
   `target/site/jacoco/`.
 - Quarkus modules: `@QuarkusTest` classes are unit tests (surefire),
