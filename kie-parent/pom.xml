@@ -286,7 +286,6 @@
     <version.org.mockito>5.24.0</version.org.mockito>
     <version.org.mongo>5.3.1</version.org.mongo>
     <version.org.mozilla.rhino>1.8.1</version.org.mozilla.rhino>
-    <version.org.mvel>2.5.4.Final</version.org.mvel>
     <version.org.objenesis>3.6</version.org.objenesis>
     <version.org.mvel>2.6.0.Final</version.org.mvel>
     <!-- Version of JMH -->
