@@ -295,9 +295,6 @@ public class MultithreadTest {
 
             for (long i = LIMIT; i > 0; i--) {
                 ep01.insert(new IntEvent((int) i)); //Thread.sleep (0x1); }
-                if (i % 1000 == 0) {
-                    System.out.println(i);
-                }
             }
             Thread.sleep(1000);
         } finally {
@@ -395,8 +392,6 @@ public class MultithreadTest {
         if (t.getError() != null) {
             fail(t.getError().getMessage());
         }
-
-        System.out.println("Final size " + ksession.getObjects().size());
 
         ksession.dispose();
     }
@@ -533,7 +528,6 @@ public class MultithreadTest {
             } catch (final Exception e) {
                 throw new RuntimeException(e);
             }
-            System.out.println("Done step " + step);
         }
     }
 

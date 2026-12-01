@@ -22,6 +22,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 import org.apache.commons.io.FileUtils;
 import org.apache.maven.model.Dependency;
@@ -125,7 +126,7 @@ public class KieRepositoryScannerTest extends AbstractKieCiTest {
         long start = System.nanoTime();
         InternalKieModule kJar1 = createKieJar( ks, releaseIdNoDep, false, "rule1" );
         KieContainer kieContainer1 = ks.newKieContainer( releaseIdNoDep );
-        System.out.println("done in " + (System.nanoTime() - start));
+        LOG.info("kjar without dependencies done in {} ms", TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start));
 
         ReleaseId dep1 = ks.newReleaseId( "org.slf4j", "slf4j-api", "1.7.2" );
         ReleaseId dep2 = ks.newReleaseId( "com.google.gwt", "gwt-user", "2.7.0" );
@@ -134,7 +135,7 @@ public class KieRepositoryScannerTest extends AbstractKieCiTest {
         start = System.nanoTime();
         InternalKieModule kJar2 = createKieJarWithDependencies( ks, releaseIdWithDep, false, "rule1", dep1, dep2, dep3);
         KieContainer kieContainer2 = ks.newKieContainer( releaseIdWithDep );
-        System.out.println("done in " + (System.nanoTime() - start));
+        LOG.info("kjar with dependencies done in {} ms", TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start));
     }
 
     @Test 

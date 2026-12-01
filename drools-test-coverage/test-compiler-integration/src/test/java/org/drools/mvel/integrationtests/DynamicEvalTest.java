@@ -118,8 +118,8 @@ public class DynamicEvalTest {
         ((InternalRuleBase)session.getKieBase()).addPackages(kbuilder.getKnowledgePackages());
         session.addEventListener( new DebugRuleRuntimeEventListener( ) );
 
-        int fired = session.fireAllRules(); // 1
-        System.out.println(fired);
+        int fired = session.fireAllRules();
+        assertThat(fired).isEqualTo(1);
         effects = session.getObjects();
         assertThat(effects.contains("done")).as("fired").isTrue();
 
@@ -136,10 +136,10 @@ public class DynamicEvalTest {
         ((InternalRuleBase)session.getKieBase()).addPackages(kbuilder.getKnowledgePackages());
 
 
-        fired = session.fireAllRules(); // 0
-        System.out.println(fired);
+        fired = session.fireAllRules();
+        assertThat(fired).isEqualTo(1);
         effects = session.getObjects();
-        assertThat(effects.contains("done2")).as("fired").isTrue(); // fails
+        assertThat(effects.contains("done2")).as("fired").isTrue();
     }
 
     @Test
@@ -169,8 +169,8 @@ public class DynamicEvalTest {
         session.insert( 5 );
         session.insert( 7 );
 
-        int fired = session.fireAllRules(); // 1
-        System.out.println(fired);
+        int fired = session.fireAllRules();
+        assertThat(fired).isEqualTo(2);
         effects = session.getObjects();
         assertThat(effects.contains("done")).as("fired").isTrue();
 
@@ -188,13 +188,9 @@ public class DynamicEvalTest {
         ((InternalRuleBase)session.getKieBase()).addPackages(kbuilder.getKnowledgePackages());
 
 
-        fired = session.fireAllRules(); // 0
-        System.out.println(fired);
+        fired = session.fireAllRules();
+        assertThat(fired).isEqualTo(1);
         effects = session.getObjects();
-        assertThat(effects.contains("done2")).as("fired").isTrue(); // fails
-
-        for ( Object o : session.getObjects() ) {
-            System.out.println( o );
-        }
+        assertThat(effects.contains("done2")).as("fired").isTrue();
     }
 }

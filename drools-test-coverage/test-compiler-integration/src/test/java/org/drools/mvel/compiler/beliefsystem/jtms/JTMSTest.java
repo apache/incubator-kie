@@ -252,7 +252,6 @@ public class JTMSTest {
         FactHandle fhGo3 = kSession.insert( "go3" );
 
         kSession.fireAllRules();
-        System.out.println( list );
         assertThat(list.contains("+xxx")).isTrue();
 
         FactHandle fhGo4 = kSession.insert( "go4" );

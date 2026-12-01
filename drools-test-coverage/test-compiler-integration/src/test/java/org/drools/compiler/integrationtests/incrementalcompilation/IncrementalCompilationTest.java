@@ -3685,7 +3685,6 @@ public class IncrementalCompilationTest {
                           .setSourcePath("rules.drl"));
 
         final IncrementalResults results = ((InternalKieBuilder) kieBuilder).incrementalBuild();
-        System.out.println(results.getAddedMessages());
         assertThat(results.getAddedMessages().size()).isEqualTo(0);
 
         final Results updateResults = kc.updateToVersion(id);

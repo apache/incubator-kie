@@ -285,7 +285,7 @@ public class ProcessBuilderImpl implements org.drools.compiler.compiler.ProcessB
         } catch (FactoryConfigurationError e1) {
             this.errors.add(new ProcessLoadError(resource, "FactoryConfigurationError ", e1.getException()));
         } catch (Exception e2) {
-            e2.printStackTrace();
+            logger.error("Unable to parse xml for resource {}", resource, e2);
             this.errors.add(new ProcessLoadError(resource, "unable to parse xml", e2));
         } finally {
             reader.close();

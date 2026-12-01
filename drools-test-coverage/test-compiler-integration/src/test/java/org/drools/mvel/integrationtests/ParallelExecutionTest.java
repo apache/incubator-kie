@@ -288,7 +288,6 @@ public class ParallelExecutionTest {
         final KieBase kbase = KieBaseUtil.newKieBaseFromKieModuleWithAdditionalOptions(kieModule, kieBaseTestConfiguration, ParallelExecutionOption.FULLY_PARALLEL );
 
         for (int loop = 0; loop < 10; loop++) {
-            System.out.println("Starting loop " + loop);
             KieSession ksession = kbase.newKieSession();
             assertThat(((InternalWorkingMemory) ksession).getAgenda().isParallelAgenda()).isTrue();
 
@@ -322,7 +321,6 @@ public class ParallelExecutionTest {
                 ksession.dispose();
             }
 
-            System.out.println("Loop " + loop + " terminated");
         }
     }
 

@@ -30,6 +30,9 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 /**
  * <p> A Drools template compiler which takes a ResultSet and compiles it into
  * a template using DefaultTemplateContainer.</p>
@@ -37,6 +40,8 @@ import java.util.List;
  * To use simply you need a JDBC ResultSet - with the field names mapping to the field names used in the template !
  */
 public class ResultSetGenerator {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ResultSetGenerator.class);
 
     /**
      * Generates DRL from a data provider for the spreadsheet data and templates.
@@ -164,7 +169,7 @@ public class ResultSetGenerator {
         try {
             stream.close();
         } catch (final Exception e) {
-            System.err.print("WARNING: Wasn't able to correctly close stream for rule template. " + e.getMessage());
+            LOG.warn("Wasn't able to correctly close stream for rule template.", e);
         }
     }
 }

@@ -31,6 +31,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.kie.api.runtime.KieSession;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -39,6 +41,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * deadlocks when modifying the rulebase while creating new sessions.
  */
 public class ReteooRuleBaseMultiThreadedTest {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ReteooRuleBaseMultiThreadedTest.class);
 
     InternalKnowledgeBase kBase;
     RuleImpl rule;
@@ -107,15 +111,11 @@ public class ReteooRuleBaseMultiThreadedTest {
     }
 
     private void printThreadStatus(Thread thread) {
-        StackTraceElement[] frames = thread.getStackTrace();
-
-        System.err.println(thread.getName() + ": " + thread.getState());
-
-        for (StackTraceElement frame : frames) {
-            System.err.println(frame);
+        StringBuilder sb = new StringBuilder(thread.getName()).append(": ").append(thread.getState());
+        for (StackTraceElement frame : thread.getStackTrace()) {
+            sb.append(System.lineSeparator()).append("    at ").append(frame);
         }
-
-        System.err.println();
+        LOG.error("{}", sb);
     }
 
     private abstract class BlockedThread extends Thread {

@@ -68,7 +68,6 @@ public class DefinitionValidationTest extends TestBase {
         VerifierReport result = verifier.getResult();
 
 
-        result.getBySeverity(Severity.ERROR).stream().forEach(System.out::println);
 
         assertThat(result).isNotNull();
         assertThat(result.getBySeverity(Severity.ERROR).size()).isEqualTo(3);

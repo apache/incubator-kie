@@ -171,8 +171,7 @@ public class BayesBeliefSystemTest {
         kBuilder.add( ResourceFactory.newClassPathResource("Garden.xmlbif", AssemblerTest.class), ResourceType.BAYES );
 
         if ( kBuilder.hasErrors() ) {
-            System.err.println( kBuilder.getErrors() );
-            fail("Unexpected errors");
+            fail("Unexpected errors: " + kBuilder.getErrors());
         }
 
         InternalKnowledgeBase kBase = KnowledgeBaseFactory.newKnowledgeBase();

@@ -766,7 +766,6 @@ public class CompilerTest extends BaseModelTest {
         ksession.fireAllRules();
 
         Collection<Result> results = getObjectsIntoList(ksession, Result.class);
-        System.out.println(results);
         assertThat(results.size()).isEqualTo(1);
         assertThat(results.iterator().next().getValue()).isEqualTo("Mark");
     }

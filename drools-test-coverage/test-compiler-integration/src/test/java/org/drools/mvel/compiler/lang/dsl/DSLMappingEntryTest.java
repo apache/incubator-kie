@@ -166,8 +166,6 @@ public class DSLMappingEntryTest {
         sb.append( "then\n" ).append( "end\n" );
         String dslr = sb.toString();
         String drl = ex.expand( dslr );
-        System.out.println( dslr );
-        System.out.println( drl );
         assertThat(drl.contains("type1 == ClientServiceType.TypeGOLD")).as("failure type1").isTrue();
         assertThat(drl.contains("type2 != ClientServiceType.TypeGOLD")).as("failure type2").isTrue();
         assertThat(drl.contains("type3 != ClientServiceType.TypeGOLD")).as("failure type3").isTrue();

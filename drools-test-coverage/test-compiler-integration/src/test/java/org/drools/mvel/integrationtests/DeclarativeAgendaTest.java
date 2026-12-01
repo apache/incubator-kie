@@ -495,7 +495,6 @@ public class DeclarativeAgendaTest {
 
         ksession.fireAllRules();
         assertThat(list.size()).isEqualTo(3);
-        System.out.println( list );
         assertThat(list.contains("blockerAllSalesRules1:rule0:go1")).isTrue();
         assertThat(list.contains("blockerAllSalesRules2:rule0:go2")).isTrue();
         assertThat(list.contains("blockerAllSalesRules3:rule0:go3")).isTrue();
@@ -504,7 +503,6 @@ public class DeclarativeAgendaTest {
 
         FactHandle go4 = ksession.insert( "go4" );
         ksession.fireAllRules();
-        System.out.println( list );
         assertThat(list.size()).isEqualTo(5);
 
         assertThat(list.contains("unblockAll:rule0:go4")).isTrue();
@@ -619,7 +617,6 @@ public class DeclarativeAgendaTest {
                 
         ksession.fireAllRules();
 
-        System.out.println( list );
         assertThat(list.size()).isEqualTo(2);
         assertThat(list.contains("rule0")).isTrue();
         assertThat(list.contains("block:rule1")).isTrue();
@@ -747,7 +744,6 @@ public class DeclarativeAgendaTest {
         ksession.fireAllRules();
 
         assertThat(list.size()).isEqualTo(3);
-        System.out.println( list );
         assertThat(list.contains("1:2")).isTrue();
         assertThat(list.contains("rule1:go1")).isTrue();
         assertThat(list.contains("rule2:go1")).isTrue();
@@ -792,7 +788,6 @@ public class DeclarativeAgendaTest {
 
         ksession.insert("fireRules");
         ksession.fireAllRules();
-        System.out.println(list);
         assertThat(list.size()).isEqualTo(0);
 
         ksession.dispose();

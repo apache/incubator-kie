@@ -253,8 +253,6 @@ public class KieBuilderTest {
         final KieBuilder kieBuilder = KieUtil.getKieBuilderFromKieFileSystem(kieBaseTestConfiguration, kfs, false);
         Results results = kieBuilder.getResults();
 
-        System.out.println( results.getMessages() );
-
         assertThat(results.getMessages().size()).isEqualTo(1);
     }
 
@@ -384,9 +382,6 @@ public class KieBuilderTest {
 
         final KieBuilder builder = KieUtil.getKieBuilderFromKieFileSystem(kieBaseTestConfiguration, kfs, false);
 
-        for ( final org.kie.api.builder.Message m : builder.getResults().getMessages() ) {
-            System.out.println( m );
-        }
         assertThat(builder.getResults().getMessages().size()).isEqualTo(0);
 
         ks.getRepository().addKieModule( builder.getKieModule() );

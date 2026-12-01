@@ -1771,8 +1771,6 @@ public class AccumulateTest extends BaseModelTest {
         ksession.insert(new Person("Geoffrey", 35));
         ksession.fireAllRules();
 
-        System.out.println("----");
-
         ksession.delete( meFH );
         ksession.fireAllRules();
     }
@@ -2383,12 +2381,8 @@ public class AccumulateTest extends BaseModelTest {
         FactHandle geoffreyFH = ksession.insert(new Person("Geoffrey", 35));
         ksession.fireAllRules();
 
-        System.out.println("----");
-
         ksession.delete( meFH );
         ksession.fireAllRules();
-
-        System.out.println("----");
 
         ksession.update(geoffreyFH, new Person("Geoffrey", 40));
         ksession.insert(new Person("Matteo", 38));
@@ -3092,8 +3086,6 @@ public class AccumulateTest extends BaseModelTest {
         Person lukas = new Person("Lukas", 35);
         ksession.insert(lukas);
         ksession.fireAllRules();
-
-        System.out.println(result);
 
         assertThat(result.size()).isEqualTo(1);
         assertThat(result.get(0)).isEqualTo(lukas);
@@ -3880,8 +3872,6 @@ public class AccumulateTest extends BaseModelTest {
                 "then\n" +
                 "end\n";
 
-        System.out.println(str);
-
         KieSession ksession = getKieSession(runType, str);
 
         final Payment payment = new Payment();
@@ -3909,8 +3899,6 @@ public class AccumulateTest extends BaseModelTest {
                 "    )\n" +
                 "then\n" +
                 "end\n";
-
-        System.out.println(str);
 
         KieSession ksession = getKieSession(runType, str);
 

@@ -77,7 +77,6 @@ public class HelloWorldTest {
         MVELDebugHandler.setDebugMode(true);
         MVELRuntime.setThreadDebugger(new Debugger() {
             public int onBreak(Frame frame) {
-                System.out.println("onBreak");
                 knownVariables.addAll(frame.getFactory().getKnownVariables());
                 return 0;
             }

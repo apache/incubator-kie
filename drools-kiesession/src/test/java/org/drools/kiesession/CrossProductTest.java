@@ -112,7 +112,6 @@ public class CrossProductTest {
         this.ksession.fireAllRules();
 
         // A full cross product is 16, this is just 12
-        System.out.println(values);
         assertThat(this.values.size()).isEqualTo(16);
     }
 

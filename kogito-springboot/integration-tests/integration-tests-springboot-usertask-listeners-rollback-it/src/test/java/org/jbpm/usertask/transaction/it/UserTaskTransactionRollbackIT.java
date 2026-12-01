@@ -79,18 +79,14 @@ public class UserTaskTransactionRollbackIT {
                 "experience", 5,
                 "skills", List.of("Java", "Kogito"));
 
-        String processInstanceId = given()
+        given()
                 .contentType(ContentType.JSON)
                 .body(Map.of("candidateData", candidateData))
                 .when()
                 .post(HIRING_ENDPOINT)
                 .then()
                 .statusCode(201)
-                .body("id", not(emptyOrNullString()))
-                .extract()
-                .path("id");
-
-        System.out.println("Started process instance with ID: " + processInstanceId);
+                .body("id", not(emptyOrNullString()));
 
         // 2. Get the HR Interview task
         String taskId = given()

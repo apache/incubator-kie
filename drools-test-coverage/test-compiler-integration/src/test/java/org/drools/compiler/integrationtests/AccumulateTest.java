@@ -201,8 +201,6 @@ public class AccumulateTest {
 
             wm.fireAllRules();
 
-            System.out.println(results);
-
             assertThat(results.size()).isEqualTo(5);
 
             assertThat(results.get(0)).isEqualTo(165);
@@ -782,7 +780,6 @@ public class AccumulateTest {
 
             // no fire
             assertThat(results.size()).isEqualTo(1);
-            System.out.println(results);
 
             // ---------------- 3rd scenario
             bob.setLikes("brie");

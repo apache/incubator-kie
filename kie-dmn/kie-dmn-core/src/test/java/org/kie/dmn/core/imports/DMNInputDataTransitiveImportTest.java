@@ -25,7 +25,6 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.kie.api.io.Resource;
 import org.kie.dmn.api.core.DMNContext;
-import org.kie.dmn.api.core.DMNMessage;
 import org.kie.dmn.api.core.DMNModel;
 import org.kie.dmn.api.core.DMNResult;
 import org.kie.dmn.api.core.DMNRuntime;
@@ -191,7 +190,6 @@ class DMNInputDataTransitiveImportTest {
         context.set("Person name", "Klaus");
 
         DMNResult result = dmnRuntime.evaluateByName(model, context, "Decision based on A and B");
-        result.getMessages(DMNMessage.Severity.ERROR).forEach(System.out::println);
         assertThat(result.hasErrors()).isFalse();
         assertThat(result.getDecisionResultByName("Decision based on A and B").getResult()).isEqualTo("A: Evaluating " +
                                                                                                               "Say " +
@@ -243,7 +241,6 @@ class DMNInputDataTransitiveImportTest {
         DMNContext context = dmnRuntime.newContext();
         context.set("Person name", "Klaus");
         DMNResult result = dmnRuntime.evaluateByName(model, context, "Decision based on A and B");
-        result.getMessages(DMNMessage.Severity.ERROR).forEach(System.out::println);
         assertThat(result.hasErrors()).isFalse();
         assertThat(result.getDecisionResultByName("Decision based on A and B").getResult()).isEqualTo(
                 "A: Evaluating Say Hello to: Hello, Klaus; B: Evaluating Say Hello to: Hello, Klaus");

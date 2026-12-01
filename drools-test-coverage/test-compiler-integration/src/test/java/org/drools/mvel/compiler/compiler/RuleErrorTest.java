@@ -43,7 +43,6 @@ public class RuleErrorTest {
         String msg = err.getMessage();
 
         assertThat(msg.indexOf("IM IN YR EROR") != -1).isTrue();
-        System.err.println( msg );
         assertThat(msg).isEqualTo("IM IN YR EROR problem\nproblem\nproblem");
 
     }

@@ -44,6 +44,6 @@ public class BayesWeaverService implements KieWeaverService<BayesPackage> {
 
     @Override
     public void weave(KiePackage kiePkg, BayesPackage rtPkg) {
-        System.out.println("Hello World ");
+        // nothing to do for now
     }
 }

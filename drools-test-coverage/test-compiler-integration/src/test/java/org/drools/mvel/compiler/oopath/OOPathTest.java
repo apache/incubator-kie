@@ -48,10 +48,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.kie.api.KieBase;
 import org.kie.api.builder.KieBuilder;
 import org.kie.api.builder.Message;
-import org.kie.api.event.rule.DefaultRuleRuntimeEventListener;
-import org.kie.api.event.rule.ObjectDeletedEvent;
-import org.kie.api.event.rule.ObjectInsertedEvent;
-import org.kie.api.event.rule.ObjectUpdatedEvent;
 import org.kie.api.runtime.KieSession;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -522,23 +518,6 @@ public class OOPathTest {
         KieBase kbase = KieBaseUtil.getKieBaseFromKieModuleFromDrl("test", kieBaseTestConfiguration, drl);
         KieSession ksession = kbase.newKieSession();
 
-        ksession.addEventListener(new DefaultRuleRuntimeEventListener() {
-            @Override
-            public void objectDeleted(ObjectDeletedEvent event) {
-                System.out.println(event.getOldObject() + " -> " + "_");
-            }
-
-            @Override
-            public void objectInserted(ObjectInsertedEvent event) {
-                System.out.println("_" + " -> " + event.getObject());
-            }
-
-            @Override
-            public void objectUpdated(ObjectUpdatedEvent event) {
-                System.out.println(event.getOldObject() + " -> " + event.getObject());
-            }
-        });
-        
         final TMDirectory x = new TMDirectory("X");
         final TMDirectory y = new TMDirectory("Y");
         final TMFile file0 = new TMFile("File0", 999);
@@ -628,23 +607,6 @@ public class OOPathTest {
         KieBase kbase = KieBaseUtil.getKieBaseFromKieModuleFromDrl("test", kieBaseTestConfiguration, drl);
         KieSession ksession = kbase.newKieSession();
 
-        ksession.addEventListener(new DefaultRuleRuntimeEventListener() {
-            @Override
-            public void objectDeleted(ObjectDeletedEvent event) {
-                System.out.println(event.getOldObject() + " -> " + "_");
-            }
-
-            @Override
-            public void objectInserted(ObjectInsertedEvent event) {
-                System.out.println("_" + " -> " + event.getObject());
-            }
-
-            @Override
-            public void objectUpdated(ObjectUpdatedEvent event) {
-                System.out.println(event.getOldObject() + " -> " + event.getObject());
-            }
-        });
-        
         final TMDirectory x = new TMDirectory("X");
         final TMDirectory y = new TMDirectory("Y");
 
@@ -696,8 +658,6 @@ public class OOPathTest {
         assertThat(factsCollection(ksession).contains("Y.File1")).isTrue();
         assertThat(factsCollection(ksession).contains("Y.File2")).isTrue();
         
-        System.out.println(x.getFiles());
-        System.out.println(y.getFiles());
         
         xIterator.previous();
         xIterator.set(new TMFile("File2R", 999));
@@ -730,23 +690,6 @@ public class OOPathTest {
         KieBase kbase = KieBaseUtil.getKieBaseFromKieModuleFromDrl("test", kieBaseTestConfiguration, drl);
         KieSession ksession = kbase.newKieSession();
 
-        ksession.addEventListener(new DefaultRuleRuntimeEventListener() {
-            @Override
-            public void objectDeleted(ObjectDeletedEvent event) {
-                System.out.println(event.getOldObject() + " -> " + "_");
-            }
-
-            @Override
-            public void objectInserted(ObjectInsertedEvent event) {
-                System.out.println("_" + " -> " + event.getObject());
-            }
-
-            @Override
-            public void objectUpdated(ObjectUpdatedEvent event) {
-                System.out.println(event.getOldObject() + " -> " + event.getObject());
-            }
-        });
-        
         final TMDirectory x = new TMDirectory("X");
         final TMDirectory y = new TMDirectory("Y");
 

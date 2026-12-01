@@ -1319,7 +1319,6 @@ public class DMNRuntimeTest extends BaseInterpretedVsCompiledTest {
                 "http://www.trisotech.com/dmn/definitions/_591d49d0-26e1-4a1c-9f72-b65bec09964a",
                 "Loan Recommendation Multi-step");
         assertThat(dmnModel).isNotNull();
-        System.out.println(DMNRuntimeUtil.formatMessages(dmnModel.getMessages()));
         assertThat(dmnModel.hasErrors()).as(DMNRuntimeUtil.formatMessages(dmnModel.getMessages())).isFalse();
 
         final DMNContext context = runtime.newContext();
@@ -2005,7 +2004,6 @@ public class DMNRuntimeTest extends BaseInterpretedVsCompiledTest {
         context.set("number", "ciao");
 
         final DMNResult dmnResult = runtime.evaluateAll(dmnModel, context);
-        System.out.println(dmnResult);
         assertThat(dmnResult.hasErrors()).as(DMNRuntimeUtil.formatMessages(dmnResult.getMessages())).isTrue();
 
         // we want the error message to include not only which value was incompatible, but the type which was expected.
@@ -2084,7 +2082,6 @@ public class DMNRuntimeTest extends BaseInterpretedVsCompiledTest {
         context.set("number", sb.toString());
 
         final DMNResult dmnResult = runtime.evaluateAll(dmnModel, context);
-        System.out.println(dmnResult);
         assertThat(dmnResult.hasErrors()).as(DMNRuntimeUtil.formatMessages(dmnResult.getMessages())).isTrue();
 
         assertThat(dmnResult.getMessages().stream().filter(m -> m.getMessageType() == DMNMessageType.ERROR_EVAL_NODE).anyMatch(m -> m.getMessage().contains("... [string clipped after 50 chars, total length is"))).isTrue();
@@ -2445,7 +2442,6 @@ public class DMNRuntimeTest extends BaseInterpretedVsCompiledTest {
         final DMNContext context = DMNFactory.newContext();
 
         final DMNResult dmnResult = runtime.evaluateAll(dmnModel, context);
-        System.out.println(dmnResult);
         assertThat(dmnResult.hasErrors()).as(DMNRuntimeUtil.formatMessages(dmnResult.getMessages())).isFalse();
 
         final DMNContext result = dmnResult.getContext();

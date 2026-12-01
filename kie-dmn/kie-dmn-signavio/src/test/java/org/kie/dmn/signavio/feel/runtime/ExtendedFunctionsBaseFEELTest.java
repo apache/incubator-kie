@@ -51,7 +51,6 @@ public abstract class ExtendedFunctionsBaseFEELTest {
 
         FEELEventListener listener = mock( FEELEventListener.class );
         feel.addListener( listener );
-        feel.addListener(System.out::println);
         assertResult(expression, result);
 
         if( severity != null ) {

@@ -24,13 +24,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 public class HelloService {
 
     public String hello(String name) {
-        System.out.println("Service invoked with " + name.toString() + " on service " + this.toString());
         return "Hello " + name + "!";
     }
 
     public JsonNode jsonHello(JsonNode person) {
-        System.out.println("Service invoked with " + person + " on service " + this.toString());
-
         String retJsonStr = "{\"result\":\"Hello " + person.get("name").textValue() + "\"}";
         ObjectMapper mapper = new ObjectMapper();
         try {
@@ -41,12 +38,10 @@ public class HelloService {
     }
 
     public String goodbye(String name) {
-        System.out.println("Service invoked with " + name.toString() + " on service " + this.toString());
         return "Goodbye " + name + "!";
     }
 
     public String helloMulti(String name, String lastName) {
-        System.out.println("Service invoked with " + name + " and " + lastName + " on service " + this.toString());
         return "Hello (first and lastname) " + name.toString() + " " + lastName + "!";
     }
 
@@ -55,7 +50,6 @@ public class HelloService {
     }
 
     public String helloOutput(String name, Integer age) {
-        System.out.println("Service invoked with " + name.toString() + " " + age + " on service " + this.toString());
         return "Hello " + name + " " + age + "!";
     }
 
@@ -74,13 +68,10 @@ public class HelloService {
 
     public void error(String errorType) {
         if ("error1".equals(errorType)) {
-            System.out.println("Mocking Throw Error1 (IllegalArgumentException)");
             throw new IllegalArgumentException();
         } else if ("error2".equals(errorType)) {
-            System.out.println("Mocking Throw Error2 (IllegalStateException)");
             throw new IllegalStateException();
         }
-        System.out.println("Mocking Throw Generic Error (UnsupportedOperationException)");
         throw new UnsupportedOperationException();
     }
 }

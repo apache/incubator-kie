@@ -29,11 +29,17 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 /**
  * Container for a set of templates (residing in one file). This class will
  * parse the template file.
  */
 public class DefaultTemplateContainer implements TemplateContainer {
+
+    private static final Logger LOG = LoggerFactory.getLogger(DefaultTemplateContainer.class);
+
     private String header;
 
     private Map<String, Column> columnMap = new HashMap<>();
@@ -218,9 +224,7 @@ public class DefaultTemplateContainer implements TemplateContainer {
         try {
             stream.close();
         } catch (final Exception e) {
-            System.err.print("WARNING: Wasn't able to "
-                             + "correctly close stream for decision table. "
-                             + e.getMessage());
+            LOG.warn("Wasn't able to correctly close stream for decision table.", e);
         }
     }
 

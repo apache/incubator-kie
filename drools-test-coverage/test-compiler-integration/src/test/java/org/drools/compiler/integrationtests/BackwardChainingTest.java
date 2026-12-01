@@ -346,7 +346,6 @@ public class BackwardChainingTest extends AbstractBackwardChainingTest {
             ksession.insert("yoda");
             ksession = SerializationHelper.getSerialisedStatefulKnowledgeSession(ksession, true);
             ksession.fireAllRules();
-            System.out.println(list);
             assertThat(list.size()).isEqualTo(1);
             assertThat(list.get(0)).isEqualTo(p2);
         } finally {
@@ -745,7 +744,6 @@ public class BackwardChainingTest extends AbstractBackwardChainingTest {
             for (final QueryResultsRow result : results) {
                 list.add(result.get("parent") + ":" + result.get("child"));
             }
-            System.out.println(list);
 
 //            "query fullSiblings( String c1, String c2 )\n" +
 //            "   ?parent( $p1, c1; ) ?parent( $p1, c2; )\n" +
@@ -758,7 +756,6 @@ public class BackwardChainingTest extends AbstractBackwardChainingTest {
             for (final QueryResultsRow result : results) {
                 list.add(result.get("c1") + ", " + result.get("c2"));
             }
-            System.out.println(list);
             assertThat(list.size()).isEqualTo(12);
             assertContains(new String[]{"eve, mary", "mary, eve",
                                    "adam, stan", "stan, adam",

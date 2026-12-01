@@ -28,11 +28,15 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDDocumentInformation;
 import org.drools.verifier.misc.DrlPackageParser;
 import org.drools.verifier.misc.DrlRuleParser;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import static org.drools.util.Config.getConfig;
 import static org.drools.verifier.doc.DroolsDocsComponentFactory.*;
 
 public class DroolsDocsBuilder {
+
+    private static final Logger LOG = LoggerFactory.getLogger(DroolsDocsBuilder.class);
 
     protected final String currentDate = getFormatter().format( new Date() );
 
@@ -77,7 +81,7 @@ public class DroolsDocsBuilder {
 
             doc.save(out);
         } catch (Exception ex){
-            System.err.println( ex.getMessage() );
+            LOG.error( "Unable to build Drools docs", ex );
         }
     }
 

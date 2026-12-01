@@ -107,7 +107,6 @@ public class DefaultExpanderTest {
 
         String source = "rule x" + NL + "when" + NL + " key 1 " + NL + " key 2 " + NL + "then" + NL + "end";
         String drl = ex.expand(source);
-        System.out.println(drl);
 
         assertThat(drl.contains("attr==1")).isTrue();
         assertThat(drl.contains("attr==2")).isTrue();

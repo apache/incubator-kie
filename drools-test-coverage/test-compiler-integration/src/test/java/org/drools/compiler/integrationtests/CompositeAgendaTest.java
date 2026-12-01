@@ -46,7 +46,6 @@ public class CompositeAgendaTest {
     public void testInALoop() {
         for (int i = 0; i < 100; i++) {
             testCreateHaltDisposeAgenda();
-            System.out.println("Done: " + i);
         }
     }
 

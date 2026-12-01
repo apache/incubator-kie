@@ -22,6 +22,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.io.StringReader;
+import java.util.Map;
 
 import org.drools.drl.parser.lang.dsl.DSLMappingEntry;
 import org.drools.drl.parser.lang.dsl.DSLMappingFile;
@@ -247,8 +248,8 @@ public class DSLMappingFileTest {
 
             assertThat(entry.getSection()).isEqualTo(DSLMappingEntry.CONDITION);
             assertThat(entry.getMetaData()).isEqualTo(DSLMappingEntry.EMPTY_METADATA);
-            System.out.println( entry.getValuePattern() );
-            System.out.println( entry.getVariables() );
+            assertThat(entry.getValuePattern()).isEqualTo("Attribute( {attr} in ({list}) )");
+            assertThat(entry.getVariables()).isEqualTo(Map.of("attr", 1, "list", 2));
             assertThat(entry.getMappingKey()).isEqualTo("ATTRIBUTE {attr:ENUM:Attribute.value} in {list}");
             assertThat(entry.getMappingValue()).isEqualTo("Attribute( {attr} in ({list}) )");
 

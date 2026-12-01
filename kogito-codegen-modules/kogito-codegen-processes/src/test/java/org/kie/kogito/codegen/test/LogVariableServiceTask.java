@@ -18,6 +18,10 @@
  */
 package org.kie.kogito.codegen.test;
 
+/**
+ * Referenced by name from workitem/DuplicateWorkItemWithSharedTaskNameInput.bpmn.
+ * Code generation only reflects on log(String, String); it is never invoked.
+ */
 public class LogVariableServiceTask {
 
     public void log(String taskName, String message) {

@@ -39,7 +39,6 @@ public class KogitoMongoDBContainer extends MongoDBContainer implements TestReso
 
     public KogitoMongoDBContainer() {
         super(DockerImageName.parse(getImageName(NAME)).asCompatibleSubstituteFor("mongo"));
-        withLogConsumer(f -> System.out.print(f.getUtf8String()));
         withLogConsumer(new Slf4jLogConsumer(LOGGER));
         withStartupTimeout(Constants.CONTAINER_START_TIMEOUT);
     }

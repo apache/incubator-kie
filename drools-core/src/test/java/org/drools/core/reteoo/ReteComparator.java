@@ -27,8 +27,12 @@ import org.drools.core.impl.InternalRuleBase;
 import org.kie.api.KieBase;
 import org.kie.api.runtime.KieRuntime;
 import org.kie.api.runtime.KieSession;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class ReteComparator {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ReteComparator.class);
 
     private ReteComparator() { }
 
@@ -37,7 +41,7 @@ public class ReteComparator {
             compare( kbase1, kbase2 );
             return true;
         } catch (Exception e) {
-            System.out.println(e.getMessage());
+            LOG.debug("Rete comparison failed: {}", e.getMessage());
             return false;
         }
     }

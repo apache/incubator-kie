@@ -2164,20 +2164,17 @@ public class CepEspTest extends AbstractCepEspTest {
             clock.advanceTime(5, TimeUnit.SECONDS); // 5 seconds
             ksession.insert(new OrderEvent("1", "customer A", 70));
             ksession.fireAllRules();
-            System.out.println(lengthResults);
             assertThat(lengthResults.contains(70.0)).isTrue();
 
             clock.advanceTime(10, TimeUnit.SECONDS); // 10 seconds
             ksession.insert(new OrderEvent("2", "customer A", 60));
             ksession.fireAllRules();
-            System.out.println(lengthResults);
             assertThat(lengthResults.contains(65.0)).isTrue();
 
             // Third interaction: advance clock and assert new data
             clock.advanceTime(10, TimeUnit.SECONDS); // 10 seconds
             ksession.insert(new OrderEvent("3", "customer A", 50));
             ksession.fireAllRules();
-            System.out.println(lengthResults);
             assertThat(lengthResults.contains(60.0)).isTrue();
 
             // Fourth interaction: advance clock and assert new data
@@ -3446,7 +3443,6 @@ public class CepEspTest extends AbstractCepEspTest {
                 clock.advanceTime(500, TimeUnit.MILLISECONDS);
                 ksession.fireAllRules();
 
-                System.out.println(list);
                 switch (j) {
                     case 0:
                         assertThat(list).isEqualTo(Arrays.asList("r6:1", "r5:1", "r3:1", "r2:1"));
@@ -5705,7 +5701,6 @@ public class CepEspTest extends AbstractCepEspTest {
                 KieSession ksession2 = null;
 
                 final Marshaller marshaller = KieServices.Factory.get().getMarshallers().newMarshaller(kieBase);
-                System.out.println("1) " + current);
                 try {
                     assertThat(serializedSession).isNotNull();
                     final ByteArrayInputStream bais = new ByteArrayInputStream(serializedSession);
@@ -5718,7 +5713,6 @@ public class CepEspTest extends AbstractCepEspTest {
                     fail(e.getMessage());
                 }
 
-                System.out.println("2) " + current);
                 long currTime = clock.getCurrentTime();
                 final long nextTime = current.getTimestamp().getTime();
 
@@ -5733,11 +5727,8 @@ public class CepEspTest extends AbstractCepEspTest {
                     clock.advanceTime(diff, TimeUnit.MILLISECONDS);
                 }
 
-                System.out.println("3) " + current);
                 ksession2.insert(current);
                 ksession2.fireAllRules();
-
-                System.out.println("4) " + current);
 
                 // serialize knowledge session
                 try {
@@ -5749,7 +5740,6 @@ public class CepEspTest extends AbstractCepEspTest {
                     fail(e2.getMessage());
                 }
                 ksession2.dispose();
-                System.out.println("5) " + current);
             }
 
             assertThat(list.size()).isEqualTo(1);

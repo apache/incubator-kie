@@ -21,12 +21,9 @@ package org.drools.beliefs.bayes.example;
 import org.drools.beliefs.bayes.BayesInstance;
 import org.drools.beliefs.bayes.BayesVariable;
 import org.drools.beliefs.bayes.BayesNetwork;
-import org.drools.beliefs.bayes.BayesVariableState;
-import org.drools.beliefs.bayes.CliqueState;
 import org.drools.beliefs.bayes.JunctionTree;
 import org.drools.beliefs.bayes.JunctionTreeBuilder;
 import org.drools.beliefs.bayes.JunctionTreeClique;
-import org.drools.beliefs.bayes.Marginalizer;
 import org.drools.beliefs.graph.Graph;
 import org.drools.beliefs.graph.GraphNode;
 import org.drools.beliefs.graph.impl.EdgeImpl;
@@ -137,17 +134,6 @@ public class SprinkerTest {
         assertThat(scaleDouble(3, bayesInstance.marginalize("Sprinkler").getDistribution())).containsExactly(1.0, 0.0);
 
         assertThat(scaleDouble(3,  bayesInstance.marginalize("WetGrass").getDistribution())).containsExactly(0.82, 0.18);
-    }
-
-    public static void marginalize(BayesVariableState varState,  CliqueState cliqueState) {
-        JunctionTreeClique jtNode = cliqueState.getJunctionTreeClique();
-        new Marginalizer(jtNode.getValues().toArray(new BayesVariable[jtNode.getValues().size()]), cliqueState.getPotentials(), varState.getVariable(), varState.getDistribution());
-        System.out.print(varState.getVariable().getName() + " ");
-        for (double d : varState.getDistribution()) {
-            System.out.print(d);
-            System.out.print(" ");
-        }
-        System.out.println(" ");
     }
 
     public static GraphNode<BayesVariable> addNode(Graph<BayesVariable> graph) {

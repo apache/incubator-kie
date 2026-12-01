@@ -39,7 +39,6 @@ class FEELEventListenerTest {
         testVariable = null;
         feel = FEELBuilder.builder().build();
         feel.addListener(event -> testVariable = LISTENER_OUTPUT);
-        feel.addListener(System.out::println);
         feel.addListener( (evt) -> { if (evt.getSeverity() == Severity.ERROR) System.err.println(evt); } );
     }
 
@@ -51,7 +50,7 @@ class FEELEventListenerTest {
 
     @Test
     void someBuiltinFunctions() {
-        System.out.println( feel.evaluate("append( null, 1, 2 )") );
+        feel.evaluate("append( null, 1, 2 )");
         assertThat(testVariable).isEqualTo(LISTENER_OUTPUT);
     }
 }

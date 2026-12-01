@@ -72,7 +72,6 @@ public abstract class BaseFEELTest {
         feel = FEELBuilder.builder().withProfiles(profiles).withFEELDialect(dialect).build();
         final FEELEventListener listener = mock(FEELEventListener.class );
         feel.addListener( listener );
-        feel.addListener(System.out::println);
         assertResult( expression, result );
 
         if( severity != null ) {

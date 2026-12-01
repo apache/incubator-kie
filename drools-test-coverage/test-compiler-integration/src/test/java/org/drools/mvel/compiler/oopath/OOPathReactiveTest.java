@@ -256,7 +256,6 @@ public class OOPathReactiveTest {
 
         ada.setAge( 20 );
         ksession.fireAllRules();
-        ksession.getObjects().forEach(System.out::println);
         assertThat(factsCollection(ksession).contains("X.Ada")).isTrue();
         assertThat(factsCollection(ksession).contains("X.Bea")).isFalse();
         assertThat(factsCollection(ksession).contains("Y.Ada")).isTrue();
@@ -383,7 +382,6 @@ public class OOPathReactiveTest {
 
         ada.setAge( 20 );
         ksession.fireAllRules();
-        ksession.getObjects().forEach(System.out::println);
         assertThat(factsCollection(ksession).contains("X.Ada")).isTrue();
         assertThat(factsCollection(ksession).contains("X.Bea")).isFalse();
         assertThat(factsCollection(ksession).contains("Y.Ada")).isTrue();

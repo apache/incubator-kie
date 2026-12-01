@@ -76,7 +76,6 @@ public class AlphaNetworkCompilerTestIT {
         List<ObjectTypeNode> objectTypeNodes = ObjectTypeNodeCompiler.objectTypeNodes(rete);
         for(ObjectTypeNode otn : objectTypeNodes) {
             ObjectSinkPropagator objectSinkPropagator = otn.getObjectSinkPropagator();
-            System.out.println(objectSinkPropagator.getClass().getCanonicalName());
             assertThat(objectSinkPropagator).isInstanceOf(CompiledNetwork.class);
         }
     }

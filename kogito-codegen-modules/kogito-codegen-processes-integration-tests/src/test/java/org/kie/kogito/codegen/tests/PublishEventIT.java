@@ -51,10 +51,6 @@ import org.kie.kogito.process.ProcessInstance;
 import org.kie.kogito.process.Processes;
 import org.kie.kogito.process.WorkItem;
 import org.kie.kogito.uow.UnitOfWork;
-import org.kie.kogito.usertask.UserTaskConfig;
-import org.kie.kogito.usertask.UserTaskEventListener;
-import org.kie.kogito.usertask.events.UserTaskStateEvent;
-import org.kie.kogito.usertask.impl.DefaultUserTaskEventListenerConfig;
 
 import static java.util.Collections.emptyList;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -170,16 +166,6 @@ public class PublishEventIT extends AbstractCodegenIT {
     public void testBasicUserTaskProcess() throws Exception {
         Application app = generateCodeProcessesOnly("usertask/UserTasksProcess.bpmn2");
         assertThat(app).isNotNull();
-
-        ((DefaultUserTaskEventListenerConfig) app.config().get(UserTaskConfig.class).userTaskEventListeners()).addUserTaskEventListener(new UserTaskEventListener() {
-
-            @Override
-            public void onUserTaskState(UserTaskStateEvent event) {
-                System.out.println(event);
-
-            }
-
-        });
 
         Process<? extends Model> p = app.get(Processes.class).processById("UserTasksProcess");
 
