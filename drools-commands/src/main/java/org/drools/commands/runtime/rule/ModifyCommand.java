@@ -21,11 +21,6 @@ package org.drools.commands.runtime.rule;
 import java.util.ArrayList;
 import java.util.List;
 
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlAttribute;
-import jakarta.xml.bind.annotation.XmlElement;
-import jakarta.xml.bind.annotation.XmlRootElement;
 import org.drools.base.base.CoreComponentsBuilder;
 import org.drools.core.common.DisconnectedFactHandle;
 import org.kie.api.command.ExecutableCommand;
@@ -35,19 +30,13 @@ import org.kie.api.runtime.KieSession;
 import org.kie.api.runtime.rule.EntryPoint;
 import org.kie.api.runtime.rule.FactHandle;
 import org.kie.internal.command.RegistryContext;
-
-@XmlRootElement
-@XmlAccessorType(XmlAccessType.NONE)
 public class ModifyCommand implements ExecutableCommand<Object> {
 
     /**
      * if this is true, modify can be any MVEL expressions. If false, it will only allow literal values.
      * (false should be use when taking input from an untrusted source, such as a web service).
      */
-    @XmlAttribute(name="allow-modify-expr")
     public boolean ALLOW_MODIFY_EXPRESSIONS = true;
-
-    @XmlElement(name="fact-handle", required=true)
     private DisconnectedFactHandle factHandle;
 
     // see getSetters()
@@ -71,7 +60,6 @@ public class ModifyCommand implements ExecutableCommand<Object> {
         this.factHandle = factHandle;
     }
 
-
     public void setFactHandleFromString(String factHandleId) {
         factHandle = new DisconnectedFactHandle(factHandleId);
     }
@@ -79,8 +67,6 @@ public class ModifyCommand implements ExecutableCommand<Object> {
     public String getFactHandleFromString() {
         return factHandle.toExternalForm();
     }
-
-    @XmlElement(type=SetterImpl.class)
     public List<Setter> getSetters() {
         if ( this.setters == null ) {
             this.setters = new ArrayList<>();
@@ -138,12 +124,8 @@ public class ModifyCommand implements ExecutableCommand<Object> {
     public String toString() {
         return "modify() " + getMvelExpr();
     }
-
-    @XmlRootElement(name="setter")
     public static class SetterImpl implements Setter {
-        @XmlAttribute
         private String accessor;
-        @XmlAttribute
         private String value;
 
         public SetterImpl() {

@@ -23,11 +23,6 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlAttribute;
-import jakarta.xml.bind.annotation.XmlRootElement;
-
 import org.drools.base.common.RuleBasePartitionId;
 import org.drools.base.factmodel.traits.TraitTypeEnum;
 import org.drools.base.rule.EntryPointId;
@@ -45,8 +40,6 @@ import org.kie.api.runtime.rule.FactHandle;
 /**
  * Implementation of <code>FactHandle</code>.
  */
-@XmlRootElement(name = "fact-handle")
-@XmlAccessorType(XmlAccessType.NONE)
 public class DefaultFactHandle extends AbstractLinkedListNode<DefaultFactHandle>
                               implements
                               InternalFactHandle {
@@ -240,8 +233,6 @@ public class DefaultFactHandle extends AbstractLinkedListNode<DefaultFactHandle>
     protected String getFormatVersion() {
         return FACT_FORMAT_VERSION;
     }
-
-    @XmlAttribute(name = "external-form")
     public String getExternalForm() {
         return toExternalForm();
     }

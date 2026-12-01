@@ -18,8 +18,6 @@
  */
 package org.drools.commands.runtime.rule;
 
-import jakarta.xml.bind.annotation.XmlAttribute;
-
 import org.drools.core.common.InternalFactHandle;
 import org.kie.api.command.ExecutableCommand;
 import org.kie.api.runtime.Context;
@@ -36,8 +34,6 @@ public class GetFactHandleInEntryPointCommand
     private Object object;
     private boolean disconnected;
     private String entryPoint;
-
-    @XmlAttribute(name="out-identifier")
     private String outIdentifier;
 
     public GetFactHandleInEntryPointCommand() {

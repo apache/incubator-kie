@@ -21,15 +21,9 @@ package org.drools.commands.runtime.rule;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlAttribute;
-import jakarta.xml.bind.annotation.XmlElement;
-import jakarta.xml.bind.annotation.adapters.XmlJavaTypeAdapter;
 
 import org.drools.commands.IdentifiableResult;
 import org.drools.commands.runtime.ExecutionResultImpl;
-import org.drools.commands.jaxb.JaxbListAdapter;
 import org.drools.util.StringUtils;
 import org.kie.api.command.ExecutableCommand;
 import org.kie.api.runtime.Context;
@@ -38,25 +32,14 @@ import org.kie.api.runtime.KieSession;
 import org.kie.api.runtime.rule.EntryPoint;
 import org.kie.api.runtime.rule.FactHandle;
 import org.kie.internal.command.RegistryContext;
-
-@XmlAccessorType( XmlAccessType.NONE )
 public class InsertElementsCommand
     implements
     ExecutableCommand<Collection<FactHandle>>, IdentifiableResult {
 
     private static final long serialVersionUID = 510l;
-
-    @XmlJavaTypeAdapter(JaxbListAdapter.class)
-    @XmlElement(name="list")
     public Collection<Object> objects;
-
-    @XmlAttribute
     private String  outIdentifier;
-
-    @XmlAttribute(name="return-objects")
     private boolean returnObject = true;
-    
-    @XmlAttribute(name="entry-point")
     private String entryPoint = "DEFAULT";
 
     public InsertElementsCommand() {

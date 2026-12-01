@@ -21,11 +21,7 @@ package org.drools.commands.runtime;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
-import jakarta.xml.bind.annotation.adapters.XmlJavaTypeAdapter;
 
-import org.drools.commands.jaxb.JaxbMapAdapter;
-
-@XmlJavaTypeAdapter(JaxbMapAdapter.class)
 public class ExecutionResultsMap {
 
     Map<String, Object> results = new HashMap<>();

@@ -18,25 +18,15 @@
  */
 package org.drools.commands.runtime.process;
 
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlAttribute;
-import jakarta.xml.bind.annotation.XmlRootElement;
-
 import org.kie.api.command.ExecutableCommand;
 import org.kie.api.runtime.Context;
 import org.kie.api.runtime.KieSession;
 import org.kie.internal.command.ProcessInstanceIdCommand;
 import org.kie.internal.command.RegistryContext;
-
-@XmlRootElement
-@XmlAccessorType(XmlAccessType.NONE)
 public class AbortProcessInstanceCommand implements ExecutableCommand<Void>, ProcessInstanceIdCommand {
 
     /** Generated serial version UID */
     private static final long serialVersionUID = 2482483392339538998L;
-    
-    @XmlAttribute
     private String processInstanceId;
 
     @Override

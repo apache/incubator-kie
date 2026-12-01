@@ -18,13 +18,6 @@
  */
 package org.drools.commands.runtime.rule;
 
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlAttribute;
-import jakarta.xml.bind.annotation.XmlElement;
-import jakarta.xml.bind.annotation.XmlRootElement;
-import jakarta.xml.bind.annotation.XmlSchemaType;
-
 import org.drools.commands.IdentifiableResult;
 import org.drools.core.common.DefaultFactHandle;
 import org.drools.core.common.DisconnectedFactHandle;
@@ -34,20 +27,12 @@ import org.kie.api.runtime.ExecutionResults;
 import org.kie.api.runtime.KieSession;
 import org.kie.api.runtime.rule.FactHandle;
 import org.kie.internal.command.RegistryContext;
-
-@XmlRootElement
-@XmlAccessorType(XmlAccessType.NONE)
 public class GetObjectCommand
     implements
     ExecutableCommand<Object>, IdentifiableResult {
-
-    @XmlElement(name="fact-handle", required=true)
     private DisconnectedFactHandle disconnectedFactHandle;
 
     private transient FactHandle factHandle;
-
-    @XmlAttribute(name="out-identifier", required=true)
-    @XmlSchemaType(name="string")
     private String     outIdentifier;
 
     public GetObjectCommand() { }

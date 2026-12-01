@@ -18,19 +18,9 @@
  */
 package org.drools.core;
 
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlAttribute;
-import jakarta.xml.bind.annotation.XmlRootElement;
-
 import org.kie.api.runtime.ClassObjectFilter;
 import org.kie.api.runtime.ObjectFilter;
-
-@XmlRootElement(name="class-object-filter")
-@XmlAccessorType(XmlAccessType.FIELD)
 public class ClassObjectSerializationFilter implements ObjectFilter {
-
-    @XmlAttribute(name="string",required=true)
     private String className = null;
 
     private transient Class filteredClass;

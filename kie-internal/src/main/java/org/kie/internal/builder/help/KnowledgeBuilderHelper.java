@@ -19,21 +19,13 @@
 package org.kie.internal.builder.help;
 
 import java.io.IOException;
-import java.util.Collections;
-import java.util.Map;
-
-import jakarta.xml.bind.JAXBContext;
-import jakarta.xml.bind.JAXBException;
 
 import com.sun.tools.xjc.Options;
-import org.kie.api.KieBase;
 import org.kie.api.io.Resource;
 import org.kie.internal.builder.KnowledgeBuilder;
 
 /**
- * Provides helper methods for working with JAXB and a Knowledgebase, it takes care of the Classpath issues when
- * mapping against internal type declarations.
- *
+ * Provides helper methods for generating pojos from XSD using XJC and adding them to a KnowledgeBase.
  *
  * <p>This api is experimental and thus the classes and the interfaces returned are subject to change.</p>
  */
@@ -75,33 +67,6 @@ public class KnowledgeBuilderHelper {
                                                           kbuilder,
                                                           xjcOpts,
                                                           systemId );
-    }
-
-    /**
-     * Creates a new JAXBContext, from which the Marshaller and Unmarshaller can be created, which are used by the Transformer
-     * pipeline stage.
-     *
-     * @param classNames
-     *     An array of class names that can be resolved by this JAXBContext
-     * @param kbase
-     *     The KnowledgeBase
-     * @return
-     *     The JAXB Context
-     * @throws JAXBException
-     */
-    public static JAXBContext newJAXBContext(String[] classNames,
-                                             KieBase kbase) throws JAXBException {
-        return newJAXBContext( classNames,
-                               Collections.emptyMap(),
-                               kbase );
-    }
-
-    public static JAXBContext newJAXBContext(String[] classNames,
-                                             Map<String, ? > properties,
-                                             KieBase kbase) throws JAXBException {
-        return getDroolsJaxbHelperProvider().newJAXBContext( classNames,
-                                                             properties,
-                                                             kbase );
     }
 
     public static synchronized DroolsJaxbHelperProvider getDroolsJaxbHelperProvider() {

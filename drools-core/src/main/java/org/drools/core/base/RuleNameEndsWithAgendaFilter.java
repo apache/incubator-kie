@@ -20,25 +20,14 @@ package org.drools.core.base;
 
 import java.io.Serializable;
 
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlAttribute;
-import jakarta.xml.bind.annotation.XmlRootElement;
-
 import org.kie.api.runtime.rule.AgendaFilter;
 import org.kie.api.runtime.rule.Match;
 
 /**
  * Filters activations based on a specified rule name suffix.
  */
-@XmlRootElement(name="rule-name-ends-with-agenda-filter")
-@XmlAccessorType(XmlAccessType.NONE)
 public class RuleNameEndsWithAgendaFilter implements AgendaFilter, Serializable {
-
-    @XmlAttribute
     private String  suffix;
-
-    @XmlAttribute
     private boolean accept;
 
     public RuleNameEndsWithAgendaFilter() {

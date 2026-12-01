@@ -18,43 +18,21 @@
  */
 package org.drools.commands.runtime.process;
 
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlAttribute;
-import jakarta.xml.bind.annotation.XmlElement;
-import jakarta.xml.bind.annotation.XmlRootElement;
-import jakarta.xml.bind.annotation.adapters.XmlJavaTypeAdapter;
-
-import org.drools.commands.jaxb.JaxbUnknownAdapter;
 import org.kie.api.command.ExecutableCommand;
 import org.kie.api.runtime.Context;
 import org.kie.api.runtime.KieSession;
 import org.kie.api.runtime.process.ProcessInstance;
 import org.kie.internal.command.ProcessInstanceIdCommand;
 import org.kie.internal.command.RegistryContext;
-import org.kie.internal.jaxb.CorrelationKeyXmlAdapter;
 import org.kie.internal.process.CorrelationAwareProcessRuntime;
 import org.kie.internal.process.CorrelationKey;
-
-@XmlRootElement
-@XmlAccessorType(XmlAccessType.NONE)
 public class SignalEventCommand implements ExecutableCommand<Void>, ProcessInstanceIdCommand {
 
     /** Generated serial version UID */
     private static final long serialVersionUID = 2134028686669740220L;
-
-    @XmlAttribute(name="process-instance-id")
     private String processInstanceId = "-1";
-
-    @XmlElement(name = "correlation-key", required = false)
-    @XmlJavaTypeAdapter(value = CorrelationKeyXmlAdapter.class)
     private CorrelationKey correlationKey;
-    
-    @XmlAttribute(name="event-type", required=true)
     private String eventType;
-
-    @XmlElement(name="event")
-    @XmlJavaTypeAdapter(JaxbUnknownAdapter.class)
     private Object event;
 
     public SignalEventCommand() {
@@ -73,7 +51,6 @@ public class SignalEventCommand implements ExecutableCommand<Void>, ProcessInsta
         this.eventType = eventType;
         this.event = event;
     }
-
 
     @Override
     public String getProcessInstanceId() {

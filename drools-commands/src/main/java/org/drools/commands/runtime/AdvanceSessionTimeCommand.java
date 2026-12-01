@@ -19,10 +19,6 @@
 package org.drools.commands.runtime;
 
 import java.util.concurrent.TimeUnit;
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlAttribute;
-import jakarta.xml.bind.annotation.XmlRootElement;
 
 import org.drools.commands.IdentifiableResult;
 import org.kie.api.command.ExecutableCommand;
@@ -31,20 +27,11 @@ import org.kie.api.runtime.ExecutionResults;
 import org.kie.api.runtime.KieSession;
 import org.kie.api.time.SessionPseudoClock;
 import org.kie.internal.command.RegistryContext;
-
-@XmlRootElement(name="advance-session-time")
-@XmlAccessorType(XmlAccessType.NONE)
 public class AdvanceSessionTimeCommand implements ExecutableCommand<Long>, IdentifiableResult {
 
     private static final long serialVersionUID = 510l;
-
-    @XmlAttribute(name="out-identifier", required=true)
     private String outIdentifier;
-
-    @XmlAttribute(name="amount")
     private long amount;
-
-    @XmlAttribute(name="unit")
     private TimeUnit unit;
 
     public AdvanceSessionTimeCommand() {

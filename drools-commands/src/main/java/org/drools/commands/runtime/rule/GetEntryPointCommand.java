@@ -18,8 +18,6 @@
  */
 package org.drools.commands.runtime.rule;
 
-import jakarta.xml.bind.annotation.XmlAttribute;
-
 import org.drools.commands.EntryPointCreator;
 import org.kie.api.command.ExecutableCommand;
 import org.kie.api.runtime.Context;
@@ -33,8 +31,6 @@ public class GetEntryPointCommand
     ExecutableCommand<EntryPoint> {
 
     private String name;
-
-    @XmlAttribute(name="out-identifier")
     private String outIdentifier;
     
     public GetEntryPointCommand() {
