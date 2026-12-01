@@ -42,6 +42,7 @@ import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.kie.api.KieBase;
+import org.kie.api.conf.EqualityBehaviorOption;
 import org.kie.api.definition.KiePackage;
 import org.kie.api.io.ResourceType;
 import org.kie.api.runtime.ClassObjectFilter;
@@ -50,6 +51,7 @@ import org.kie.api.runtime.rule.FactHandle;
 import org.kie.internal.builder.KnowledgeBuilder;
 import org.kie.internal.builder.KnowledgeBuilderFactory;
 import org.kie.internal.io.ResourceFactory;
+import org.kie.internal.utils.KieHelper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
@@ -279,6 +281,152 @@ public class TruthMaintenanceTest extends CommonTestMethodBase {
         } finally {
             session.dispose();
         }
+    }
+
+    // A rule that justifies "result" for as long as "trigger" is in the session.
+    private static final String JUSTIFY_RESULT =
+            "rule \"justify result\"\n" +
+            "when\n" +
+            "    String( this == \"trigger\" )\n" +
+            "then\n" +
+            "    insertLogical(\"result\");\n" +
+            "end\n";
+
+    @Test
+    @Timeout(10000)
+    public void testStatedAndJustifiedFactInEqualityMode() throws Exception {
+        KieBase kbase = new KieHelper().addContent( JUSTIFY_RESULT, ResourceType.DRL ).build( EqualityBehaviorOption.EQUALITY );
+        KieSession live = statedAndJustified( kbase );
+
+        // with equality semantics the justification gets a handle of its own, next to the stated one
+        assertStatedAndJustified( live );
+
+        KieSession session = getSerialisedStatefulKnowledgeSession( statedAndJustified( kbase ), true );
+        try {
+            assertStatedAndJustified( session );
+            assertSameObjects( session, live );
+
+            // retracting the stated fact takes the justified one with it, same as without the round trip
+            session.delete( session.getFactHandle( "result" ) );
+            live.delete( live.getFactHandle( "result" ) );
+            assertSameObjects( session, live );
+            assertThat( objects( live ) ).containsExactlyInAnyOrder( "trigger" );
+
+            // the session can still be marshalled again
+            session = getSerialisedStatefulKnowledgeSession( session, true );
+            assertSameObjects( session, live );
+        } finally {
+            session.dispose();
+            live.dispose();
+        }
+    }
+
+    @Test
+    @Timeout(10000)
+    public void testJustificationRetractedFromStatedFactInEqualityMode() throws Exception {
+        KieBase kbase = new KieHelper().addContent( JUSTIFY_RESULT, ResourceType.DRL ).build( EqualityBehaviorOption.EQUALITY );
+        KieSession live = statedAndJustified( kbase );
+
+        KieSession session = getSerialisedStatefulKnowledgeSession( statedAndJustified( kbase ), true );
+        try {
+            assertStatedAndJustified( session );
+
+            // retracting the justification leaves the stated fact on its own
+            session.delete( session.getFactHandle( "trigger" ) );
+            live.delete( live.getFactHandle( "trigger" ) );
+            session.fireAllRules();
+            live.fireAllRules();
+            assertSameObjects( session, live );
+            assertThat( objects( live ) ).containsExactlyInAnyOrder( "result" );
+
+            TruthMaintenanceSystem tms = TruthMaintenanceSystemFactory.get().getOrCreateTruthMaintenanceSystem((ReteEvaluator) session);
+            EqualityKey key = tms.get( "result" );
+            assertThat( key ).isNotNull();
+            assertThat( key.getStatus() ).isEqualTo( EqualityKey.STATED );
+            assertThat( key.getLogicalFactHandle() ).isNull();
+            assertThat( key.size() ).isEqualTo( 1 );
+
+            session.delete( session.getFactHandle( "result" ) );
+            live.delete( live.getFactHandle( "result" ) );
+            assertSameObjects( session, live );
+            assertThat( objects( live ) ).isEmpty();
+        } finally {
+            session.dispose();
+            live.dispose();
+        }
+    }
+
+    @Test
+    @Timeout(10000)
+    public void testJustifiedAndStatedFactInEqualityMode() throws Exception {
+        KieBase kbase = new KieHelper().addContent( JUSTIFY_RESULT, ResourceType.DRL ).build( EqualityBehaviorOption.EQUALITY );
+        KieSession live = justifiedAndStated( kbase );
+
+        // the logical handle stays out of the object store when the stated fact joins the justified one
+        assertStatedAndJustified( live );
+
+        KieSession session = getSerialisedStatefulKnowledgeSession( justifiedAndStated( kbase ), true );
+        try {
+            assertStatedAndJustified( session );
+            assertSameObjects( session, live );
+
+            session.delete( session.getFactHandle( "result" ) );
+            live.delete( live.getFactHandle( "result" ) );
+            assertSameObjects( session, live );
+            assertThat( objects( live ) ).containsExactlyInAnyOrder( "trigger" );
+
+            session.delete( session.getFactHandle( "trigger" ) );
+            live.delete( live.getFactHandle( "trigger" ) );
+            session.fireAllRules();
+            live.fireAllRules();
+            assertSameObjects( session, live );
+            assertThat( objects( live ) ).isEmpty();
+        } finally {
+            session.dispose();
+            live.dispose();
+        }
+    }
+
+    // A session in equality mode where "result" was stated before the rule justified it.
+    private static KieSession statedAndJustified( KieBase kbase ) {
+        KieSession session = kbase.newKieSession();
+        session.insert( "result" );
+        session.insert( "trigger" );
+        session.fireAllRules();
+        return session;
+    }
+
+    // A session in equality mode where "result" was stated after the rule justified it.
+    private static KieSession justifiedAndStated( KieBase kbase ) {
+        KieSession session = kbase.newKieSession();
+        session.insert( "trigger" );
+        session.fireAllRules();
+        session.insert( "result" );
+        return session;
+    }
+
+    private static void assertStatedAndJustified( KieSession session ) {
+        TruthMaintenanceSystem tms = TruthMaintenanceSystemFactory.get().getOrCreateTruthMaintenanceSystem((ReteEvaluator) session);
+        EqualityKey key = tms.get( "result" );
+        assertThat( key ).isNotNull();
+        assertThat( key.getStatus() ).isEqualTo( EqualityKey.STATED );
+        assertThat( key.size() ).isEqualTo( 2 );
+
+        // The logical handle backs the justification. It is not in the object store, so an equality
+        // key can refer to it without it being among the handles written for the entry point.
+        InternalFactHandle logical = key.getLogicalFactHandle();
+        assertThat( logical ).isNotNull();
+        assertThat( key.getFactHandle() ).isSameAs( logical );
+        assertThat( session.getFactHandle( "result" ).getId() ).isNotEqualTo( logical.getId() );
+        assertThat( session.getFactHandles().stream().map( FactHandle::getId ).toArray() ).doesNotContain( logical.getId() );
+    }
+
+    private static void assertSameObjects( KieSession session, KieSession other ) {
+        assertThat( objects( session ) ).containsExactlyInAnyOrderElementsOf( objects( other ) );
+    }
+
+    private static List<Object> objects( KieSession session ) {
+        return new ArrayList<>( session.getObjects() );
     }
 
     @Test

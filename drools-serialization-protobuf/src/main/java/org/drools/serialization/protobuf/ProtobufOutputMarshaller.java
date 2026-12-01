@@ -90,9 +90,11 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * An output marshaller that uses ProtoBuf as the marshalling framework
@@ -159,13 +161,16 @@ public class ProtobufOutputMarshaller {
 
                 writeObjectTypeConfiguration( ((WorkingMemoryEntryPoint)wmep).getObjectTypeConfigurationRegistry(), _epb );
 
+                ObjectStore objectStore = ((NamedEntryPoint) wmep).getObjectStore();
+
                 writeFactHandles( context,
                                   _epb,
-                                  ((NamedEntryPoint) wmep).getObjectStore() );
+                                  objectStore );
 
                 writeTruthMaintenanceSystem( context,
                                              wmep,
-                                             _epb );
+                                             _epb,
+                                             objectStore );
 
                 _ruleData.addEntryPoint( _epb.build() );
             }
@@ -436,7 +441,8 @@ public class ProtobufOutputMarshaller {
 
     public static void writeTruthMaintenanceSystem( MarshallerWriteContext context,
                                                     EntryPoint wmep,
-                                                    ProtobufMessages.EntryPoint.Builder _epb) throws IOException {
+                                                    ProtobufMessages.EntryPoint.Builder _epb,
+                                                    ObjectStore objectStore) throws IOException {
         TruthMaintenanceSystem tms = TruthMaintenanceSystemFactory.get().getOrCreateTruthMaintenanceSystem((NamedEntryPoint) wmep);
 
         if ( tms.getEqualityKeysSize() != 0 ) {
@@ -450,6 +456,8 @@ public class ProtobufOutputMarshaller {
                          EqualityKeySorter.instance );
 
             ProtobufMessages.TruthMaintenanceSystem.Builder _tms = ProtobufMessages.TruthMaintenanceSystem.newBuilder();
+
+            writeUnstoredLogicalHandles( context, _epb, keys, objectStore );
 
             // write the assert map of Equality keys
             for ( EqualityKey key : keys ) {
@@ -473,6 +481,35 @@ public class ProtobufOutputMarshaller {
             }
 
             _epb.setTms( _tms.build() );
+        }
+    }
+
+    /**
+     * A fact that is stated and justified at the same time has a logical handle that backs the justification.
+     * That handle is not in the object store, so it is not written with the fact handles of the entry point,
+     * although its equality key refers to it. It is written here as justified, which keeps the reader from
+     * adding it to the object store: the key restores it where it was.
+     */
+    private static void writeUnstoredLogicalHandles( MarshallerWriteContext context,
+                                                     ProtobufMessages.EntryPoint.Builder _epb,
+                                                     EqualityKey[] keys,
+                                                     ObjectStore objectStore ) throws IOException {
+        // The logical handle of a key that is only justified is in the object store.
+        Set<InternalFactHandle> storedHandles = null;
+        for ( EqualityKey key : keys ) {
+            InternalFactHandle logicalHandle = key.getLogicalFactHandle();
+            if ( key.getStatus() != EqualityKey.STATED || logicalHandle == null ) {
+                continue;
+            }
+            if ( storedHandles == null ) {
+                storedHandles = Collections.newSetFromMap( new IdentityHashMap<>() );
+                for ( Iterator<InternalFactHandle> it = objectStore.iterateFactHandles(); it.hasNext(); ) {
+                    storedHandles.add( it.next() );
+                }
+            }
+            if ( !storedHandles.contains( logicalHandle ) ) {
+                _epb.addHandle( writeFactHandle( context, context.getObjectMarshallingStrategyStore(), logicalHandle, true ) );
+            }
         }
     }
 
@@ -551,6 +588,14 @@ public class ProtobufOutputMarshaller {
     private static ProtobufMessages.FactHandle writeFactHandle( MarshallerWriteContext context,
                                                                 ObjectMarshallingStrategyStore objectMarshallingStrategyStore,
                                                                 InternalFactHandle handle) throws IOException {
+        return writeFactHandle( context, objectMarshallingStrategyStore, handle,
+                                handle.getEqualityKey() != null && handle.getEqualityKey().getStatus() == EqualityKey.JUSTIFIED );
+    }
+
+    private static ProtobufMessages.FactHandle writeFactHandle( MarshallerWriteContext context,
+                                                                ObjectMarshallingStrategyStore objectMarshallingStrategyStore,
+                                                                InternalFactHandle handle,
+                                                                boolean justified) throws IOException {
         ProtobufMessages.FactHandle.Builder _handle = ProtobufMessages.FactHandle.newBuilder();
 
         _handle.setType( getHandleType( handle ) );
@@ -566,12 +611,7 @@ public class ProtobufOutputMarshaller {
             _handle.setOtnCount( efh.getOtnCount() );
         }
 
-        if ( handle.getEqualityKey() != null &&
-             handle.getEqualityKey().getStatus() == EqualityKey.JUSTIFIED ) {
-            _handle.setIsJustified( true );
-        } else {
-            _handle.setIsJustified( false );
-        }
+        _handle.setIsJustified( justified );
 
         Object object = handle.getObject();
 
