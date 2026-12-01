@@ -658,6 +658,24 @@
             <quiet>true</quiet>
             <doclint>none</doclint>
             <legacyMode>true</legacyMode>
+            <!-- JDK 25 javadoc reports these JDK tags as unknown, which fails the build with failOnWarnings. -->
+            <tags>
+              <tag>
+                <name>apiNote</name>
+                <placement>a</placement>
+                <head>API Note:</head>
+              </tag>
+              <tag>
+                <name>implSpec</name>
+                <placement>a</placement>
+                <head>Implementation Requirements:</head>
+              </tag>
+              <tag>
+                <name>implNote</name>
+                <placement>a</placement>
+                <head>Implementation Note:</head>
+              </tag>
+            </tags>
           </configuration>
         </plugin>
         <plugin>

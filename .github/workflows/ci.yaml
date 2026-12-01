@@ -48,7 +48,7 @@ jobs:
       fail-fast: false
       matrix:
         os:   [ubuntu-latest, macos-latest, windows-latest]
-        java: [17, 21]
+        java: [17, 21, 25]
         # macos and windows temporarily excluded
         # due to Docker-dependent tests introduced by the kogito-runtimes merge
         # failing on non-Linux runners. Re-enable once resolved.
@@ -57,10 +57,14 @@ jobs:
             java: 17
           - os: windows-latest
             java: 21
+          - os: windows-latest
+            java: 25
           - os: macos-latest
             java: 17
           - os: macos-latest
             java: 21
+          - os: macos-latest
+            java: 25
 
     steps:
       - name: 'SETUP :: Set paths for temporary files'

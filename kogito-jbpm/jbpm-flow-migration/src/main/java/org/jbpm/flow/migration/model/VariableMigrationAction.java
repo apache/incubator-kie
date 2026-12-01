@@ -16,37 +16,31 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-package org.drools.xml.support.containers;
+package org.jbpm.flow.migration.model;
 
-public class ParameterContainer {
-    
-    private String identifier;
-    private Object object;
-    
-    public ParameterContainer() {
-        
-    }
-    
-    public ParameterContainer(String identifier,
-                            Object object) {
-        this.identifier = identifier;
-        this.object = object;
-    }
+import com.fasterxml.jackson.annotation.JsonProperty;
 
-    public String getIdentifier() {
-        return identifier;
-    }
+/**
+ * Actions a variable migration rule can perform on a process instance being migrated.
+ */
+public enum VariableMigrationAction {
 
-    public void setIdentifier(String identifier) {
-        this.identifier = identifier;
-    }
+    /**
+     * Copies the value of {@code from} into {@code to} and clears {@code from}.
+     * Does nothing when {@code from} has no value.
+     */
+    @JsonProperty("rename")
+    RENAME,
 
-    public Object getObject() {
-        return object;
-    }
+    /**
+     * Sets {@code name} to {@code value} only when the variable has no value.
+     */
+    @JsonProperty("default")
+    DEFAULT,
 
-    public void setObject(Object object) {
-        this.object = object;
-    }
-
+    /**
+     * Clears {@code name} (sets it to {@code null}).
+     */
+    @JsonProperty("remove")
+    REMOVE
 }
