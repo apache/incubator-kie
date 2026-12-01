@@ -78,6 +78,9 @@ import org.drools.tms.TruthMaintenanceSystemEqualityKey;
 import org.drools.tms.agenda.TruthMaintenanceSystemInternalMatch;
 import org.drools.tms.beliefsystem.BeliefSet;
 import org.drools.tms.beliefsystem.ModedAssertion;
+import org.drools.tms.beliefsystem.jtms.JTMSBeliefSetImpl;
+import org.drools.tms.beliefsystem.jtms.JTMSMode;
+import org.drools.tms.beliefsystem.simple.SimpleBeliefSet;
 import org.kie.api.marshalling.ObjectMarshallingStrategy;
 import org.kie.api.marshalling.ObjectMarshallingStrategyStore;
 import org.kie.api.runtime.rule.EntryPoint;
@@ -455,6 +458,15 @@ public class ProtobufOutputMarshaller {
 
             // write the assert map of Equality keys
             for ( EqualityKey key : keys ) {
+                BeliefSet beliefSet = ((TruthMaintenanceSystemEqualityKey)key).getBeliefSet();
+                if ( beliefSet instanceof JTMSBeliefSetImpl ) {
+                    checkCanBeMarshalled( key, beliefSet );
+                    if ( beliefSet.isNegated() ) {
+                        // the fact handles of the entry point are the positive ones, a negated handle is written here
+                        _epb.addHandle( writeFactHandle( context, context.getObjectMarshallingStrategyStore(), key.getFactHandle() ) );
+                    }
+                }
+
                 ProtobufMessages.EqualityKey.Builder _key = ProtobufMessages.EqualityKey.newBuilder();
                 _key.setStatus( key.getStatus() );
                 _key.setHandleId( key.getFactHandle().getId() );
@@ -467,8 +479,8 @@ public class ProtobufOutputMarshaller {
                     }
                 }
 
-                if ( ((TruthMaintenanceSystemEqualityKey)key).getBeliefSet() != null ) {
-                    writeBeliefSet( context, ((TruthMaintenanceSystemEqualityKey)key).getBeliefSet(), _key );
+                if ( beliefSet != null ) {
+                    writeBeliefSet( context, beliefSet, _key );
                 }
 
                 _tms.addKey( _key.build() );
@@ -511,6 +523,20 @@ public class ProtobufOutputMarshaller {
         }
     }
 
+    // The reader rebuilds a justified key from one handle and asserts its fact. A key that also holds a stated
+    // handle, or a belief set that has not decided, does not fit that and is refused.
+    private static void checkCanBeMarshalled( EqualityKey key,
+                                              BeliefSet beliefSet ) {
+        if ( key.size() > 1 ) {
+            throw new UnsupportedOperationException( "A session in which a fact is stated and justified at the same time"
+                                                             + " cannot be marshalled with the JTMS belief system." );
+        }
+        if ( !beliefSet.isDecided() ) {
+            throw new UnsupportedOperationException( "A session in which a fact has conflicting justifications"
+                                                             + " cannot be marshalled with the JTMS belief system." );
+        }
+    }
+
     private static void writeBeliefSet( MarshallerWriteContext context,
                                         BeliefSet beliefSet,
                                         ProtobufMessages.EqualityKey.Builder _key) throws IOException {
@@ -520,44 +546,64 @@ public class ProtobufOutputMarshaller {
 
         ObjectMarshallingStrategyStore objectMarshallingStrategyStore = context.getObjectMarshallingStrategyStore();
 
-        // for ( LinkedListEntry node = (LinkedListEntry) beliefSet.getFirst(); node != null; node = (LinkedListEntry) node.getNext() ) {
-        FastIterator it =  new LinkedList.TMSLinkedListFastIterator();
-        for ( LinkedListEntry node = (LinkedListEntry) beliefSet.getFirst(); node != null; node = (LinkedListEntry) it.next(node) ) {
-            LogicalDependency belief = (LogicalDependency) node.getObject();
-            ProtobufMessages.LogicalDependency.Builder _logicalDependency = ProtobufMessages.LogicalDependency.newBuilder();
-            //_belief.setActivation( value )
-
-            LogicalDependency dependency = (LogicalDependency) node.getObject();
-            InternalMatch internalMatch = dependency.getJustifier();
-            ProtobufMessages.Activation _activation = ProtobufMessages.Activation.newBuilder()
-                    .setPackageName(internalMatch.getRule().getPackage())
-                    .setRuleName(internalMatch.getRule().getName())
-                    .setTuple( writeTuple(context, internalMatch, true))
-                    .build();
-            _logicalDependency.setActivation( _activation );
-
-            if ( belief.getObject() != null ) {
-                ObjectMarshallingStrategy strategy = objectMarshallingStrategyStore.getStrategyObject( belief.getObject() );
-
-                Integer index = context.getStrategyIndex( strategy );
-                _logicalDependency.setObjectStrategyIndex( index );
-                _logicalDependency.setObject( ByteString.copyFrom( strategy.marshal( context.getStrategyContext().get( strategy ),
-                                                                                     (ObjectOutputStream) context,
-                                                                                     belief.getObject() ) ) );
+        if ( beliefSet instanceof JTMSBeliefSetImpl ) {
+            // The entries of a JTMS belief set are modes. Each mode points at the dependency that justified it.
+            // Its value, "pos" or "neg", is written where the simple belief system writes its mode.
+            JTMSBeliefSetImpl<?> jtmsBeliefSet = (JTMSBeliefSetImpl<?>) beliefSet;
+            for ( JTMSMode<?> mode = jtmsBeliefSet.getFirst(); mode != null; mode = mode.getNext() ) {
+                _beliefSet.addLogicalDependency( writeLogicalDependency( context, objectMarshallingStrategyStore,
+                                                                         mode.getLogicalDependency(), mode.getValue() ) );
             }
-
-            if ( belief.getMode() != null ) {
-                ObjectMarshallingStrategy strategy = objectMarshallingStrategyStore.getStrategyObject( belief.getMode() );
-
-                Integer index = context.getStrategyIndex( strategy );
-                _logicalDependency.setValueStrategyIndex( index );
-                _logicalDependency.setValue( ByteString.copyFrom( strategy.marshal( context.getStrategyContext().get( strategy ),
-                                                                                   (ObjectOutputStream) context,
-                                                                                    belief.getMode() ) ) );
+        } else if ( beliefSet instanceof SimpleBeliefSet ) {
+            FastIterator it =  new LinkedList.TMSLinkedListFastIterator();
+            for ( LinkedListEntry node = (LinkedListEntry) beliefSet.getFirst(); node != null; node = (LinkedListEntry) it.next(node) ) {
+                LogicalDependency belief = (LogicalDependency) node.getObject();
+                _beliefSet.addLogicalDependency( writeLogicalDependency( context, objectMarshallingStrategyStore,
+                                                                         belief, belief.getMode() ) );
             }
-            _beliefSet.addLogicalDependency( _logicalDependency.build() );
+        } else {
+            throw new UnsupportedOperationException( "A session that uses the "
+                                                             + beliefSet.getBeliefSystem().getClass().getSimpleName()
+                                                             + " cannot be marshalled." );
         }
         _key.setBeliefSet( _beliefSet );
+    }
+
+    // Writes what justified a fact: the activation, the object it inserted and the mode of the justification.
+    private static ProtobufMessages.LogicalDependency writeLogicalDependency( MarshallerWriteContext context,
+                                                                               ObjectMarshallingStrategyStore objectMarshallingStrategyStore,
+                                                                               LogicalDependency<?> belief,
+                                                                               Object value ) throws IOException {
+        ProtobufMessages.LogicalDependency.Builder _logicalDependency = ProtobufMessages.LogicalDependency.newBuilder();
+
+        InternalMatch internalMatch = belief.getJustifier();
+        ProtobufMessages.Activation _activation = ProtobufMessages.Activation.newBuilder()
+                .setPackageName(internalMatch.getRule().getPackage())
+                .setRuleName(internalMatch.getRule().getName())
+                .setTuple( writeTuple(context, internalMatch, true))
+                .build();
+        _logicalDependency.setActivation( _activation );
+
+        if ( belief.getObject() != null ) {
+            ObjectMarshallingStrategy strategy = objectMarshallingStrategyStore.getStrategyObject( belief.getObject() );
+
+            Integer index = context.getStrategyIndex( strategy );
+            _logicalDependency.setObjectStrategyIndex( index );
+            _logicalDependency.setObject( ByteString.copyFrom( strategy.marshal( context.getStrategyContext().get( strategy ),
+                                                                                     (ObjectOutputStream) context,
+                                                                                     belief.getObject() ) ) );
+        }
+
+        if ( value != null ) {
+            ObjectMarshallingStrategy strategy = objectMarshallingStrategyStore.getStrategyObject( value );
+
+            Integer index = context.getStrategyIndex( strategy );
+            _logicalDependency.setValueStrategyIndex( index );
+            _logicalDependency.setValue( ByteString.copyFrom( strategy.marshal( context.getStrategyContext().get( strategy ),
+                                                                                 (ObjectOutputStream) context,
+                                                                                 value ) ) );
+        }
+        return _logicalDependency.build();
     }
 
     public static class EqualityKeySorter

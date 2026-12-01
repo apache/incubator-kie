@@ -108,7 +108,8 @@ public class JTMSBeliefSystem<M extends JTMSMode<M>>
                      BeliefSet<M> beliefSet,
                      PropagationContext context,
                      ObjectTypeConf typeConf) {
-        throw new UnsupportedOperationException( "This is not serializable yet" );
+        // used when a session is unmarshalled: the dependency and its mode exist, the mode only has to join the set
+        beliefSet.add( node.getMode() );
     }
 
     @Override
