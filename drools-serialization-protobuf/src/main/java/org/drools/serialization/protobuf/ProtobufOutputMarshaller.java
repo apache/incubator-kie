@@ -90,11 +90,9 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
-import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * An output marshaller that uses ProtoBuf as the marshalling framework
@@ -161,16 +159,13 @@ public class ProtobufOutputMarshaller {
 
                 writeObjectTypeConfiguration( ((WorkingMemoryEntryPoint)wmep).getObjectTypeConfigurationRegistry(), _epb );
 
-                ObjectStore objectStore = ((NamedEntryPoint) wmep).getObjectStore();
-
                 writeFactHandles( context,
                                   _epb,
-                                  objectStore );
+                                  ((NamedEntryPoint) wmep).getObjectStore() );
 
                 writeTruthMaintenanceSystem( context,
                                              wmep,
-                                             _epb,
-                                             objectStore );
+                                             _epb );
 
                 _ruleData.addEntryPoint( _epb.build() );
             }
@@ -441,8 +436,7 @@ public class ProtobufOutputMarshaller {
 
     public static void writeTruthMaintenanceSystem( MarshallerWriteContext context,
                                                     EntryPoint wmep,
-                                                    ProtobufMessages.EntryPoint.Builder _epb,
-                                                    ObjectStore objectStore) throws IOException {
+                                                    ProtobufMessages.EntryPoint.Builder _epb) throws IOException {
         TruthMaintenanceSystem tms = TruthMaintenanceSystemFactory.get().getOrCreateTruthMaintenanceSystem((NamedEntryPoint) wmep);
 
         if ( tms.getEqualityKeysSize() != 0 ) {
@@ -457,7 +451,7 @@ public class ProtobufOutputMarshaller {
 
             ProtobufMessages.TruthMaintenanceSystem.Builder _tms = ProtobufMessages.TruthMaintenanceSystem.newBuilder();
 
-            writeUnstoredLogicalHandles( context, _epb, keys, objectStore );
+            writeUnstoredLogicalHandles( context, _epb, keys, ((NamedEntryPoint) wmep).getObjectStore() );
 
             // write the assert map of Equality keys
             for ( EqualityKey key : keys ) {
@@ -485,31 +479,35 @@ public class ProtobufOutputMarshaller {
     }
 
     /**
-     * A fact that is stated and justified at the same time has a logical handle that backs the justification.
-     * That handle is not in the object store, so it is not written with the fact handles of the entry point,
-     * although its equality key refers to it. It is written here as justified, which keeps the reader from
-     * adding it to the object store: the key restores it where it was.
+     * Writes the logical handle of each equality key that is stated and justified at the same time.
+     * <p>
+     * The logical handle of a key that is only justified is in the object store, so it is written with the
+     * fact handles of the entry point. With the default belief system the logical handle of a key that is
+     * also stated is not in the object store: when a stated fact joins a justified key the belief system
+     * takes the logical handle out of the entry point, and a rule that justifies a fact that is already
+     * stated never puts it there. Its equality key still refers to it, so it is written here as justified.
+     * That keeps the reader from adding it to the object store: the key restores it where it was.
+     * <p>
+     * The JTMS and defeasible belief systems can leave the logical handle of a stated key in the object
+     * store. The store is checked first, so that a handle is never written twice.
+     * <p>
+     * A stated key without a belief set has no logical handle: {@link EqualityKey#getLogicalFactHandle()}
+     * returns null for it. Nothing is written for such a key, its stated handle goes with the fact handles.
      */
     private static void writeUnstoredLogicalHandles( MarshallerWriteContext context,
                                                      ProtobufMessages.EntryPoint.Builder _epb,
                                                      EqualityKey[] keys,
                                                      ObjectStore objectStore ) throws IOException {
-        // The logical handle of a key that is only justified is in the object store.
-        Set<InternalFactHandle> storedHandles = null;
         for ( EqualityKey key : keys ) {
-            InternalFactHandle logicalHandle = key.getLogicalFactHandle();
-            if ( key.getStatus() != EqualityKey.STATED || logicalHandle == null ) {
+            if ( key.getStatus() != EqualityKey.STATED ) {
+                // the logical handle of a key that is only justified is in the object store
                 continue;
             }
-            if ( storedHandles == null ) {
-                storedHandles = Collections.newSetFromMap( new IdentityHashMap<>() );
-                for ( Iterator<InternalFactHandle> it = objectStore.iterateFactHandles(); it.hasNext(); ) {
-                    storedHandles.add( it.next() );
-                }
+            InternalFactHandle logicalHandle = key.getLogicalFactHandle();
+            if ( logicalHandle == null || objectStore.getHandleForObject( logicalHandle.getObject() ) == logicalHandle ) {
+                continue;
             }
-            if ( !storedHandles.contains( logicalHandle ) ) {
-                _epb.addHandle( writeFactHandle( context, context.getObjectMarshallingStrategyStore(), logicalHandle, true ) );
-            }
+            _epb.addHandle( writeFactHandle( context, context.getObjectMarshallingStrategyStore(), logicalHandle, true ) );
         }
     }
 

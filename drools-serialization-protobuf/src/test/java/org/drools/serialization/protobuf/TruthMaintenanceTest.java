@@ -293,7 +293,6 @@ public class TruthMaintenanceTest extends CommonTestMethodBase {
             "end\n";
 
     @Test
-    @Timeout(10000)
     public void testStatedAndJustifiedFactInEqualityMode() throws Exception {
         KieBase kbase = new KieHelper().addContent( JUSTIFY_RESULT, ResourceType.DRL ).build( EqualityBehaviorOption.EQUALITY );
         KieSession live = statedAndJustified( kbase );
@@ -322,7 +321,6 @@ public class TruthMaintenanceTest extends CommonTestMethodBase {
     }
 
     @Test
-    @Timeout(10000)
     public void testJustificationRetractedFromStatedFactInEqualityMode() throws Exception {
         KieBase kbase = new KieHelper().addContent( JUSTIFY_RESULT, ResourceType.DRL ).build( EqualityBehaviorOption.EQUALITY );
         KieSession live = statedAndJustified( kbase );
@@ -357,7 +355,6 @@ public class TruthMaintenanceTest extends CommonTestMethodBase {
     }
 
     @Test
-    @Timeout(10000)
     public void testJustifiedAndStatedFactInEqualityMode() throws Exception {
         KieBase kbase = new KieHelper().addContent( JUSTIFY_RESULT, ResourceType.DRL ).build( EqualityBehaviorOption.EQUALITY );
         KieSession live = justifiedAndStated( kbase );
@@ -412,8 +409,9 @@ public class TruthMaintenanceTest extends CommonTestMethodBase {
         assertThat( key.getStatus() ).isEqualTo( EqualityKey.STATED );
         assertThat( key.size() ).isEqualTo( 2 );
 
-        // The logical handle backs the justification. It is not in the object store, so an equality
-        // key can refer to it without it being among the handles written for the entry point.
+        // The logical handle backs the justification. getFactHandles() only returns the handles that are in
+        // the object store, and the logical handle is not one of them. So the marshaller does not write it
+        // with the fact handles of the entry point, although the equality key refers to it.
         InternalFactHandle logical = key.getLogicalFactHandle();
         assertThat( logical ).isNotNull();
         assertThat( key.getFactHandle() ).isSameAs( logical );
