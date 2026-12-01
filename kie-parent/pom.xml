@@ -292,7 +292,6 @@
     <version.org.openjdk.jmh>1.21</version.org.openjdk.jmh>
     <version.org.ow2.asm>9.11.1</version.org.ow2.asm>
     <version.org.postgresql>42.7.14</version.org.postgresql>
-    <version.org.powermock>2.0.9</version.org.powermock>
     <version.org.reactivestreams>1.0.4</version.org.reactivestreams>
     <version.org.reflections>0.10.2</version.org.reflections>
     <version.org.rocksdb>7.10.2</version.org.rocksdb>
@@ -2177,25 +2176,6 @@
         <artifactId>postgresql</artifactId>
         <version>${version.org.postgresql}</version>
         <scope>runtime</scope>
-      </dependency>
-      <dependency>
-        <groupId>org.powermock</groupId>
-        <artifactId>powermock-api-mockito2</artifactId>
-        <version>${version.org.powermock}</version>
-        <exclusions>
-          <!-- mockito-all is ugly uberjar. Users of powermock need to depend on on mockito-core explicitly.
-     Once we upgrade powermock to version that contains https://github.com/jayway/powermock/pull/596, this
-     exclude can be removed, as wel as explit dependencies on mockito-core. -->
-          <exclusion>
-            <groupId>org.mockito</groupId>
-            <artifactId>mockito-all</artifactId>
-          </exclusion>
-        </exclusions>
-      </dependency>
-      <dependency>
-        <groupId>org.powermock</groupId>
-        <artifactId>powermock-module-junit4</artifactId>
-        <version>${version.org.powermock}</version>
       </dependency>
       <dependency>
         <groupId>org.reactivestreams</groupId>
