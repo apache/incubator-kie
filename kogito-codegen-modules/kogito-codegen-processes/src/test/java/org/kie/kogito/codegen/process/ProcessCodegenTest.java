@@ -126,6 +126,65 @@ class ProcessCodegenTest {
     }
 
     @ParameterizedTest
+    @MethodSource("diContextBuilders")
+    void unitOfWorkExecutorInitializerIsGeneratedWithTransactions(KogitoBuildContext.Builder contextBuilder) {
+        ProcessCodegen codegen = ProcessCodegen.ofCollectedResources(transactionalContext(contextBuilder, true), Collections.emptyList());
+
+        codegen.generateUnitOfWorkExecutor();
+
+        assertThat(generatedFileNames(codegen)).containsExactlyInAnyOrder(
+                "ExceptionHandlerTransaction.java",
+                "RetryExecutorImpl.java",
+                "TransactionBoundaryImpl.java",
+                "TransactionalUnitOfWorkExecutorProducer.java",
+                "UnitOfWorkExecutorInitializer.java");
+    }
+
+    @ParameterizedTest
+    @MethodSource("diContextBuilders")
+    void unitOfWorkExecutorInitializerIsGeneratedWithoutTransactions(KogitoBuildContext.Builder contextBuilder) {
+        ProcessCodegen codegen = ProcessCodegen.ofCollectedResources(transactionalContext(contextBuilder, false), Collections.emptyList());
+
+        codegen.generateUnitOfWorkExecutor();
+
+        assertThat(generatedFileNames(codegen)).containsExactly("UnitOfWorkExecutorInitializer.java");
+    }
+
+    @ParameterizedTest
+    @MethodSource("diContextBuilders")
+    void unitOfWorkExecutorInitializerIsNotGeneratedWithoutDependencyInjection(KogitoBuildContext.Builder contextBuilder) {
+        KogitoBuildContext context = transactionalContext(contextBuilder, false);
+        context.setApplicationProperty(KogitoBuildContext.KOGITO_GENERATE_DI, "false");
+        ProcessCodegen codegen = ProcessCodegen.ofCollectedResources(context, Collections.emptyList());
+
+        codegen.generateUnitOfWorkExecutor();
+
+        assertThat(generatedFileNames(codegen)).isEmpty();
+    }
+
+    static Stream<Arguments> diContextBuilders() {
+        return Stream.of(
+                Arguments.of(QuarkusKogitoBuildContext.builder()),
+                Arguments.of(SpringBootKogitoBuildContext.builder()));
+    }
+
+    private static KogitoBuildContext transactionalContext(KogitoBuildContext.Builder contextBuilder, boolean transactions) {
+        KogitoBuildContext context = contextBuilder
+                .withClassAvailabilityResolver(mockClassAvailabilityResolver(
+                        List.of(KogitoCodeGenConstants.QUARKUS_TRANSACTION_MANAGER_CLASS, KogitoCodeGenConstants.SPRING_TRANSACTION_MANAGER_CLASS), emptyList()))
+                .build();
+        context.setApplicationProperty("kogito.transactionEnabled", Boolean.toString(transactions));
+        context.setApplicationProperty("kogito.faultToleranceEnabled", Boolean.toString(transactions));
+        return context;
+    }
+
+    private static List<String> generatedFileNames(ProcessCodegen codegen) {
+        return codegen.generatedFiles.stream()
+                .map(file -> Paths.get(file.relativePath()).getFileName().toString())
+                .toList();
+    }
+
+    @ParameterizedTest
     @MethodSource("contextBuildersForBusinessCalendar")
     public void whenCalendarPropertiesFoundGenerateBusinessCalendar(KogitoBuildContext.Builder contextBuilder, String dependencyAnnotation) {
         KogitoBuildContext context = contextBuilder.build();

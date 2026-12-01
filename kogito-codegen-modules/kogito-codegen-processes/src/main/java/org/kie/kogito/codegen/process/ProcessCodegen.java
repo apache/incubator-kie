@@ -281,7 +281,7 @@ public class ProcessCodegen extends AbstractGenerator {
     }
 
     private final Map<String, KogitoWorkflowProcess> processes;
-    private final Set<GeneratedFile> generatedFiles = new HashSet<>();
+    final Set<GeneratedFile> generatedFiles = new HashSet<>();
 
     protected ProcessCodegen(KogitoBuildContext context, Collection<GeneratedInfo<KogitoWorkflowProcess>> processes) {
         super(context, GENERATOR_NAME, new ProcessConfigGenerator(context));
@@ -503,9 +503,7 @@ public class ProcessCodegen extends AbstractGenerator {
 
         generateSourceFileProviderProducer();
 
-        if (isTransactionEnabled(context())) {
-            generateTransactional(context()).forEach(file -> storeFile(file.type(), file.relativePath(), file.contents()));
-        }
+        generateUnitOfWorkExecutor();
 
         if (context().hasRESTForGenerator(this)) {
             for (ProcessResourceGenerator resourceGenerator : rgs) {
@@ -634,6 +632,35 @@ public class ProcessCodegen extends AbstractGenerator {
     @Override
     public int priority() {
         return 10;
+    }
+
+    /**
+     * Generates the beans around the application's unit of work executor: the transactional ones when transactions
+     * are enabled, and the initializer of the deprecated static facade.
+     */
+    void generateUnitOfWorkExecutor() {
+        if (isTransactionEnabled(context())) {
+            generateTransactional(context()).forEach(file -> storeFile(file.type(), file.relativePath(), file.contents()));
+        }
+
+        generateUnitOfWorkExecutorInitializer();
+    }
+
+    /**
+     * Registers the application's unit of work executor in the deprecated static
+     * {@link org.kie.kogito.services.uow.UnitOfWorkExecutor} facade. It is generated whenever dependency injection is available,
+     * with or without transactions, so the facade uses the executor configured for the application.
+     */
+    private void generateUnitOfWorkExecutorInitializer() {
+        if (!context().hasDI()) {
+            return;
+        }
+        TemplatedGenerator generator = TemplatedGenerator.builder()
+                .withTemplateBasePath("/class-templates/transaction/")
+                .withFallbackContext(JavaKogitoBuildContext.CONTEXT_NAME)
+                .build(context(), "UnitOfWorkExecutorInitializer");
+
+        storeFile(GeneratedFileType.SOURCE, generator.generatedFilePath(), generator.compilationUnitOrThrow().toString());
     }
 
     private void generateBusinessCalendarProducer() {
