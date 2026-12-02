@@ -549,8 +549,22 @@ public class ProtobufOutputMarshaller {
         if ( beliefSet instanceof JTMSBeliefSetImpl ) {
             // The entries of a JTMS belief set are modes. Each mode points at the dependency that justified it.
             // Its value, "pos" or "neg", is written where the simple belief system writes its mode.
+            // The reader adds the modes in the order they are written, and JTMSBeliefSetImpl.add() puts a positive
+            // mode first and a negative one last. So the positive modes are written last-to-first, and the set has
+            // the same order again. The engine takes the first positive mode, or the last negative one, as the fact
+            // when the mode that provides it is retracted.
             JTMSBeliefSetImpl<?> jtmsBeliefSet = (JTMSBeliefSetImpl<?>) beliefSet;
+            List<JTMSMode<?>> positiveModes = new ArrayList<>();
             for ( JTMSMode<?> mode = jtmsBeliefSet.getFirst(); mode != null; mode = mode.getNext() ) {
+                if ( JTMSBeliefSetImpl.MODE.NEGATIVE.getId().equals( mode.getValue() ) ) {
+                    _beliefSet.addLogicalDependency( writeLogicalDependency( context, objectMarshallingStrategyStore,
+                                                                             mode.getLogicalDependency(), mode.getValue() ) );
+                } else {
+                    positiveModes.add( mode );
+                }
+            }
+            for ( int i = positiveModes.size() - 1; i >= 0; i-- ) {
+                JTMSMode<?> mode = positiveModes.get( i );
                 _beliefSet.addLogicalDependency( writeLogicalDependency( context, objectMarshallingStrategyStore,
                                                                          mode.getLogicalDependency(), mode.getValue() ) );
             }

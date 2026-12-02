@@ -20,6 +20,7 @@ package org.drools.testcoverage.regression;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -29,6 +30,7 @@ import org.drools.core.common.EqualityKey;
 import org.drools.core.common.ReteEvaluator;
 import org.drools.core.common.TruthMaintenanceSystem;
 import org.drools.core.common.TruthMaintenanceSystemFactory;
+import org.drools.core.util.KeyStoreConstants;
 import org.drools.testcoverage.common.util.KieBaseTestConfiguration;
 import org.drools.testcoverage.common.util.KieSessionTestConfiguration;
 import org.drools.testcoverage.common.util.KieUtil;
@@ -73,6 +75,29 @@ public class JtmsSerializationTest {
             "    not String( this == \"result\" )\n" +
             "then\n" +
             "    insert(\"marker\");\n" +
+            "end\n";
+
+    // Each of "first", "second" and "third" justifies an Item. The items are equal, they differ in "seq" only.
+    private static final String MULTIPLE_JUSTIFICATIONS =
+            "package org.drools.testcoverage.regression\n" +
+            "import org.drools.testcoverage.regression.JtmsSerializationTest.Item\n" +
+            "rule \"justify with 1\"\n" +
+            "when\n" +
+            "    String( this == \"first\" )\n" +
+            "then\n" +
+            "    insertLogical( new Item( \"justified\", 1 ) );\n" +
+            "end\n" +
+            "rule \"justify with 2\"\n" +
+            "when\n" +
+            "    String( this == \"second\" )\n" +
+            "then\n" +
+            "    insertLogical( new Item( \"justified\", 2 ) );\n" +
+            "end\n" +
+            "rule \"justify with 3\"\n" +
+            "when\n" +
+            "    String( this == \"third\" )\n" +
+            "then\n" +
+            "    insertLogical( new Item( \"justified\", 3 ) );\n" +
             "end\n";
 
     public static Stream<Arguments> parameters() {
@@ -139,8 +164,90 @@ public class JtmsSerializationTest {
         }
     }
 
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("parameters")
+    public void testOrderOfJustificationsInJtms(KieBaseTestConfiguration configuration) throws Exception {
+        // the marshaller deserializes only the classes that are allowed, Item is allowed for this test
+        System.setProperty(KeyStoreConstants.PROP_ALLOWED_DESER_CLASS_PATTERNS, Item.class.getName());
+        try {
+            KieBase kieBase = kieBase(configuration, MULTIPLE_JUSTIFICATIONS);
+            // one justification after the other, so that their order is known
+            String[] justifications = {"first", "second", "third"};
+            KieSession live = session(kieBase);
+            for (String justification : justifications) {
+                live.insert(justification);
+                live.fireAllRules();
+            }
+
+            KieSession restored = roundTrip(kieBase, session(kieBase), s -> {
+                for (String justification : justifications) {
+                    s.insert(justification);
+                    s.fireAllRules();
+                }
+            });
+            try {
+                // the fact is provided by the justification that came first
+                assertThat(seqOfTheFact(live)).isEqualTo(1);
+                assertThat(seqOfTheFact(restored)).isEqualTo(1);
+
+                // When the justification that provides the fact is retracted, the engine takes the one that came
+                // last. The round trip must keep the order of the justifications.
+                live.delete(live.getFactHandle("first"));
+                restored.delete(restored.getFactHandle("first"));
+                live.fireAllRules();
+                restored.fireAllRules();
+                assertThat(seqOfTheFact(live)).isEqualTo(3);
+                assertThat(seqOfTheFact(restored)).isEqualTo(3);
+            } finally {
+                restored.dispose();
+                live.dispose();
+            }
+        } finally {
+            System.clearProperty(KeyStoreConstants.PROP_ALLOWED_DESER_CLASS_PATTERNS);
+        }
+    }
+
+    // equal to any other Item with the same name, whatever its "seq" is
+    public static class Item implements Serializable {
+
+        private static final long serialVersionUID = 1L;
+
+        private final String name;
+        private final int seq;
+
+        public Item(String name, int seq) {
+            this.name = name;
+            this.seq = seq;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Item && ((Item) o).name.equals(name);
+        }
+
+        @Override
+        public int hashCode() {
+            return name.hashCode();
+        }
+
+        @Override
+        public String toString() {
+            return "Item(" + name + "#" + seq + ")";
+        }
+    }
+
+    private static int seqOfTheFact(KieSession session) {
+        List<Object> items = new ArrayList<>(session.getObjects(o -> o instanceof Item));
+        assertThat(items).hasSize(1);
+        return ((Item) items.get(0)).seq;
+    }
+
     private static KieBase kieBase(KieBaseTestConfiguration configuration) {
-        KieContainer container = KieUtil.getKieContainerFromDrls(configuration, KieSessionTestConfiguration.STATEFUL_REALTIME, RULES);
+        return kieBase(configuration, RULES);
+    }
+
+    private static KieBase kieBase(KieBaseTestConfiguration configuration, String rules) {
+        KieContainer container = KieUtil.getKieContainerFromDrls(configuration, KieSessionTestConfiguration.STATEFUL_REALTIME, rules);
         return container.getKieBase();
     }
 

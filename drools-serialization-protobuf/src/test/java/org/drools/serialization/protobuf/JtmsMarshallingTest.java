@@ -19,6 +19,7 @@
 package org.drools.serialization.protobuf;
 
 import java.io.ByteArrayOutputStream;
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -69,6 +70,29 @@ public class JtmsMarshallingTest {
             "    not String( this == \"result\" )\n" +
             "then\n" +
             "    insert(\"marker\");\n" +
+            "end\n";
+
+    // Each of "first", "second" and "third" justifies an Item. The items are equal, they differ in "seq" only.
+    private static final String MULTIPLE_JUSTIFICATIONS =
+            "package org.drools.serialization.protobuf\n" +
+            "import org.drools.serialization.protobuf.JtmsMarshallingTest.Item\n" +
+            "rule \"justify with 1\"\n" +
+            "when\n" +
+            "    String( this == \"first\" )\n" +
+            "then\n" +
+            "    insertLogical( new Item( \"justified\", 1 ) );\n" +
+            "end\n" +
+            "rule \"justify with 2\"\n" +
+            "when\n" +
+            "    String( this == \"second\" )\n" +
+            "then\n" +
+            "    insertLogical( new Item( \"justified\", 2 ) );\n" +
+            "end\n" +
+            "rule \"justify with 3\"\n" +
+            "when\n" +
+            "    String( this == \"third\" )\n" +
+            "then\n" +
+            "    insertLogical( new Item( \"justified\", 3 ) );\n" +
             "end\n";
 
     @Test
@@ -175,6 +199,46 @@ public class JtmsMarshallingTest {
     }
 
     @Test
+    public void testOrderOfJustificationsInJtms() throws Exception {
+        // the marshaller deserializes only the classes that are allowed, Item is allowed for this test
+        DeserializationFilterTestSupport filterSupport = new DeserializationFilterTestSupport();
+        filterSupport.setUp( Item.class.getName() );
+        try {
+            KieBase kieBase = new KieHelper().addContent( MULTIPLE_JUSTIFICATIONS, ResourceType.DRL ).build( EqualityBehaviorOption.EQUALITY );
+            KieSession live = session( kieBase, "jtms" );
+            try {
+                // one justification after the other, so that their order is known
+                for ( String justification : new String[]{ "first", "second", "third" } ) {
+                    live.insert( justification );
+                    live.fireAllRules();
+                }
+                // the fact is provided by the justification that came first
+                assertThat( seqOfTheFact( live ) ).isEqualTo( 1 );
+
+                KieSession restored = SerializationHelper.getSerialisedStatefulKnowledgeSession( live, false );
+                try {
+                    assertThat( seqOfTheFact( restored ) ).isEqualTo( 1 );
+
+                    // When the justification that provides the fact is retracted, the engine takes the one that came
+                    // last. The round trip must keep the order of the justifications.
+                    for ( KieSession s : new KieSession[]{ live, restored } ) {
+                        s.delete( s.getFactHandle( "first" ) );
+                        s.fireAllRules();
+                    }
+                    assertThat( seqOfTheFact( live ) ).isEqualTo( 3 );
+                    assertThat( seqOfTheFact( restored ) ).isEqualTo( 3 );
+                } finally {
+                    restored.dispose();
+                }
+            } finally {
+                live.dispose();
+            }
+        } finally {
+            filterSupport.tearDown();
+        }
+    }
+
+    @Test
     public void testConflictingJustificationsInJtmsCannotBeMarshalled() throws Exception {
         KieBase kieBase = kieBase( EqualityBehaviorOption.EQUALITY );
         KieSession session = session( kieBase, "jtms" );
@@ -236,6 +300,42 @@ public class JtmsMarshallingTest {
         } finally {
             session.dispose();
         }
+    }
+
+    // equal to any other Item with the same name, whatever its "seq" is
+    public static class Item implements Serializable {
+
+        private static final long serialVersionUID = 1L;
+
+        private final String name;
+        private final int seq;
+
+        public Item( String name,
+                     int seq ) {
+            this.name = name;
+            this.seq = seq;
+        }
+
+        @Override
+        public boolean equals( Object o ) {
+            return o instanceof Item && ( (Item) o ).name.equals( name );
+        }
+
+        @Override
+        public int hashCode() {
+            return name.hashCode();
+        }
+
+        @Override
+        public String toString() {
+            return "Item(" + name + "#" + seq + ")";
+        }
+    }
+
+    private static int seqOfTheFact( KieSession session ) {
+        List<Object> items = new ArrayList<>( session.getObjects( o -> o instanceof Item ) );
+        assertThat( items ).hasSize( 1 );
+        return ( (Item) items.get( 0 ) ).seq;
     }
 
     private static KieBase kieBase( EqualityBehaviorOption... options ) {
