@@ -92,11 +92,7 @@
     <version.black.ninia>4.2.0</version.black.ninia>
     <version.build.helper.maven.plugin>3.4.0</version.build.helper.maven.plugin>
     <version.ch.obermuhlner>2.0.1</version.ch.obermuhlner>
-    <!-- Logback security upgrade (no CVE ID supplied with the scanner finding): upgraded from 1.6.3 to 1.6.5 (fix release reported by
-         the scanner; latest release). Applies to logback-classic and logback-core. Keep aligned with version.ch.qos.logback in
-         optaplanner-build/optaplanner-build-parent/pom.xml. Remove only if a later fix release supersedes it. -->
     <version.ch.qos.logback>1.6.5</version.ch.qos.logback>
-    <!-- CVE-2026-89407, CVE-2026-89425: Upgrade jackson-core to 2.22.3 -->
     <version.com.fasterxml.jackson>2.22.3</version.com.fasterxml.jackson>
     <version.com.fasterxml.jackson.annotations>2.22</version.com.fasterxml.jackson.annotations>
     <version.com.fasterxml.jackson.databind>2.22.3</version.com.fasterxml.jackson.databind>
@@ -215,7 +211,6 @@
     <version.maven.plugin>3.15.1</version.maven.plugin>
     <version.maven.project>2.2.1</version.maven.project>
     <version.maven.resolver.api>1.9.27</version.maven.resolver.api>
-    <!-- CVE-2026-118581: MongoDB driver NoSQL injection (CWE-943) in <= 5.13.0. Override to 5.14.0. -->
     <version.mongodb-driver-sync>5.14.0</version.mongodb-driver-sync>
     <version.nashorn>15.3</version.nashorn>
     <version.native2ascii-maven-plugin>1.0-beta-1</version.native2ascii-maven-plugin>

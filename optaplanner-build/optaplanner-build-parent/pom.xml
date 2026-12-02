@@ -42,9 +42,6 @@
     <version.org.drools>${project.version}</version.org.drools>
 
     <!-- Normal dependency versions -->
-    <!-- Logback security upgrade (no CVE ID supplied with the scanner finding): upgraded from 1.6.3 to 1.6.5 (fix release reported by
-         the scanner; latest release). Applies to logback-classic and logback-core. Keep aligned with version.ch.qos.logback in
-         kie-parent/pom.xml. Remove only if a later fix release supersedes it. -->
     <version.ch.qos.logback>1.6.5</version.ch.qos.logback>
     <!-- CVE-2026-49844: log4j-api versions below 2.25.5 are vulnerable. Upgrade log4j to 2.26.1.
          This covers log4j-to-slf4j (explicitly managed) and log4j-api (promoted by quarkus-bom to 2.25.1).
