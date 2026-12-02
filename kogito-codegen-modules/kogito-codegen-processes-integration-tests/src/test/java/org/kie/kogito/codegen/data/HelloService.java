@@ -18,12 +18,16 @@
  */
 package org.kie.kogito.codegen.data;
 
+import java.util.Objects;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 public class HelloService {
 
     public String hello(String name) {
+        // PublishEventIT.testServiceTaskProcessWithError relies on a missing input making the service fail
+        Objects.requireNonNull(name);
         return "Hello " + name + "!";
     }
 
