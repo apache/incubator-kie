@@ -99,7 +99,7 @@ public class DMNRuntimeListenerPropertyTest {
             List<Object> results = (List<Object>) listenerInstance.getClass().getMethod("getResults").invoke(listenerInstance);
             assertThat(results).contains("Hello John Doe");
         } catch (Exception e) {
-            e.printStackTrace();
+            LOG.error("Unable to evaluate the DMN model", e);
         } finally {
             System.clearProperty(LISTENER_KEY);
         }

@@ -32,10 +32,14 @@ import org.kie.api.builder.KieModule;
 import org.kie.api.builder.KieRepository;
 import org.kie.api.runtime.KieContainer;
 import org.kie.api.runtime.KieSession;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 public class DefaultKieSessionFromByteArrayExampleTest {
+
+    private static final Logger LOG = LoggerFactory.getLogger(DefaultKieSessionFromByteArrayExampleTest.class);
 
     private static final String NL = System.getProperty("line.separator");
 
@@ -75,7 +79,7 @@ public class DefaultKieSessionFromByteArrayExampleTest {
             Class cl = kContainer.getClassLoader().loadClass("org.drools.example.api.defaultkiesession.Message");
             o = cl.getConstructor(new Class[]{String.class, String.class}).newInstance(name, text);
         } catch (Exception e) {
-            e.printStackTrace();
+            LOG.error("Unable to create the Message instance", e);
         }
         return o;
     }
@@ -98,7 +102,7 @@ public class DefaultKieSessionFromByteArrayExampleTest {
             return buffer.toByteArray();
 		} catch (Exception e) {
 			// TODO Auto-generated catch block
-			e.printStackTrace();
+			LOG.error("Unable to read the kjar", e);
 		}
 		return null;
     }

@@ -135,8 +135,7 @@ public class KeyStoreHelperTest {
             final String passwordKey = serverHelper.getPasswordKey(KEY_ALIAS, KEY_PASSWORD.toCharArray());
             assertThat(passwordKey).isEqualTo(new String(storedSecretKey.getEncoded()));
         } catch (final RuntimeException re) {
-            re.printStackTrace();
-            fail(re.getMessage());
+            fail(re.getMessage(), re);
         }
     }
 

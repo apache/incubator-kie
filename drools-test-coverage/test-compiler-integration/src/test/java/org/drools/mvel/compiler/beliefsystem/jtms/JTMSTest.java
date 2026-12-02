@@ -637,8 +637,7 @@ public class JTMSTest {
 
 
         } catch ( Exception e ) {
-            e.printStackTrace();
-            fail( "No exception should have been thrown" );
+            fail( "No exception should have been thrown", e );
         }
     }
 

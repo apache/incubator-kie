@@ -72,8 +72,7 @@ public class MergePackageTest {
             assertThat(results.contains("p1.r1")).isTrue();
             assertThat(results.contains("p2.r1")).isTrue();
         } catch (final Exception e) {
-            e.printStackTrace();
-            fail("unexpected exception: " + e.getMessage());
+            fail("unexpected exception: " + e.getMessage(), e);
         }
     }
 
@@ -108,8 +107,7 @@ public class MergePackageTest {
                 }
             }
         } catch (final RuntimeException e) {
-            e.printStackTrace();
-            fail("unexpected exception: " + e.getMessage());
+            fail("unexpected exception: " + e.getMessage(), e);
         }
     }
 }

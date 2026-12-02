@@ -79,8 +79,7 @@ public class OneProcessPerThreadTest {
             startThreads(kruntime);
             assertThat(workItems).hasSize(THREAD_COUNT);
         } catch (Throwable t) {
-            t.printStackTrace();
-            fail("Should not raise any exception: " + t.getMessage());
+            fail("Should not raise any exception: " + t.getMessage(), t);
         }
 
         int i = 0;
@@ -139,8 +138,7 @@ public class OneProcessPerThreadTest {
                 kruntime.startProcess(processId, params);
             } catch (Throwable t) {
                 this.status = Status.FAIL;
-                logger.error("{} failed: {}", Thread.currentThread().getName(), t.getMessage());
-                t.printStackTrace();
+                logger.error("{} failed", Thread.currentThread().getName(), t);
             }
             done.incrementAndGet();
         }

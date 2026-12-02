@@ -33,7 +33,7 @@ class PuppaListener {
             Thread.sleep(5000);
             LOGGER.info("Puppa event done **********************: {}", event);
         } catch (InterruptedException e) {
-            e.printStackTrace();
+            LOGGER.error("Interrupted", e);
         }
     }
 }

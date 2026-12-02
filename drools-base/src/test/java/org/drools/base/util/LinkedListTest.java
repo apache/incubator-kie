@@ -217,8 +217,7 @@ class LinkedListTest {
             this.list.insertAfter( null,
                                    this.node1 );
         } catch (NullPointerException e) {
-            e.printStackTrace();
-            fail("Should NOT raise NPE!");
+            fail("Should NOT raise NPE!", e);
         }
     }
 

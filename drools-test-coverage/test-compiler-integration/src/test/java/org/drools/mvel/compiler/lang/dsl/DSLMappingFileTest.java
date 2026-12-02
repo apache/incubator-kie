@@ -54,8 +54,7 @@ public class DSLMappingFileTest {
 
             assertThat(this.file.getMapping().getEntries().size()).isEqualTo(31);
         } catch ( final IOException e ) {
-            e.printStackTrace();
-            fail( "Should not raise exception " );
+            fail( "Should not raise exception ", e );
         }
 
     }
@@ -83,8 +82,7 @@ public class DSLMappingFileTest {
             assertThat(entry.getMappingValue()).isEqualTo("Attribute( {attr} in ({list}) )");
 
         } catch ( final IOException e ) {
-            e.printStackTrace();
-            fail( "Should not raise exception " );
+            fail( "Should not raise exception ", e );
         }
 
     }
@@ -124,8 +122,7 @@ public class DSLMappingFileTest {
             assertThat(result).isEqualTo(expected);
 
         } catch ( final IOException e ) {
-            e.printStackTrace();
-            fail( "Should not raise exception " );
+            fail( "Should not raise exception ", e );
         }
 
     }
@@ -160,8 +157,7 @@ public class DSLMappingFileTest {
             assertThat(ruleAfterExpansion).isEqualTo(expected);
 
         } catch ( final IOException e ) {
-            e.printStackTrace();
-            fail( "Should not raise exception " );
+            fail( "Should not raise exception ", e );
         }
 
     }
@@ -193,8 +189,7 @@ public class DSLMappingFileTest {
             assertThat(ruleAfterExpansion).isEqualTo(expected);
 
         } catch ( final IOException e ) {
-            e.printStackTrace();
-            fail( "Should not raise exception " );
+            fail( "Should not raise exception ", e );
         }
 
     }
@@ -223,8 +218,7 @@ public class DSLMappingFileTest {
             assertThat(entry.getMappingValue()).isEqualTo("Attribute( something == \"{value}\" )");
 
         } catch ( final IOException e ) {
-            e.printStackTrace();
-            fail( "Should not raise exception " );
+            fail( "Should not raise exception ", e );
         }
 
     }
@@ -256,8 +250,7 @@ public class DSLMappingFileTest {
             assertThat(entry.getKeyPattern().toString()).isEqualTo("(?:(?<=^)|(?<=\\W))ATTRIBUTE\\s+(.*?)\\s+in\\s+(.*?)$");
 
         } catch ( final IOException e ) {
-            e.printStackTrace();
-            fail( "Should not raise exception " );
+            fail( "Should not raise exception ", e );
         }
 
     }

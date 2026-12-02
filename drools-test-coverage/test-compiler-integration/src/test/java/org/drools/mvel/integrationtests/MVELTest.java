@@ -170,8 +170,7 @@ public class MVELTest {
             ksession.fireAllRules();
             assertThat(list.size()).as("should have fired twice").isEqualTo(2);
         } catch (final Exception e) {
-            e.printStackTrace();
-            fail("Should not raise any exception");
+            fail("Should not raise any exception", e);
         }
 
     }
@@ -188,8 +187,7 @@ public class MVELTest {
             MVELDebugHandler.setDebugMode(false);
         } catch (final Exception e) {
             MVELDebugHandler.setDebugMode(false);
-            e.printStackTrace();
-            fail("Should not raise exceptions");
+            fail("Should not raise exceptions", e);
         }
 
     }

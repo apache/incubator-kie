@@ -2488,8 +2488,7 @@ public class MarshallingTest extends CommonTestMethodBase {
             ksession = marshaller.unmarshall(bais);
             bais.close();
         } catch (Exception e) {
-            e.printStackTrace();
-            fail("unexpected exception :" + e.getMessage());
+            fail("unexpected exception :" + e.getMessage(), e);
         }
     }
 
@@ -2617,8 +2616,7 @@ public class MarshallingTest extends CommonTestMethodBase {
             ksession = marshaller.unmarshall(bais, sessionConfig, null);
             bais.close();
         } catch (Exception e) {
-            e.printStackTrace();
-            fail("unexpected exception :" + e.getMessage());
+            fail("unexpected exception :" + e.getMessage(), e);
         }
         return ksession;
     }
@@ -2759,8 +2757,7 @@ public class MarshallingTest extends CommonTestMethodBase {
             ksession = marshaller.unmarshall(bais);
             bais.close();
         } catch (Exception e) {
-            e.printStackTrace();
-            fail( "unexpected exception :" + e.getMessage() );
+            fail( "unexpected exception :" + e.getMessage(), e );
         }
 
         ksession.insert( new Promotion( "Claire", "Scientist" ) );

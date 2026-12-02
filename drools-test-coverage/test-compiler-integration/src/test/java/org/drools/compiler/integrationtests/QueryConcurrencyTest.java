@@ -40,11 +40,15 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.kie.api.KieBase;
 import org.kie.api.runtime.KieSession;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 @EnabledIfSystemProperty(named = "runTurtleTests", matches = "true")
 public class QueryConcurrencyTest {
+
+    private static final Logger LOG = LoggerFactory.getLogger(QueryConcurrencyTest.class);
 
     private static int LOOP = 500;
 
@@ -131,7 +135,7 @@ public class QueryConcurrencyTest {
             }
 
             if (!exceptions.isEmpty()) {
-                exceptions.get(0).printStackTrace();
+                LOG.error("Query thread failed", exceptions.get(0));
             }
 
             assertThat(exceptions.size()).isEqualTo(0);

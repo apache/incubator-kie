@@ -126,8 +126,7 @@ public class ClassFieldInspectorTest {
                 }
             }
         } catch ( final IOException e ) {
-            e.printStackTrace();
-            fail( "Unexpected exception thrown" );
+            fail( "Unexpected exception thrown", e );
         }
     }
 

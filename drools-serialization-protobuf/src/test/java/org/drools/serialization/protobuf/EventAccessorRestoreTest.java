@@ -85,8 +85,7 @@ public class EventAccessorRestoreTest extends CommonTestMethodBase {
             saveSession( fos, ksession );
             fos.close();
         } catch ( Exception e ) {
-            e.printStackTrace();
-            fail( e.getMessage() );
+            fail( e.getMessage(), e );
         }
     }
 
@@ -111,8 +110,7 @@ public class EventAccessorRestoreTest extends CommonTestMethodBase {
             Marshaller mas = createMarshaller();
             ksession = mas.unmarshall(droolsIn);
         } catch ( EOFException e ) {
-            e.printStackTrace();
-            fail( e.getMessage() );
+            fail( e.getMessage(), e );
         } finally {
             droolsIn.close();
         }
@@ -136,8 +134,7 @@ public class EventAccessorRestoreTest extends CommonTestMethodBase {
             assertThat(list.get(0).getClass().getSimpleName()).isEqualTo("Tick");
 
         } catch ( Exception e ) {
-            e.printStackTrace();
-            fail( e.getMessage() );
+            fail( e.getMessage(), e );
         }
 
     }

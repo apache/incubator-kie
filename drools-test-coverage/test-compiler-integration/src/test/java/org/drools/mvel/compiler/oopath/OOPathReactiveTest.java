@@ -360,8 +360,7 @@ public class OOPathReactiveTest {
         try {
             ksession = SerializationHelper.getSerialisedStatefulKnowledgeSession( ksession, true, false );
         } catch ( Exception e ) {
-            e.printStackTrace();
-            fail( e.getMessage() );
+            fail( e.getMessage(), e );
         }
 
         final Adult ada = new Adult("Ada", 19);

@@ -32,8 +32,12 @@ import org.kie.dmn.api.feel.runtime.events.FEELEvent;
 import org.kie.dmn.feel.lang.FEELDialect;
 import org.kie.dmn.feel.lang.types.impl.ComparablePeriod;
 import org.kie.dmn.feel.runtime.impl.RangeImpl;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class BFEELTest extends BaseFEELTest {
+
+    private static final Logger LOG = LoggerFactory.getLogger(BFEELTest.class);
 
     /**
      * WARNING: do not use as JUNit's @Parameters name the index {1} within this test class, as this would result in
@@ -48,7 +52,7 @@ public class BFEELTest extends BaseFEELTest {
         try {
             expression(expression, result, severity, testFEELTarget, useExtendedProfile, feelDialect);
         } catch (UnsupportedOperationException e) {
-            e.printStackTrace();
+            LOG.error("Unsupported expression", e);
         }
     }
 

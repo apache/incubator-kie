@@ -93,6 +93,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import static java.util.Arrays.asList;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -100,6 +102,8 @@ import static org.assertj.core.api.Assertions.fail;
 import static org.drools.core.util.DroolsTestUtil.rulestoMap;
 
 public class IncrementalCompilationTest {
+
+    private static final Logger LOG = LoggerFactory.getLogger(IncrementalCompilationTest.class);
 
     @org.junit.jupiter.api.BeforeEach
     public void setUpDeserializationFilter() {
@@ -1664,7 +1668,7 @@ public class IncrementalCompilationTest {
                     ks.getRepository().removeKieModule(releaseId1);
                 }
             } catch (final Exception e) {
-                e.printStackTrace();
+                LOG.error("Incremental update failed", e);
                 return false;
             }
             return true;
@@ -2250,8 +2254,7 @@ public class IncrementalCompilationTest {
         try {
             kc.updateToVersion(releaseId2);
         } catch (final Exception e) {
-            e.printStackTrace();
-            fail("Incremental update should succeed, but failed with " + e.getLocalizedMessage());
+            fail("Incremental update should succeed, but failed with " + e.getLocalizedMessage(), e);
         }
 
         ksession.fireAllRules();

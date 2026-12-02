@@ -77,8 +77,7 @@ public abstract class Waltz {
                 LOG.info( "Waltz iteration {} took {} ms", i + 1, System.currentTimeMillis() - start );
             }
         } catch ( final Throwable t ) {
-            t.printStackTrace();
-            fail( t.getMessage() );
+            fail( t.getMessage(), t );
         }
     }
 

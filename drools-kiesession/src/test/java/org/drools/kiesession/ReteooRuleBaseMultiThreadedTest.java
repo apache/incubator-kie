@@ -100,12 +100,12 @@ public class ReteooRuleBaseMultiThreadedTest {
 
         // check to see if either had an exception also
         if (creator.isInError()) {
-            creator.getError().printStackTrace();
+            LOG.error("Exception in creator thread", creator.getError());
         }
         assertThat(creator.isInError()).as("Exception in creator thread").isEqualTo(false);
 
         if (modifier.isInError()) {
-            modifier.getError().printStackTrace();
+            LOG.error("Exception in modifier thread", modifier.getError());
         }
         assertThat(modifier.isInError()).as("Exception in modifier thread").isEqualTo(false);
     }

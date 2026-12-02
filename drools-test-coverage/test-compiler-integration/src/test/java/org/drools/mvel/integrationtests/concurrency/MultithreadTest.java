@@ -114,7 +114,7 @@ public class MultithreadTest {
                     return true;
                 } catch (final Exception e) {
                     errors.add(e);
-                    e.printStackTrace();
+                    LOG.error("Task failed", e);
                     return false;
                 }
             });
@@ -139,7 +139,7 @@ public class MultithreadTest {
                             return true;
                         } catch (final Exception e) {
                             errors.add(e);
-                            e.printStackTrace();
+                            LOG.error("Task failed", e);
                             return false;
                         }
                     });
@@ -163,7 +163,7 @@ public class MultithreadTest {
                 }
 
                 for (final Exception e : errors) {
-                    e.printStackTrace();
+                    LOG.error("Task failed", e);
                 }
 
                 assertThat(errors).isEmpty();
@@ -456,7 +456,7 @@ public class MultithreadTest {
                         succ = (res.size() == 1);
                         return succ;
                     } catch (final Exception e) {
-                        e.printStackTrace();
+                        LOG.error("Task failed", e);
                         return succ;
                     }
                 });
@@ -600,8 +600,7 @@ public class MultithreadTest {
             // ignore and exit
             LOG.info("after: while.");
         } catch (final java.util.concurrent.RejectedExecutionException e) {
-            e.printStackTrace();
-            fail("java.util.concurrent.RejectedExecutionException should not happen");
+            fail("java.util.concurrent.RejectedExecutionException should not happen", e);
         }
         LOG.info("last line of test.");
     }

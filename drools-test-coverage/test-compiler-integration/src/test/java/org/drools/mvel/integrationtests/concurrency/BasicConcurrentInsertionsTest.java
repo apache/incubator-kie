@@ -28,8 +28,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.kie.api.runtime.KieSession;
 import org.kie.api.runtime.rule.FactHandle;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class BasicConcurrentInsertionsTest extends AbstractConcurrentInsertionsTest {
+
+    private static final Logger LOG = LoggerFactory.getLogger(BasicConcurrentInsertionsTest.class);
 
     public static Stream<KieBaseTestConfiguration> parameters() {
         return TestParametersUtil2.getKieBaseCloudConfigurations(true).stream();
@@ -145,7 +149,7 @@ public class BasicConcurrentInsertionsTest extends AbstractConcurrentInsertionsT
                 }
                 return true;
             } catch (Exception e) {
-                e.printStackTrace();
+                LOG.error("Concurrent insertion failed", e);
                 return false;
             } finally {
                 if (disposeSession) {
