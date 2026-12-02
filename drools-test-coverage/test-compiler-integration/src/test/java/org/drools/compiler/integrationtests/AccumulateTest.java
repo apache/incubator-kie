@@ -2313,10 +2313,10 @@ public class AccumulateTest {
                 "        sum( $d )\n" +
                 "    )\n" +
                 "then\n" +
-                "    System.out.println( \"We have a sum \" + $a );\n" +
+                "    map.put( \"sum\", $a );\n" +
                 "end\n";
 
-        testAccumulateEntryPointWindow(kieBaseTestConfiguration, drl, null);
+        testAccumulateEntryPointWindow(kieBaseTestConfiguration, drl, null, 275.0);
     }
 
     @ParameterizedTest(name = "KieBase type={0}")
@@ -2337,10 +2337,10 @@ public class AccumulateTest {
                 "        sum( $d )\n" +
                 "    )\n" +
                 "then\n" +
-                "    System.out.println( \"We have a sum \" + $a );\n" +
+                "    map.put( \"sum\", $a );\n" +
                 "end\n";
 
-        testAccumulateEntryPointWindow(kieBaseTestConfiguration, drl, "data");
+        testAccumulateEntryPointWindow(kieBaseTestConfiguration, drl, "data", 528.0);
     }
 
     @ParameterizedTest(name = "KieBase type={0}")
@@ -2365,13 +2365,13 @@ public class AccumulateTest {
                 "        sum( $d )\n" +
                 "    )\n" +
                 "then\n" +
-                "    System.out.println( \"We have a sum \" + $a );\n" +
+                "    map.put( \"sum\", $a );\n" +
                 "end\n";
 
-        testAccumulateEntryPointWindow(kieBaseTestConfiguration, drl, "data");
+        testAccumulateEntryPointWindow(kieBaseTestConfiguration, drl, "data", 275.0);
     }
 
-    private void testAccumulateEntryPointWindow(KieBaseTestConfiguration kieBaseTestConfiguration, final String drl, final String entryPointName) {
+    private void testAccumulateEntryPointWindow(KieBaseTestConfiguration kieBaseTestConfiguration, final String drl, final String entryPointName, final double expectedSum) {
         final KieBase kbase = KieBaseUtil.getKieBaseFromKieModuleFromDrl("accumulate-test", kieBaseTestConfiguration,
                                                                          drl);
         final KieSession ksession = kbase.newKieSession();
@@ -2388,6 +2388,7 @@ public class AccumulateTest {
                 }
                 ksession.fireAllRules();
             }
+            assertThat(res.get("sum")).isEqualTo(expectedSum);
         } finally {
             ksession.dispose();
         }
