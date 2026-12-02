@@ -23,16 +23,16 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.stereotype.Component;
 
 @Component
-public class FlakyService {
+public class FailsThreeTimesThenSucceedsService {
 
     /** How many calls fail before the first one that succeeds. */
     public static final int FAILURES = 3;
 
     private final AtomicInteger calls = new AtomicInteger();
 
-    public void flaky() {
+    public void execute() {
         if (calls.incrementAndGet() <= FAILURES) {
-            throw new RuntimeException("Flaky Service Task failed, call " + calls.get());
+            throw new RuntimeException("Fails Three Times Then Succeeds Service Task failed, call " + calls.get());
         }
     }
 }

@@ -36,15 +36,15 @@ class JobSucceedsAfterRetriesIT extends AbstractEmbeddedJobsIT {
 
     @Test
     void jobSucceedsAfterThreeRetriesAndTheProcessContinues() {
-        // Given: FlakyServiceTask waits on a user task with a 1 second boundary timer, nobody completes the task, and the
-        // service task that follows the timer fails its first 3 calls (FlakyService.FAILURES) and succeeds on the 4th
-        String processInstanceId = startProcess("FlakyServiceTask");
+        // Given: FailsThreeTimesThenSucceedsServiceTask waits on a user task with a 1 second boundary timer, nobody completes the task, and the
+        // service task that follows the timer fails its first 3 calls (FailsThreeTimesThenSucceedsService.FAILURES) and succeeds on the 4th
+        String processInstanceId = startProcess("FailsThreeTimesThenSucceedsServiceTask");
 
         // When: the timer fires and its job runs the service task, which fails and is retried
         // Then: on the 4th execution the service task succeeds and the process instance completes
         await().atMost(TIMEOUT).pollInterval(POLL_INTERVAL).untilAsserted(
                 () -> assertThat(processState(processInstanceId)).isEqualTo("COMPLETED"));
-        assertThat(nodeNames(processInstanceId)).contains("Flaky Service Task");
+        assertThat(nodeNames(processInstanceId)).contains("Fails Three Times Then Succeeds Service Task");
 
         // And: the job ends EXECUTED, after exactly 3 retries
         await().atMost(TIMEOUT).pollInterval(POLL_INTERVAL).untilAsserted(
