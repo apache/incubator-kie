@@ -27,6 +27,7 @@ import java.util.Objects;
  * <li>{@code rename}: {@code from} and {@code to}. An existing value in {@code to} is overwritten (a warning is logged).</li>
  * <li>{@code default}: {@code name} and {@code value}. Only applied when the variable has no value.</li>
  * <li>{@code remove}: {@code name}</li>
+ * <li>{@code convert}: {@code name} and {@code toType}. A value that cannot be converted fails the migration.</li>
  * </ul>
  * {@code rename} and {@code remove} set the old variable to {@code null}; the variable name itself stays in the
  * process instance variables. Values written to a variable declared in the target process must match its type,
@@ -39,17 +40,23 @@ public class VariableMigrationPlan {
     private String from;
     private String to;
     private Object value;
+    private VariableMigrationType toType;
 
     public VariableMigrationPlan() {
         // do nothing
     }
 
     public VariableMigrationPlan(VariableMigrationAction action, String name, String from, String to, Object value) {
+        this(action, name, from, to, value, null);
+    }
+
+    public VariableMigrationPlan(VariableMigrationAction action, String name, String from, String to, Object value, VariableMigrationType toType) {
         this.action = action;
         this.name = name;
         this.from = from;
         this.to = to;
         this.value = value;
+        this.toType = toType;
     }
 
     public VariableMigrationAction getAction() {
@@ -92,6 +99,14 @@ public class VariableMigrationPlan {
         this.value = value;
     }
 
+    public VariableMigrationType getToType() {
+        return toType;
+    }
+
+    public void setToType(VariableMigrationType toType) {
+        this.toType = toType;
+    }
+
     /**
      * Checks that the fields required by the action are present.
      *
@@ -119,6 +134,12 @@ public class VariableMigrationPlan {
             case REMOVE:
                 requireField("name", name);
                 break;
+            case CONVERT:
+                requireField("name", name);
+                if (toType == null) {
+                    throw new IllegalArgumentException("Variable migration plan " + this + " requires field toType");
+                }
+                break;
         }
     }
 
@@ -130,12 +151,12 @@ public class VariableMigrationPlan {
 
     @Override
     public String toString() {
-        return "VariableMigrationPlan [action=" + action + ", name=" + name + ", from=" + from + ", to=" + to + ", value=" + value + "]";
+        return "VariableMigrationPlan [action=" + action + ", name=" + name + ", from=" + from + ", to=" + to + ", value=" + value + ", toType=" + toType + "]";
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(action, name, from, to, value);
+        return Objects.hash(action, name, from, to, value, toType);
     }
 
     @Override
@@ -148,7 +169,7 @@ public class VariableMigrationPlan {
             return false;
         VariableMigrationPlan other = (VariableMigrationPlan) obj;
         return action == other.action && Objects.equals(name, other.name) && Objects.equals(from, other.from) && Objects.equals(to, other.to)
-                && Objects.equals(value, other.value);
+                && Objects.equals(value, other.value) && toType == other.toType;
     }
 
 }

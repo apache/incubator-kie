@@ -18,8 +18,15 @@
  */
 package org.jbpm.flow.migration;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 
+import org.jbpm.flow.migration.model.VariableMigrationAction;
+import org.jbpm.flow.migration.model.VariableMigrationPlan;
+import org.jbpm.flow.migration.model.VariableMigrationType;
 import org.jbpm.process.core.context.variable.Variable;
 import org.jbpm.process.core.context.variable.VariableScope;
 import org.jbpm.process.core.datatype.impl.type.ObjectDataType;
@@ -238,6 +245,246 @@ public class MigrationPlanServiceTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("riskLevel")
                 .hasMessageContaining(Integer.class.getName());
+    }
+
+    @Test
+    public void testMigrationProcessInstanceConvertVariable() {
+        MigrationPlanService service = new MigrationPlanService();
+
+        RuleFlowProcessInstance processImpl = newProcessInstanceToMigrate(new DummyProcess("process_B", "2"));
+        VariableScopeInstance variableScope = (VariableScopeInstance) processImpl.getContextInstance(VariableScope.VARIABLE_SCOPE);
+        variableScope.internalSetVariable("loanAmount", "15000");
+
+        service.migrateProcessElement(processes, processImpl);
+
+        assertThat(variableScope.getVariables()).containsEntry("loanAmount", new BigDecimal("15000"));
+    }
+
+    @Test
+    public void testMigrationProcessInstanceConvertVariableTypeMismatch() {
+        MigrationPlanService service = new MigrationPlanService();
+
+        RuleFlowProcess targetProcess = new RuleFlowProcess();
+        targetProcess.setId("process_B");
+        targetProcess.setVersion("2");
+        Variable loanAmount = new Variable();
+        loanAmount.setName("loanAmount");
+        loanAmount.setType(new ObjectDataType(Integer.class));
+        targetProcess.getVariableScope().addVariable(loanAmount);
+
+        RuleFlowProcessInstance processImpl = newProcessInstanceToMigrate(targetProcess);
+        VariableScopeInstance variableScope = (VariableScopeInstance) processImpl.getContextInstance(VariableScope.VARIABLE_SCOPE);
+        variableScope.internalSetVariable("loanAmount", "15000");
+
+        assertThatThrownBy(() -> service.migrateProcessElement(processes, processImpl))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("loanAmount")
+                .hasMessageContaining(Integer.class.getName());
+    }
+
+    @Test
+    public void testConvertVariable() {
+        assertThat(convert("42", VariableMigrationType.INTEGER)).isEqualTo(42);
+        assertThat(convert(" 42 ", VariableMigrationType.LONG)).isEqualTo(42L);
+        assertThat(convert(42L, VariableMigrationType.INTEGER)).isEqualTo(42);
+        assertThat(convert(3.0d, VariableMigrationType.INTEGER)).isEqualTo(3);
+        assertThat(convert("12.5", VariableMigrationType.DOUBLE)).isEqualTo(12.5d);
+        assertThat(convert(15000, VariableMigrationType.BIGDECIMAL)).isEqualTo(new BigDecimal("15000"));
+        assertThat(convert(new BigDecimal("1E+3"), VariableMigrationType.STRING)).isEqualTo("1000");
+        assertThat(convert(Boolean.TRUE, VariableMigrationType.STRING)).isEqualTo("true");
+        assertThat(convert(" TRUE ", VariableMigrationType.BOOLEAN)).isEqualTo(Boolean.TRUE);
+        assertThat(convert("false", VariableMigrationType.BOOLEAN)).isEqualTo(Boolean.FALSE);
+    }
+
+    @Test
+    public void testConvertVariableAlreadyOfType() {
+        BigDecimal value = new BigDecimal("15000.00");
+
+        assertThat(convert(value, VariableMigrationType.BIGDECIMAL)).isSameAs(value);
+    }
+
+    @Test
+    public void testConvertVariableWithoutValue() {
+        RuleFlowProcessInstance processImpl = newProcessInstanceToMigrate(new DummyProcess("process_B", "2"));
+        VariableScopeInstance variableScope = (VariableScopeInstance) processImpl.getContextInstance(VariableScope.VARIABLE_SCOPE);
+
+        VariableMigrator.migrate(null, processImpl, List.of(convertPlan(VariableMigrationType.INTEGER)), () -> {
+        });
+
+        assertThat(variableScope.getVariables()).doesNotContainKey("loanAmount");
+    }
+
+    @Test
+    public void testConvertVariableToDoubleWithoutPrecisionLoss() {
+        assertThat(convert("0.1", VariableMigrationType.DOUBLE)).isEqualTo(0.1d);
+        assertThat(convert("100", VariableMigrationType.DOUBLE)).isEqualTo(100d);
+        assertThat(convert(9007199254740992L, VariableMigrationType.DOUBLE)).isEqualTo(9007199254740992d);
+        assertConvertFails("12345678901234567890", VariableMigrationType.DOUBLE);
+        assertConvertFails(9007199254740993L, VariableMigrationType.DOUBLE);
+        assertConvertFails("1e-400", VariableMigrationType.DOUBLE);
+        assertConvertFails("0.30000000000000001", VariableMigrationType.DOUBLE);
+    }
+
+    @Test
+    public void testConvertVariableToFloat() {
+        assertThat(convert("0.1", VariableMigrationType.FLOAT)).isEqualTo(0.1f);
+        assertThat(convert(" 12.5 ", VariableMigrationType.FLOAT)).isEqualTo(12.5f);
+        assertThat(convert(new BigDecimal("0.1"), VariableMigrationType.FLOAT)).isEqualTo(0.1f);
+        assertThat(convert(16777216, VariableMigrationType.FLOAT)).isEqualTo(16777216f);
+        assertThat(convert(0.5d, VariableMigrationType.FLOAT)).isEqualTo(0.5f);
+        assertThat(convert(-0.0d, VariableMigrationType.FLOAT)).isEqualTo(-0.0f);
+        assertThat(convert(12.5f, VariableMigrationType.STRING)).isEqualTo("12.5");
+        assertThat(convert(16777216f, VariableMigrationType.LONG)).isEqualTo(16777216L);
+        assertConvertFails(0.1d, VariableMigrationType.FLOAT);
+        assertConvertFails(16777217, VariableMigrationType.FLOAT);
+        assertConvertFails("1e39", VariableMigrationType.FLOAT);
+        assertConvertFails("1e-50", VariableMigrationType.FLOAT);
+        assertConvertFails(Double.MAX_VALUE, VariableMigrationType.FLOAT);
+        assertConvertFails(Double.NaN, VariableMigrationType.FLOAT);
+        assertConvertFails("abc", VariableMigrationType.FLOAT);
+        assertConvertFails(true, VariableMigrationType.FLOAT);
+    }
+
+    @Test
+    public void testConvertFloatingPointByValueNotText() {
+        assertThat(convert(0.1f, VariableMigrationType.DOUBLE)).isEqualTo((double) 0.1f);
+        assertThat(convert(-0.0f, VariableMigrationType.DOUBLE)).isEqualTo(-0.0d);
+        assertThat(convert(Long.MIN_VALUE, VariableMigrationType.DOUBLE)).isEqualTo((double) Long.MIN_VALUE);
+        assertThat(convert(1L << 62, VariableMigrationType.DOUBLE)).isEqualTo((double) (1L << 62));
+        assertThat(convert("-9223372036854775808", VariableMigrationType.DOUBLE)).isEqualTo((double) Long.MIN_VALUE);
+        assertThat(convert(BigInteger.TWO.pow(100), VariableMigrationType.DOUBLE)).isEqualTo(Math.pow(2, 100));
+        assertThat(convert(Math.pow(2, 62), VariableMigrationType.LONG)).isEqualTo(1L << 62);
+        assertThat(convert(1.23456794E9f, VariableMigrationType.INTEGER)).isEqualTo(1234567936);
+        assertThat(convert(0.1d, VariableMigrationType.BIGDECIMAL)).isEqualTo(new BigDecimal("0.1"));
+        assertThat(convert(0.1f, VariableMigrationType.BIGDECIMAL)).isEqualTo(new BigDecimal("0.1"));
+        assertConvertFails(Float.NaN, VariableMigrationType.LONG);
+        assertConvertFails(0.5f, VariableMigrationType.INTEGER);
+    }
+
+    @Test
+    public void testConvertVariableToStringOnlyForSimpleValues() {
+        assertThat(convert(12.5d, VariableMigrationType.STRING)).isEqualTo("12.5");
+        assertThat(convert('x', VariableMigrationType.STRING)).isEqualTo("x");
+        assertConvertFails(new Object(), VariableMigrationType.STRING);
+        assertConvertFails(List.of("a"), VariableMigrationType.STRING);
+    }
+
+    @Test
+    public void testConvertVariableInvalidInput() {
+        assertConvertFails("", VariableMigrationType.INTEGER);
+        assertConvertFails("  ", VariableMigrationType.BOOLEAN);
+        assertConvertFails("1,000", VariableMigrationType.INTEGER);
+        assertConvertFails(Double.NaN, VariableMigrationType.INTEGER);
+        assertConvertFails(Double.POSITIVE_INFINITY, VariableMigrationType.BIGDECIMAL);
+        assertConvertFails(new BigInteger("99999999999999999999"), VariableMigrationType.LONG);
+        assertConvertFails('7', VariableMigrationType.INTEGER);
+    }
+
+    @Test
+    public void testRulesSeeChangesOfEarlierRules() {
+        RuleFlowProcessInstance processImpl = newProcessInstanceToMigrate(new DummyProcess("process_B", "2"));
+        VariableScopeInstance variableScope = (VariableScopeInstance) processImpl.getContextInstance(VariableScope.VARIABLE_SCOPE);
+        variableScope.internalSetVariable("custNo", "123");
+        variableScope.internalSetVariable("tempFlag", "old");
+
+        VariableMigrator.migrate(null, processImpl, List.of(
+                new VariableMigrationPlan(VariableMigrationAction.CONVERT, "custNo", null, null, null, VariableMigrationType.INTEGER),
+                new VariableMigrationPlan(VariableMigrationAction.RENAME, null, "custNo", "customerNo", null),
+                new VariableMigrationPlan(VariableMigrationAction.REMOVE, "tempFlag", null, null, null),
+                new VariableMigrationPlan(VariableMigrationAction.DEFAULT, "tempFlag", null, null, "new")), () -> {
+                });
+
+        assertThat(variableScope.getVariables())
+                .containsEntry("customerNo", 123)
+                .containsEntry("custNo", null)
+                .containsEntry("tempFlag", "new");
+    }
+
+    @Test
+    public void testFailedMigrationLeavesProcessInstanceUnchanged() {
+        MigrationPlanService service = new MigrationPlanService();
+        KogitoProcessEventSupport events = Mockito.mock(KogitoProcessEventSupport.class);
+        KogitoProcessRuntime runtime = Mockito.mock(KogitoProcessRuntime.class);
+        when(runtime.getProcessEventSupport()).thenReturn(events);
+
+        RuleFlowProcessInstance processImpl = newProcessInstanceToMigrate(new DummyProcess("process_B", "2"));
+        VariableScopeInstance variableScope = (VariableScopeInstance) processImpl.getContextInstance(VariableScope.VARIABLE_SCOPE);
+        variableScope.internalSetVariable("custName", "John");
+        variableScope.internalSetVariable("loanAmount", "abc");
+
+        assertThatThrownBy(() -> service.migrateProcessElement(runtime, processes, processImpl))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("loanAmount");
+
+        assertThat(processImpl)
+                .hasFieldOrPropertyWithValue("processId", "process_E")
+                .hasFieldOrPropertyWithValue("processVersion", "1");
+        assertThat(variableScope.getVariables())
+                .containsEntry("custName", "John")
+                .containsEntry("loanAmount", "abc")
+                .doesNotContainKeys("customerName", "riskLevel");
+        Mockito.verifyNoInteractions(events);
+
+        // retry after fixing the value
+        variableScope.internalSetVariable("loanAmount", "15000");
+        service.migrateProcessElement(runtime, processes, processImpl);
+
+        assertThat(processImpl).hasFieldOrPropertyWithValue("processId", "process_B");
+        assertThat(variableScope.getVariables())
+                .containsEntry("customerName", "John")
+                .containsEntry("loanAmount", new BigDecimal("15000"));
+    }
+
+    @Test
+    public void testVariableEventsFiredAfterVersionSwitch() {
+        MigrationPlanService service = new MigrationPlanService();
+        KogitoProcessEventSupport events = Mockito.mock(KogitoProcessEventSupport.class);
+        KogitoProcessRuntime runtime = Mockito.mock(KogitoProcessRuntime.class);
+        when(runtime.getProcessEventSupport()).thenReturn(events);
+
+        RuleFlowProcessInstance processImpl = newProcessInstanceToMigrate(new DummyProcess("process_B", "2"));
+        VariableScopeInstance variableScope = (VariableScopeInstance) processImpl.getContextInstance(VariableScope.VARIABLE_SCOPE);
+        variableScope.internalSetVariable("custName", "John");
+        List<String> versionsSeen = new ArrayList<>();
+        Mockito.doAnswer(invocation -> versionsSeen.add(processImpl.getProcessId() + ":" + processImpl.getProcessVersion()))
+                .when(events).fireBeforeVariableChanged(any(), any(), any(), any(), any(), any(), any(), any());
+
+        service.migrateProcessElement(runtime, processes, processImpl);
+
+        assertThat(versionsSeen).isNotEmpty().containsOnly("process_B:2");
+    }
+
+    @Test
+    public void testConvertVariableNotConvertible() {
+        assertConvertFails("abc", VariableMigrationType.INTEGER);
+        assertConvertFails("12.5", VariableMigrationType.INTEGER);
+        assertConvertFails(Long.MAX_VALUE, VariableMigrationType.INTEGER);
+        assertConvertFails("1e400", VariableMigrationType.DOUBLE);
+        assertConvertFails(Boolean.TRUE, VariableMigrationType.LONG);
+        assertConvertFails("yes", VariableMigrationType.BOOLEAN);
+        assertConvertFails(1, VariableMigrationType.BOOLEAN);
+    }
+
+    private static Object convert(Object value, VariableMigrationType type) {
+        RuleFlowProcessInstance processImpl = newProcessInstanceToMigrate(new DummyProcess("process_B", "2"));
+        VariableScopeInstance variableScope = (VariableScopeInstance) processImpl.getContextInstance(VariableScope.VARIABLE_SCOPE);
+        variableScope.internalSetVariable("loanAmount", value);
+
+        VariableMigrator.migrate(null, processImpl, List.of(convertPlan(type)), () -> {
+        });
+
+        return variableScope.getVariables().get("loanAmount");
+    }
+
+    private static void assertConvertFails(Object value, VariableMigrationType type) {
+        assertThatThrownBy(() -> convert(value, type))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("loanAmount")
+                .hasMessageContaining(type.getJavaType().getName());
+    }
+
+    private static VariableMigrationPlan convertPlan(VariableMigrationType type) {
+        return new VariableMigrationPlan(VariableMigrationAction.CONVERT, "loanAmount", null, null, null, type);
     }
 
     @Test
