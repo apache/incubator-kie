@@ -246,6 +246,7 @@ org.kie.kogito:integration-tests-kogito-plugin
 org.kie.kogito:integration-tests-processes-persistence-common
 org.kie.kogito:integration-tests-quarkus-decisions
 org.kie.kogito:integration-tests-quarkus-legacy-rules
+org.kie.kogito:integration-tests-quarkus-monitoring-grpc
 org.kie.kogito:integration-tests-quarkus-norest
 org.kie.kogito:integration-tests-quarkus-processes
 org.kie.kogito:integration-tests-quarkus-processes-filesystem

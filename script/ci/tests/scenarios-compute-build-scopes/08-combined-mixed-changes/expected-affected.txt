@@ -1,7 +1,7 @@
 org.drools.testcoverage:drools-kie-ci-with-domain-tests
 org.drools.testcoverage:drools-kie-ci-without-domain-tests
-org.drools.testcoverage:kjar-with-invoker
 org.drools.testcoverage:drools-test-suite
+org.drools.testcoverage:kjar-with-invoker
 org.drools.testcoverage:test-compiler-integration
 org.drools.testcoverage:test-integration-nomvel
 org.drools.testcoverage:test-integration-notms
@@ -151,6 +151,7 @@ org.kie.kogito:integration-tests-kogito-plugin
 org.kie.kogito:integration-tests-processes-persistence-common
 org.kie.kogito:integration-tests-quarkus-decisions
 org.kie.kogito:integration-tests-quarkus-legacy-rules
+org.kie.kogito:integration-tests-quarkus-monitoring-grpc
 org.kie.kogito:integration-tests-quarkus-norest
 org.kie.kogito:integration-tests-quarkus-processes
 org.kie.kogito:integration-tests-quarkus-processes-filesystem
