@@ -101,7 +101,8 @@ public class MigrationPlanProviderTest {
                 "{ \"action\" : \"convert\", \"name\" : \"loanAmount\", \"toType\" : \"1\" }",
                 "{ \"action\" : 3, \"name\" : \"loanAmount\", \"toType\" : \"integer\" }",
                 "{ \"action\" : \"convert\", \"name\" : \"loanAmount\", \"toType\" : \"\" }",
-                "{ \"action\" : \"convert\", \"name\" : \"loanAmount\", \"toType\" : \"Integer\" }"
+                "{ \"action\" : \"convert\", \"name\" : \"loanAmount\", \"toType\" : \"Integer\" }",
+                "{ \"action\" : \"convert\", \"name\" : \"loanAmount\", \"toType\" : \"Float\" }"
         };
         for (String rule : rules) {
             String json = "{ \"processMigrationPlan\" : { \"variableMigrationPlan\" : [ " + rule + " ] } }";
@@ -110,6 +111,16 @@ public class MigrationPlanProviderTest {
                     .as(rule)
                     .isInstanceOf(MigrationPlanFileFormatException.class);
         }
+    }
+
+    @Test
+    public void testReadingVariableMigrationPlanConvertToFloat() throws Exception {
+        String json = "{ \"processMigrationPlan\" : { \"variableMigrationPlan\" : [ { \"action\" : \"convert\", \"name\" : \"rate\", \"toType\" : \"float\" } ] } }";
+
+        MigrationPlan plan = new JsonMigrationPlanFileReader().read(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)));
+
+        assertThat(plan.getProcessMigrationPlan().getVariableMigrationPlan()).containsExactly(
+                new VariableMigrationPlan(VariableMigrationAction.CONVERT, "rate", null, null, null, VariableMigrationType.FLOAT));
     }
 
     @Test

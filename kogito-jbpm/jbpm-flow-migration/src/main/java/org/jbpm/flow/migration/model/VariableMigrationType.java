@@ -36,6 +36,9 @@ public enum VariableMigrationType {
     @JsonProperty("long")
     LONG(Long.class),
 
+    @JsonProperty("float")
+    FLOAT(Float.class),
+
     @JsonProperty("double")
     DOUBLE(Double.class),
 

@@ -308,7 +308,8 @@ public class MigrationPlanServiceTest {
         RuleFlowProcessInstance processImpl = newProcessInstanceToMigrate(new DummyProcess("process_B", "2"));
         VariableScopeInstance variableScope = (VariableScopeInstance) processImpl.getContextInstance(VariableScope.VARIABLE_SCOPE);
 
-        VariableMigrator.prepare(null, processImpl, List.of(convertPlan(VariableMigrationType.INTEGER))).commit();
+        VariableMigrator.migrate(null, processImpl, List.of(convertPlan(VariableMigrationType.INTEGER)), () -> {
+        });
 
         assertThat(variableScope.getVariables()).doesNotContainKey("loanAmount");
     }
@@ -322,6 +323,26 @@ public class MigrationPlanServiceTest {
         assertConvertFails(9007199254740993L, VariableMigrationType.DOUBLE);
         assertConvertFails("1e-400", VariableMigrationType.DOUBLE);
         assertConvertFails("0.30000000000000001", VariableMigrationType.DOUBLE);
+    }
+
+    @Test
+    public void testConvertVariableToFloat() {
+        assertThat(convert("0.1", VariableMigrationType.FLOAT)).isEqualTo(0.1f);
+        assertThat(convert(" 12.5 ", VariableMigrationType.FLOAT)).isEqualTo(12.5f);
+        assertThat(convert(new BigDecimal("0.1"), VariableMigrationType.FLOAT)).isEqualTo(0.1f);
+        assertThat(convert(16777216, VariableMigrationType.FLOAT)).isEqualTo(16777216f);
+        assertThat(convert(0.5d, VariableMigrationType.FLOAT)).isEqualTo(0.5f);
+        assertThat(convert(-0.0d, VariableMigrationType.FLOAT)).isEqualTo(-0.0f);
+        assertThat(convert(12.5f, VariableMigrationType.STRING)).isEqualTo("12.5");
+        assertThat(convert(16777216f, VariableMigrationType.LONG)).isEqualTo(16777216L);
+        assertConvertFails(0.1d, VariableMigrationType.FLOAT);
+        assertConvertFails(16777217, VariableMigrationType.FLOAT);
+        assertConvertFails("1e39", VariableMigrationType.FLOAT);
+        assertConvertFails("1e-50", VariableMigrationType.FLOAT);
+        assertConvertFails(Double.MAX_VALUE, VariableMigrationType.FLOAT);
+        assertConvertFails(Double.NaN, VariableMigrationType.FLOAT);
+        assertConvertFails("abc", VariableMigrationType.FLOAT);
+        assertConvertFails(true, VariableMigrationType.FLOAT);
     }
 
     @Test
@@ -366,11 +387,12 @@ public class MigrationPlanServiceTest {
         variableScope.internalSetVariable("custNo", "123");
         variableScope.internalSetVariable("tempFlag", "old");
 
-        VariableMigrator.prepare(null, processImpl, List.of(
+        VariableMigrator.migrate(null, processImpl, List.of(
                 new VariableMigrationPlan(VariableMigrationAction.CONVERT, "custNo", null, null, null, VariableMigrationType.INTEGER),
                 new VariableMigrationPlan(VariableMigrationAction.RENAME, null, "custNo", "customerNo", null),
                 new VariableMigrationPlan(VariableMigrationAction.REMOVE, "tempFlag", null, null, null),
-                new VariableMigrationPlan(VariableMigrationAction.DEFAULT, "tempFlag", null, null, "new"))).commit();
+                new VariableMigrationPlan(VariableMigrationAction.DEFAULT, "tempFlag", null, null, "new")), () -> {
+                });
 
         assertThat(variableScope.getVariables())
                 .containsEntry("customerNo", 123)
@@ -448,7 +470,8 @@ public class MigrationPlanServiceTest {
         VariableScopeInstance variableScope = (VariableScopeInstance) processImpl.getContextInstance(VariableScope.VARIABLE_SCOPE);
         variableScope.internalSetVariable("loanAmount", value);
 
-        VariableMigrator.prepare(null, processImpl, List.of(convertPlan(type))).commit();
+        VariableMigrator.migrate(null, processImpl, List.of(convertPlan(type)), () -> {
+        });
 
         return variableScope.getVariables().get("loanAmount");
     }

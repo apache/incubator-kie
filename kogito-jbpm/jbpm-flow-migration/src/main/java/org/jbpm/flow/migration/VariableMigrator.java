@@ -67,12 +67,22 @@ final class VariableMigrator {
     }
 
     /**
-     * Runs the rules without saving. Call {@link #commit()} to save.
+     * Checks the rules, switches the version, then saves the values.
      *
      * @param runtime used for change events, can be {@code null}
+     * @param switchVersion sets the new process version
      * @throws IllegalArgumentException if a rule fails
      */
-    static VariableMigrator prepare(KogitoProcessRuntime runtime, RuleFlowProcessInstance processInstance, List<VariableMigrationPlan> plans) {
+    static void migrate(KogitoProcessRuntime runtime, RuleFlowProcessInstance processInstance, List<VariableMigrationPlan> plans, Runnable switchVersion) {
+        VariableMigrator migrator = prepare(runtime, processInstance, plans);
+        switchVersion.run();
+        migrator.commit();
+    }
+
+    /**
+     * Runs the rules without saving.
+     */
+    private static VariableMigrator prepare(KogitoProcessRuntime runtime, RuleFlowProcessInstance processInstance, List<VariableMigrationPlan> plans) {
         if (plans.isEmpty()) {
             return new VariableMigrator(runtime, processInstance, null);
         }
@@ -170,6 +180,11 @@ final class VariableMigrator {
             double result = ((Float) value).doubleValue();
             return Double.isFinite(result) ? result : null;
         }
+        if (type == VariableMigrationType.FLOAT && value instanceof Double) {
+            // cast keeps -0.0
+            float result = ((Double) value).floatValue();
+            return Float.isFinite(result) && result == (Double) value ? result : null;
+        }
         try {
             // use real value, not text
             BigDecimal number = value instanceof Double || value instanceof Float
@@ -180,6 +195,8 @@ final class VariableMigrator {
                     return number.intValueExact();
                 case LONG:
                     return number.longValueExact();
+                case FLOAT:
+                    return toFloat(number, value instanceof String || value instanceof BigDecimal);
                 case DOUBLE:
                     return toDouble(number, value instanceof String || value instanceof BigDecimal);
                 default:
@@ -189,6 +206,19 @@ final class VariableMigrator {
             // not a valid number
             return null;
         }
+    }
+
+    /**
+     * Returns {@code null} if the value changes.
+     */
+    private static Float toFloat(BigDecimal number, boolean decimalText) {
+        float result = number.floatValue();
+        if (Float.isInfinite(result)) {
+            return null;
+        }
+        boolean same = new BigDecimal(result).compareTo(number) == 0
+                || decimalText && new BigDecimal(Float.toString(result)).compareTo(number) == 0;
+        return same ? result : null;
     }
 
     /**
@@ -221,7 +251,7 @@ final class VariableMigrator {
     /**
      * Saves the changes and fires events.
      */
-    void commit() {
+    private void commit() {
         staged.forEach((name, newValue) -> {
             Object oldValue = variables.getVariables().get(name);
             if (Objects.equals(oldValue, newValue)) {
