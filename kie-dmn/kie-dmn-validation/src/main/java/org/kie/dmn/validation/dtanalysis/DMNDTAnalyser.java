@@ -733,6 +733,8 @@ public class DMNDTAnalyser implements InternalDMNDTAnalyser {
             }
         }
         if (lowerBoundIdx < 0) {
+            // no discrete value is included (e.g. "< 0" or "> 4" on 0, 2, 4): the interval is intentionally returned unchanged,
+            // so such rules are analysed exactly as they were without this alignment
             return interval;
         }
         return createIntervalOfRule(discreteValues, interval.getRule(), interval.getCol(), lowerBoundIdx, upperBoundIdx);

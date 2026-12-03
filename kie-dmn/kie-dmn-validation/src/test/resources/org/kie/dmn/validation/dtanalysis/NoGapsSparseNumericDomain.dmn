@@ -59,4 +59,144 @@
       </rule>
     </decisionTable>
   </decision>
+  <decision id="_dense" name="RefundDense">
+    <variable id="_dense_var" name="RefundDense" typeRef="string"/>
+    <informationRequirement id="_dense_needs_score">
+      <requiredInput href="#_score"/>
+    </informationRequirement>
+    <decisionTable id="_dense_dt" hitPolicy="UNIQUE">
+      <input id="_dense_dt_i1">
+        <inputExpression id="_dense_dt_i1_expr" typeRef="number">
+          <text>score</text>
+        </inputExpression>
+        <inputValues id="_dense_dt_i1_values">
+          <text>0, 1, 2, 3, 4</text>
+        </inputValues>
+      </input>
+      <output id="_dense_dt_o1"/>
+      <rule id="_dense_dt_r1">
+        <inputEntry id="_dense_dt_r1_i1">
+          <text>&lt;= 0</text>
+        </inputEntry>
+        <outputEntry id="_dense_dt_r1_o1">
+          <text>"none"</text>
+        </outputEntry>
+      </rule>
+      <rule id="_dense_dt_r2">
+        <inputEntry id="_dense_dt_r2_i1">
+          <text>&gt;= 2</text>
+        </inputEntry>
+        <outputEntry id="_dense_dt_r2_o1">
+          <text>"full"</text>
+        </outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="_overlap" name="RefundOverlap">
+    <variable id="_overlap_var" name="RefundOverlap" typeRef="string"/>
+    <informationRequirement id="_overlap_needs_score">
+      <requiredInput href="#_score"/>
+    </informationRequirement>
+    <decisionTable id="_overlap_dt" hitPolicy="UNIQUE">
+      <input id="_overlap_dt_i1">
+        <inputExpression id="_overlap_dt_i1_expr" typeRef="number">
+          <text>score</text>
+        </inputExpression>
+        <inputValues id="_overlap_dt_i1_values">
+          <text>0, 2, 4</text>
+        </inputValues>
+      </input>
+      <output id="_overlap_dt_o1"/>
+      <rule id="_overlap_dt_r1">
+        <inputEntry id="_overlap_dt_r1_i1">
+          <text>0</text>
+        </inputEntry>
+        <outputEntry id="_overlap_dt_r1_o1">
+          <text>"none"</text>
+        </outputEntry>
+      </rule>
+      <rule id="_overlap_dt_r2">
+        <inputEntry id="_overlap_dt_r2_i1">
+          <text>&gt; 0</text>
+        </inputEntry>
+        <outputEntry id="_overlap_dt_r2_o1">
+          <text>"full"</text>
+        </outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="_range" name="RefundRange">
+    <variable id="_range_var" name="RefundRange" typeRef="string"/>
+    <informationRequirement id="_range_needs_score">
+      <requiredInput href="#_score"/>
+    </informationRequirement>
+    <decisionTable id="_range_dt" hitPolicy="UNIQUE">
+      <input id="_range_dt_i1">
+        <inputExpression id="_range_dt_i1_expr" typeRef="number">
+          <text>score</text>
+        </inputExpression>
+        <inputValues id="_range_dt_i1_values">
+          <text>0, 2, 4</text>
+        </inputValues>
+      </input>
+      <output id="_range_dt_o1"/>
+      <rule id="_range_dt_r1">
+        <inputEntry id="_range_dt_r1_i1">
+          <text>&lt;= 0</text>
+        </inputEntry>
+        <outputEntry id="_range_dt_r1_o1">
+          <text>"none"</text>
+        </outputEntry>
+      </rule>
+      <rule id="_range_dt_r2">
+        <inputEntry id="_range_dt_r2_i1">
+          <text>[1..3]</text>
+        </inputEntry>
+        <outputEntry id="_range_dt_r2_o1">
+          <text>"partial"</text>
+        </outputEntry>
+      </rule>
+      <rule id="_range_dt_r3">
+        <inputEntry id="_range_dt_r3_i1">
+          <text>&gt;= 4</text>
+        </inputEntry>
+        <outputEntry id="_range_dt_r3_o1">
+          <text>"full"</text>
+        </outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="_not" name="RefundNot">
+    <variable id="_not_var" name="RefundNot" typeRef="string"/>
+    <informationRequirement id="_not_needs_score">
+      <requiredInput href="#_score"/>
+    </informationRequirement>
+    <decisionTable id="_not_dt" hitPolicy="UNIQUE">
+      <input id="_not_dt_i1">
+        <inputExpression id="_not_dt_i1_expr" typeRef="number">
+          <text>score</text>
+        </inputExpression>
+        <inputValues id="_not_dt_i1_values">
+          <text>0, 2, 4</text>
+        </inputValues>
+      </input>
+      <output id="_not_dt_o1"/>
+      <rule id="_not_dt_r1">
+        <inputEntry id="_not_dt_r1_i1">
+          <text>&lt; 2</text>
+        </inputEntry>
+        <outputEntry id="_not_dt_r1_o1">
+          <text>"none"</text>
+        </outputEntry>
+      </rule>
+      <rule id="_not_dt_r2">
+        <inputEntry id="_not_dt_r2_i1">
+          <text>not(&lt;= 0)</text>
+        </inputEntry>
+        <outputEntry id="_not_dt_r2_o1">
+          <text>"full"</text>
+        </outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
 </definitions>

@@ -18,11 +18,16 @@
  */
 package org.kie.dmn.validation.dtanalysis;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.kie.dmn.api.core.DMNMessage;
+import org.kie.dmn.feel.runtime.Range.RangeBoundary;
+import org.kie.dmn.validation.dtanalysis.model.Bound;
 import org.kie.dmn.validation.dtanalysis.model.DTAnalysis;
+import org.kie.dmn.validation.dtanalysis.model.Hyperrectangle;
+import org.kie.dmn.validation.dtanalysis.model.Interval;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.kie.dmn.validation.DMNValidator.Validation.ANALYZE_DECISION_TABLE;
@@ -30,13 +35,56 @@ import static org.kie.dmn.validation.DMNValidator.Validation.ANALYZE_DECISION_TA
 class NoGapsSparseNumericDomainTest extends AbstractDTAnalysisTest {
 
     @Test
-    void test() {
-        List<DMNMessage> validate = validator.validate(getReader("NoGapsSparseNumericDomain.dmn"), ANALYZE_DECISION_TABLE);
-
-        DTAnalysis analysis = getAnalysis(validate, "_refund_dt");
-        assertThat(analysis.isError()).isFalse();
+    void noGapsOnSparseNumericDomain() {
+        DTAnalysis analysis = analyse("_refund_dt");
         assertThat(analysis.getGaps()).hasSize(0);
         assertThat(analysis.getOverlaps()).hasSize(0);
     }
 
+    @Test
+    void gapOnDenseNumericDomain() {
+        // same rules as above, but on 0, 1, 2, 3, 4 the value 1 matches no rule
+        DTAnalysis analysis = analyse("_dense_dt");
+        assertThat(analysis.getGaps()).hasSize(1);
+
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        Hyperrectangle gap = new Hyperrectangle(1,
+                                                List.of(Interval.newFromBounds(new Bound(new BigDecimal("1"),
+                                                                                         RangeBoundary.CLOSED,
+                                                                                         null),
+                                                                               new Bound(new BigDecimal("2"),
+                                                                                         RangeBoundary.OPEN,
+                                                                                         null))));
+        assertThat(analysis.getGaps()).containsExactly(gap);
+        assertThat(analysis.getOverlaps()).hasSize(0);
+    }
+
+    @Test
+    void noOverlapsOnSparseNumericDomain() {
+        DTAnalysis analysis = analyse("_overlap_dt");
+        assertThat(analysis.getGaps()).hasSize(0);
+        assertThat(analysis.getOverlaps()).hasSize(0);
+    }
+
+    @Test
+    void rangeOnSparseNumericDomain() {
+        DTAnalysis analysis = analyse("_range_dt");
+        assertThat(analysis.getGaps()).hasSize(0);
+        assertThat(analysis.getOverlaps()).hasSize(0);
+    }
+
+    @Test
+    void negatedEntryOnSparseNumericDomain() {
+        DTAnalysis analysis = analyse("_not_dt");
+        assertThat(analysis.getGaps()).hasSize(0);
+        assertThat(analysis.getOverlaps()).hasSize(0);
+    }
+
+    private DTAnalysis analyse(String decisionTableId) {
+        List<DMNMessage> validate = validator.validate(getReader("NoGapsSparseNumericDomain.dmn"), ANALYZE_DECISION_TABLE);
+
+        DTAnalysis analysis = getAnalysis(validate, decisionTableId);
+        assertThat(analysis.isError()).isFalse();
+        return analysis;
+    }
 }
