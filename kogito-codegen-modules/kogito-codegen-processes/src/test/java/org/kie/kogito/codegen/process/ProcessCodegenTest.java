@@ -37,11 +37,14 @@ import org.kie.kogito.codegen.api.context.KogitoBuildContext;
 import org.kie.kogito.codegen.api.context.impl.JavaKogitoBuildContext;
 import org.kie.kogito.codegen.api.context.impl.QuarkusKogitoBuildContext;
 import org.kie.kogito.codegen.api.context.impl.SpringBootKogitoBuildContext;
+import org.kie.kogito.codegen.api.utils.KogitoCodeGenConstants;
 import org.kie.kogito.codegen.core.DashboardGeneratedFileUtils;
 import org.kie.kogito.codegen.core.io.CollectedResourceProducer;
 
+import static java.util.Collections.emptyList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.kie.kogito.codegen.api.utils.KogitoContextTestUtils.mockClassAvailabilityResolver;
 import static org.kie.kogito.codegen.process.ProcessCodegen.BUSINESS_CALENDAR_PRODUCER_TEMPLATE;
 import static org.kie.kogito.grafana.utils.GrafanaDashboardUtils.DISABLED_OPERATIONAL_DASHBOARDS;
 
@@ -120,6 +123,65 @@ class ProcessCodegenTest {
         KogitoBuildContext build = contextBuilder.build();
         build.setApplicationProperty(DISABLED_OPERATIONAL_DASHBOARDS, "Global,UserTasksProcess");
         generateTestDashboards(codeGenerator, 0);
+    }
+
+    @ParameterizedTest
+    @MethodSource("diContextBuilders")
+    void unitOfWorkExecutorInitializerIsGeneratedWithTransactions(KogitoBuildContext.Builder contextBuilder) {
+        ProcessCodegen codegen = ProcessCodegen.ofCollectedResources(transactionalContext(contextBuilder, true), Collections.emptyList());
+
+        codegen.generateUnitOfWorkExecutor();
+
+        assertThat(generatedFileNames(codegen)).containsExactlyInAnyOrder(
+                "ExceptionHandlerTransaction.java",
+                "RetryExecutorImpl.java",
+                "TransactionBoundaryImpl.java",
+                "TransactionalUnitOfWorkExecutorProducer.java",
+                "UnitOfWorkExecutorInitializer.java");
+    }
+
+    @ParameterizedTest
+    @MethodSource("diContextBuilders")
+    void unitOfWorkExecutorInitializerIsGeneratedWithoutTransactions(KogitoBuildContext.Builder contextBuilder) {
+        ProcessCodegen codegen = ProcessCodegen.ofCollectedResources(transactionalContext(contextBuilder, false), Collections.emptyList());
+
+        codegen.generateUnitOfWorkExecutor();
+
+        assertThat(generatedFileNames(codegen)).containsExactly("UnitOfWorkExecutorInitializer.java");
+    }
+
+    @ParameterizedTest
+    @MethodSource("diContextBuilders")
+    void unitOfWorkExecutorInitializerIsNotGeneratedWithoutDependencyInjection(KogitoBuildContext.Builder contextBuilder) {
+        KogitoBuildContext context = transactionalContext(contextBuilder, false);
+        context.setApplicationProperty(KogitoBuildContext.KOGITO_GENERATE_DI, "false");
+        ProcessCodegen codegen = ProcessCodegen.ofCollectedResources(context, Collections.emptyList());
+
+        codegen.generateUnitOfWorkExecutor();
+
+        assertThat(generatedFileNames(codegen)).isEmpty();
+    }
+
+    static Stream<Arguments> diContextBuilders() {
+        return Stream.of(
+                Arguments.of(QuarkusKogitoBuildContext.builder()),
+                Arguments.of(SpringBootKogitoBuildContext.builder()));
+    }
+
+    private static KogitoBuildContext transactionalContext(KogitoBuildContext.Builder contextBuilder, boolean transactions) {
+        KogitoBuildContext context = contextBuilder
+                .withClassAvailabilityResolver(mockClassAvailabilityResolver(
+                        List.of(KogitoCodeGenConstants.QUARKUS_TRANSACTION_MANAGER_CLASS, KogitoCodeGenConstants.SPRING_TRANSACTION_MANAGER_CLASS), emptyList()))
+                .build();
+        context.setApplicationProperty("kogito.transactionEnabled", Boolean.toString(transactions));
+        context.setApplicationProperty("kogito.faultToleranceEnabled", Boolean.toString(transactions));
+        return context;
+    }
+
+    private static List<String> generatedFileNames(ProcessCodegen codegen) {
+        return codegen.generatedFiles.stream()
+                .map(file -> Paths.get(file.relativePath()).getFileName().toString())
+                .toList();
     }
 
     @ParameterizedTest
@@ -302,5 +364,31 @@ class ProcessCodegenTest {
         assertThatThrownBy(codeGenerator::generate)
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("resolve to the same generated model class 'com.example.tasknames.MatchingTaskNames_My_Task_TaskModel'");
+    }
+
+    private static Stream<Arguments> frameworkContextBuilders() {
+        return Stream.of(
+                Arguments.of(QuarkusKogitoBuildContext.builder()),
+                Arguments.of(SpringBootKogitoBuildContext.builder()));
+    }
+
+    @ParameterizedTest
+    @MethodSource("frameworkContextBuilders")
+    public void generateFailsWhenFaultToleranceEnabledAndTransactionsDisabled(KogitoBuildContext.Builder contextBuilder) {
+        KogitoBuildContext context = contextBuilder
+                .withClassAvailabilityResolver(mockClassAvailabilityResolver(
+                        List.of(KogitoCodeGenConstants.QUARKUS_TRANSACTION_MANAGER_CLASS, KogitoCodeGenConstants.SPRING_TRANSACTION_MANAGER_CLASS), emptyList()))
+                .build();
+        context.setApplicationProperty("kogito.transactionEnabled", "false");
+        context.setApplicationProperty("kogito.faultToleranceEnabled", "true");
+
+        ProcessCodegen codeGenerator = ProcessCodegen.ofCollectedResources(
+                context,
+                CollectedResourceProducer.fromFiles(BASE_PATH, MESSAGE_USERTASK_SOURCE_FULL_SOURCE.toFile()));
+
+        assertThatThrownBy(codeGenerator::generate)
+                .isInstanceOf(ProcessCodegenException.class)
+                .hasMessageContaining("kogito.faultToleranceEnabled=true")
+                .hasMessageContaining("kogito.transactionEnabled=false");
     }
 }

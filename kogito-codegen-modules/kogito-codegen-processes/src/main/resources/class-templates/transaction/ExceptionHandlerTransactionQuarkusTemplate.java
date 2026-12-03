@@ -23,8 +23,7 @@ import org.kie.kogito.handler.ExceptionHandler;
 import org.kie.kogito.process.ProcessInstanceExecutionException;
 import org.kie.kogito.process.Processes;
 import org.kie.kogito.process.impl.AbstractProcessInstance;
-import org.kie.kogito.services.uow.UnitOfWorkExecutor;
-import org.kie.kogito.uow.UnitOfWorkManager;
+import org.kie.kogito.uow.UnitOfWorkExecutor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -40,7 +39,7 @@ public class ExceptionHandlerTransaction implements ExceptionHandler {
     private static final Logger LOG = LoggerFactory.getLogger(ExceptionHandlerTransaction.class);
 
     @Inject
-    UnitOfWorkManager unitOfWorkManager;
+    UnitOfWorkExecutor unitOfWorkExecutor;
 
     @Inject
     Instance<Processes> processesContainer;
@@ -56,7 +55,7 @@ public class ExceptionHandlerTransaction implements ExceptionHandler {
         if (th instanceof ProcessInstanceExecutionException) {
             ProcessInstanceExecutionException processInstanceExecutionException = (ProcessInstanceExecutionException) th;
             LOG.info("handling exception {} by the handler {}", th, this.getClass().getName());
-            UnitOfWorkExecutor.executeInUnitOfWork(unitOfWorkManager, () -> {
+            unitOfWorkExecutor.execute(() -> {
                 String processInstanceId = processInstanceExecutionException.getProcessInstanceId();
                 processes.processByProcessInstanceId(processInstanceId).ifPresent(processDefinition -> {
                     processDefinition.instances().findById(processInstanceId).ifPresent(instance -> {

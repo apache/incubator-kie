@@ -46,7 +46,8 @@ org.kie.kogito:data-index-storage-postgresql
 org.kie.kogito:data-index-storage-postgresql-reporting
 org.kie.kogito:integration-tests-data-index-service-quarkus
 org.kie.kogito:integration-tests-data-index-service-springboot
-org.kie.kogito:integration-tests-jobs
+org.kie.kogito:integration-tests-jobs-addon-quarkus-no-transactions
+org.kie.kogito:integration-tests-jobs-addon-quarkus-transactions
 org.kie.kogito:integration-tests-jobs-service-common-quarkus
 org.kie.kogito:integration-tests-jobs-service-quarkus
 org.kie.kogito:integration-tests-jobs-service-quarkus-embedded
@@ -71,6 +72,7 @@ org.kie.kogito:integration-tests-quarkus-resteasy-reactive
 org.kie.kogito:integration-tests-quarkus-rules
 org.kie.kogito:integration-tests-quarkus-source-files
 org.kie.kogito:integration-tests-quarkus-transactions
+org.kie.kogito:integration-tests-quarkus-transactions-no-fault-tolerance
 org.kie.kogito:integration-tests-quarkus-usertask-listeners-rollback
 org.kie.kogito:integration-tests-quarkus-usertasks
 org.kie.kogito:integration-tests-quarkus-wshumantasks

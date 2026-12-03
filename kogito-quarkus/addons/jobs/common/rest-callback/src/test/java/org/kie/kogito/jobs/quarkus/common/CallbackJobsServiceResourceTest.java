@@ -32,6 +32,8 @@ import org.kie.kogito.uow.UnitOfWork;
 import org.kie.kogito.uow.UnitOfWorkManager;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -49,6 +51,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 class CallbackJobsServiceResourceTest {
 
     private static final String PROCESS_ID = "PROCESS_ID";
@@ -127,6 +130,7 @@ class CallbackJobsServiceResourceTest {
         doReturn(Optional.of(process)).when(processes).processByProcessInstanceId(PROCESS_INSTANCE_ID);
         doReturn(instances).when(process).instances();
         doReturn(unitOfWorkManager).when(application).unitOfWorkManager();
+        doReturn(new org.kie.kogito.services.uow.DefaultUnitOfWorkExecutor(unitOfWorkManager)).when(application).unitOfWorkExecutor();
         doReturn(unitOfWork).when(unitOfWorkManager).newUnitOfWork();
         doReturn(Optional.of(processInstance)).when(instances).findById(PROCESS_INSTANCE_ID);
         Response response = resource.triggerTimer(PROCESS_ID, PROCESS_INSTANCE_ID, TIMER_ID, LIMIT, PAYLOAD);

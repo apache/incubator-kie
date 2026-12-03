@@ -24,6 +24,7 @@ import org.kie.kogito.auth.IdentityProvider;
 import org.kie.kogito.calendar.BusinessCalendar;
 import org.kie.kogito.jobs.JobsService;
 import org.kie.kogito.signal.SignalManagerHub;
+import org.kie.kogito.uow.UnitOfWorkExecutor;
 import org.kie.kogito.uow.UnitOfWorkManager;
 
 public interface ProcessConfig extends KogitoConfig {
@@ -35,6 +36,8 @@ public interface ProcessConfig extends KogitoConfig {
     SignalManagerHub signalManagerHub();
 
     UnitOfWorkManager unitOfWorkManager();
+
+    UnitOfWorkExecutor unitOfWorkExecutor();
 
     JobsService jobsService();
 

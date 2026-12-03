@@ -83,6 +83,7 @@ class ProcessServiceImplSignalTest {
         ConfigBean configBean = mock(ConfigBean.class);
 
         when(application.unitOfWorkManager()).thenReturn(unitOfWorkManager);
+        when(application.unitOfWorkExecutor()).thenReturn(new org.kie.kogito.services.uow.DefaultUnitOfWorkExecutor(unitOfWorkManager));
         when(application.config()).thenReturn(mock(org.kie.kogito.Config.class));
         when(application.config().get(ConfigBean.class)).thenReturn(configBean);
         when(configBean.processInstanceLimit()).thenReturn((short) 100);

@@ -21,6 +21,7 @@ package org.kie.kogito.usertask;
 import org.kie.kogito.KogitoConfig;
 import org.kie.kogito.auth.IdentityProvider;
 import org.kie.kogito.jobs.JobsService;
+import org.kie.kogito.uow.UnitOfWorkExecutor;
 import org.kie.kogito.uow.UnitOfWorkManager;
 import org.kie.kogito.usertask.lifecycle.UserTaskLifeCycles;
 
@@ -33,6 +34,8 @@ public interface UserTaskConfig extends KogitoConfig {
     UserTaskLifeCycles userTaskLifeCycles();
 
     UnitOfWorkManager unitOfWorkManager();
+
+    UnitOfWorkExecutor unitOfWorkExecutor();
 
     JobsService jobsService();
 

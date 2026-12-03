@@ -506,7 +506,9 @@ public class VertxJobScheduler implements JobScheduler, Handler<Long> {
     /**
      * Handles retry scheduling for RETRY and ERROR job statuses.
      * If there's an active transaction that was marked for rollback, schedules the retry
-     * in a new transaction. Otherwise, persists the job immediately.
+     * in a new transaction. Otherwise, persists the job through the interceptor chain, so a
+     * transaction interceptor still provides a transaction when the failed attempt's one is gone
+     * (for example rolled back by the transaction timeout) and the store cannot be used without it.
      */
     private void scheduleRetry(JobContext jobContext, JobDetails jobDetails) {
         String jobId = jobDetails.getId();
@@ -529,11 +531,15 @@ public class VertxJobScheduler implements JobScheduler, Handler<Long> {
             vertx.executeBlocking(newTransactionTask, false)
                     .onFailure(e -> LOG.error("Async retry scheduling failed for job {}", jobId, e));
         } else {
-            // No active transaction or transaction not marked for rollback
+            // No active transaction: persist in a new one when the interceptors provide it
             LOG.trace("Job {} with status {} will be scheduled", jobId, status);
 
             try {
-                persistAndSchedule(jobContext, jobDetails, status);
+                Callable<JobTimeoutExecution> persistTask = () -> persistAndSchedule(jobContext, jobDetails, status);
+                for (JobTimeoutInterceptor interceptor : interceptors) {
+                    persistTask = interceptor.chainIntercept(persistTask);
+                }
+                persistTask.call();
             } catch (Exception e) {
                 LOG.error("Failed to schedule retry for job {}", jobId, e);
             }

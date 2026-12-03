@@ -19,6 +19,7 @@
 package org.kie.kogito.codegen.api.context;
 
 import org.kie.api.annotations.KieInternal;
+import org.kie.api.annotations.KieProperty;
 
 public final class ContextAttributesConstants {
 
@@ -36,6 +37,10 @@ public final class ContextAttributesConstants {
 
     public static final String PROCESS_AUTO_SVG_MAPPING = "processAutoSVGMapping";
 
+    /**
+     * Flag used to configure fault tolerance enabling. Default to <code>true</code>
+     */
+    @KieProperty(type = "boolean", defaultValue = "true", allowedValues = "true,false")
     public static final String KOGITO_FAULT_TOLERANCE_ENABLED = "kogito.faultToleranceEnabled";
 
     public static final String KOGITO_CODEGEN_BOOLEAN_OBJECT_ACCESSOR_BEHAVIOUR = "kogito.codegen.booleanObjectAccessorBehaviour";

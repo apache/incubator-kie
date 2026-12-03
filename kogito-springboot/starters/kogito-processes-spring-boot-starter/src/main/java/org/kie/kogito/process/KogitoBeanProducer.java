@@ -30,7 +30,9 @@ import org.kie.kogito.services.jobs.impl.InMemoryJobContext;
 import org.kie.kogito.services.jobs.impl.InMemoryJobService;
 import org.kie.kogito.services.jobs.impl.InMemoryProcessJobExecutorFactory;
 import org.kie.kogito.services.uow.CollectingUnitOfWorkFactory;
+import org.kie.kogito.services.uow.DefaultUnitOfWorkExecutor;
 import org.kie.kogito.services.uow.DefaultUnitOfWorkManager;
+import org.kie.kogito.uow.UnitOfWorkExecutor;
 import org.kie.kogito.uow.UnitOfWorkManager;
 import org.kie.kogito.usertask.UserTasks;
 import org.kogito.workitem.rest.RestWorkItemHandlerUtils;
@@ -61,8 +63,8 @@ public class KogitoBeanProducer {
 
     @Bean
     @ConditionalOnMissingBean(JobsService.class)
-    JobsService jobsService(List<Processes> processes, List<UserTasks> userTasks, UnitOfWorkManager uowm) {
-        InMemoryJobContext context = new InMemoryJobContext(null, uowm, !processes.isEmpty() ? processes.get(0) : null, !userTasks.isEmpty() ? userTasks.get(0) : null);
+    JobsService jobsService(List<Processes> processes, List<UserTasks> userTasks, UnitOfWorkManager uowm, UnitOfWorkExecutor uowe) {
+        InMemoryJobContext context = new InMemoryJobContext(null, uowm, uowe, !processes.isEmpty() ? processes.get(0) : null, !userTasks.isEmpty() ? userTasks.get(0) : null);
         InMemoryJobService inMemoryJobService = new InMemoryJobService();
         inMemoryJobService.registerJobExecutorFactory(new InMemoryProcessJobExecutorFactory(context));
         return inMemoryJobService;
@@ -78,6 +80,12 @@ public class KogitoBeanProducer {
     @ConditionalOnMissingBean(UnitOfWorkManager.class)
     UnitOfWorkManager unitOfWorkManager() {
         return new DefaultUnitOfWorkManager(new CollectingUnitOfWorkFactory());
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(UnitOfWorkExecutor.class)
+    UnitOfWorkExecutor unitOfWorkExecutor(UnitOfWorkManager uowm) {
+        return new DefaultUnitOfWorkExecutor(uowm);
     }
 
     @Bean

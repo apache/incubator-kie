@@ -19,7 +19,9 @@
 package org.kie.kogito.app.jobs.jpa.quarkus;
 
 import org.kie.kogito.services.uow.CollectingUnitOfWorkFactory;
+import org.kie.kogito.services.uow.DefaultUnitOfWorkExecutor;
 import org.kie.kogito.services.uow.DefaultUnitOfWorkManager;
+import org.kie.kogito.uow.UnitOfWorkExecutor;
 import org.kie.kogito.uow.UnitOfWorkManager;
 
 import jakarta.enterprise.inject.Produces;
@@ -29,6 +31,11 @@ public class UnitOfWorkProducer {
     @Produces
     public UnitOfWorkManager unitOfWorkManagerProducer() {
         return new DefaultUnitOfWorkManager(new CollectingUnitOfWorkFactory());
+    }
+
+    @Produces
+    public UnitOfWorkExecutor unitOfWorkExecutorProducer(UnitOfWorkManager unitOfWorkManager) {
+        return new DefaultUnitOfWorkExecutor(unitOfWorkManager);
     }
 
 }

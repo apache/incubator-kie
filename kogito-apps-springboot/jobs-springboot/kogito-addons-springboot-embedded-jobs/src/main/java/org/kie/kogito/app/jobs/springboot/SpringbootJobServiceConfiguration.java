@@ -27,39 +27,19 @@ import org.kie.kogito.app.jobs.spi.JobStore;
 import org.kie.kogito.app.jobs.spi.memory.MemoryJobContextFactory;
 import org.kie.kogito.app.jobs.spi.memory.MemoryJobStore;
 import org.kie.kogito.process.Processes;
-import org.kie.kogito.services.uow.CollectingUnitOfWorkFactory;
-import org.kie.kogito.services.uow.DefaultUnitOfWorkManager;
-import org.kie.kogito.uow.UnitOfWorkManager;
+import org.kie.kogito.uow.UnitOfWorkExecutor;
 import org.kie.kogito.usertask.UserTasks;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
-import org.springframework.context.annotation.Lazy;
 
 @SpringBootConfiguration
 @EnableAutoConfiguration
 @ComponentScan
 public class SpringbootJobServiceConfiguration {
-
-    @Autowired(required = false)
-    Processes processes;
-
-    @Autowired
-    @Lazy
-    UnitOfWorkManager unitOfWorkManager;
-
-    @Autowired(required = false)
-    UserTasks userTasks;
-
-    @Bean
-    @ConditionalOnMissingBean(UnitOfWorkManager.class)
-    public UnitOfWorkManager unitOfWorkManagerProducer() {
-        return new DefaultUnitOfWorkManager(new CollectingUnitOfWorkFactory());
-    }
 
     @Bean
     @ConditionalOnMissingBean(JobStore.class)
@@ -74,21 +54,21 @@ public class SpringbootJobServiceConfiguration {
     }
 
     @Bean
-    @ConditionalOnBean({ Processes.class, UnitOfWorkManager.class })
-    public JobExecutor produceProcessJobExecutor() {
-        return new ProcessJobExecutor(processes, unitOfWorkManager);
+    @ConditionalOnBean({ Processes.class, UnitOfWorkExecutor.class })
+    public JobExecutor produceProcessJobExecutor(Processes processes, UnitOfWorkExecutor unitOfWorkExecutor) {
+        return new ProcessJobExecutor(processes, unitOfWorkExecutor);
     }
 
     @Bean
-    @ConditionalOnBean({ Processes.class, UnitOfWorkManager.class })
-    public JobExecutor produceProcessInstanceJobExecutor() {
-        return new ProcessInstanceJobExecutor(processes, unitOfWorkManager);
+    @ConditionalOnBean({ Processes.class, UnitOfWorkExecutor.class })
+    public JobExecutor produceProcessInstanceJobExecutor(Processes processes, UnitOfWorkExecutor unitOfWorkExecutor) {
+        return new ProcessInstanceJobExecutor(processes, unitOfWorkExecutor);
     }
 
     @Bean
-    @ConditionalOnBean({ UserTasks.class, UnitOfWorkManager.class })
-    public JobExecutor produceUserTaskInstanceJobExecutor() {
-        return new UserTaskInstanceJobExecutor(userTasks, unitOfWorkManager);
+    @ConditionalOnBean({ UserTasks.class, UnitOfWorkExecutor.class })
+    public JobExecutor produceUserTaskInstanceJobExecutor(UserTasks userTasks, UnitOfWorkExecutor unitOfWorkExecutor) {
+        return new UserTaskInstanceJobExecutor(userTasks, unitOfWorkExecutor);
     }
 
 }

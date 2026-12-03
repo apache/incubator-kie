@@ -39,12 +39,6 @@ public final class CodegenUtil {
     @KieProperty(type = "boolean", defaultValue = "true", allowedValues = "true,false")
     public static final String TRANSACTION_ENABLED = "transactionEnabled";
 
-    /**
-     * Flag used to configure fault tolerance enabling. Default to <code>true</code>
-     */
-    @KieProperty(type = "boolean", defaultValue = "true", allowedValues = "true,false")
-    public static final String FAULT_TOLERANCE_ENABLED = "faultToleranceEnabled";
-
     private CodegenUtil() {
         // do nothing
     }
@@ -71,18 +65,20 @@ public final class CodegenUtil {
     }
 
     /**
-     * This computes the boolean value of the transaction being enabled based on the logic specified
-     * the property. Default value it is true
-     * 
-     * @see CodegenUtil#getProperty
+     * This computes the boolean value of the transaction being enabled based on the global property
+     * {@code kogito.transactionEnabled}. Default value is {@code true}.
+     *
+     * @see CodegenUtil#globalProperty
      */
-    public static boolean isTransactionEnabled(Generator generator, KogitoBuildContext context) {
-        return isTransactionEnabled(generator, context, true);
+    public static boolean isTransactionEnabled(KogitoBuildContext context) {
+        return isTransactionEnabled(context, true);
     }
 
-    public static boolean isTransactionEnabled(Generator generator, KogitoBuildContext context, boolean defaultValue) {
-        boolean propertyValue = getProperty(generator, context, TRANSACTION_ENABLED, Boolean::parseBoolean, defaultValue);
-        LOG.debug("Compute property {} for generator {} property with value {}", TRANSACTION_ENABLED, generator.name(), propertyValue);
+    public static boolean isTransactionEnabled(KogitoBuildContext context, boolean defaultValue) {
+        boolean propertyValue = context.getApplicationProperty(globalProperty(TRANSACTION_ENABLED))
+                .map(Boolean::parseBoolean)
+                .orElse(defaultValue);
+        LOG.debug("Compute property {} with value {}", TRANSACTION_ENABLED, propertyValue);
         // java implementation does not have transactions
         if (JavaKogitoBuildContext.CONTEXT_NAME.equals(context.name())) {
             return false;

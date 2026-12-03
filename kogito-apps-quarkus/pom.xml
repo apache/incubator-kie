@@ -44,7 +44,7 @@
     <module>security-commons</module>
     <!-- Keep them as last modules to have them built after the others, in lack of other indication for the build order -->
     <module>integration-tests-data-index-service-quarkus-parent</module>
-    <module>integration-tests-jobs</module>
+    <module>integration-tests-jobs-addon-quarkus</module>
     <module>integration-tests-jobs-service-quarkus</module>
   </modules>
 

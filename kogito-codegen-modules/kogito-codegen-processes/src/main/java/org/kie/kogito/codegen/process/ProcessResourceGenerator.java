@@ -30,8 +30,6 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
-import org.drools.codegen.common.di.DependencyInjectionAnnotator;
-import org.drools.codegen.common.rest.RestAnnotator;
 import org.drools.util.StringUtils;
 import org.jbpm.compiler.canonical.ProcessToExecModelGenerator;
 import org.jbpm.compiler.canonical.TriggerMetaData;
@@ -45,12 +43,9 @@ import org.kie.kogito.codegen.api.template.TemplatedGenerator;
 import org.kie.kogito.codegen.core.BodyDeclarationComparator;
 import org.kie.kogito.codegen.core.CodegenUtils;
 import org.kie.kogito.codegen.core.GeneratorConfig;
-import org.kie.kogito.codegen.faultTolerance.FaultToleranceAnnotator;
 import org.kie.kogito.codegen.process.config.WorkItemRestConfig;
 import org.kie.kogito.internal.process.runtime.KogitoWorkflowProcess;
 import org.kie.kogito.internal.utils.ConversionUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.Modifier.Keyword;
@@ -73,7 +68,6 @@ import com.github.javaparser.ast.type.Type;
 
 import static com.github.javaparser.StaticJavaParser.parse;
 import static org.kie.kogito.codegen.core.CodegenUtils.interpolateTypes;
-import static org.kie.kogito.codegen.faultTolerance.FaultToleranceUtil.lookFaultToleranceAnnotatorForContext;
 import static org.kie.kogito.internal.utils.ConversionUtils.sanitizeClassName;
 import static org.kie.kogito.internal.utils.ConversionUtils.sanitizeJavaName;
 
@@ -83,8 +77,6 @@ import static org.kie.kogito.internal.utils.ConversionUtils.sanitizeJavaName;
 public class ProcessResourceGenerator {
 
     static final String INVALID_CONTEXT_TEMPLATE = "ProcessResourceGenerator can't be used for context without Rest %s";
-
-    private static final Logger LOG = LoggerFactory.getLogger(ProcessResourceGenerator.class);
 
     private static final String REST_TEMPLATE_NAME = "RestResource";
     private static final String REACTIVE_REST_TEMPLATE_NAME = "ReactiveRestResource";
@@ -109,8 +101,6 @@ public class ProcessResourceGenerator {
 
     private boolean startable;
     private boolean dynamic;
-    private boolean transactionEnabled;
-    private boolean faultToleranceEnabled;
     private List<TriggerMetaData> triggers;
 
     private List<WorkItemModelMetaData> workItems;
@@ -152,16 +142,6 @@ public class ProcessResourceGenerator {
         this.startable = startable;
         this.dynamic = dynamic;
         this.triggers = triggers;
-        return this;
-    }
-
-    public ProcessResourceGenerator withTransaction(boolean transactionEnabled) {
-        this.transactionEnabled = transactionEnabled;
-        return this;
-    }
-
-    public ProcessResourceGenerator withFaultTolerance(boolean faultToleranceEnabled) {
-        this.faultToleranceEnabled = faultToleranceEnabled;
         return this;
     }
 
@@ -255,10 +235,6 @@ public class ProcessResourceGenerator {
         }
 
         enableValidation(template);
-
-        manageTransactional(toReturn);
-
-        manageFaultTolerance(toReturn);
 
         template.getMembers().sort(new BodyDeclarationComparator());
         return toReturn;
@@ -489,58 +465,6 @@ public class ProcessResourceGenerator {
                 throw new ProcessCodegenException(String.format(CONFLICTING_REST_PATHS_ERROR_TEMPLATE, processId, entry.getKey(), nodes));
             }
         }
-    }
-
-    private boolean isTransactionEnabled() {
-        return transactionEnabled && context.hasDI();
-    }
-
-    /**
-     * Conditionally add the <code>Transactional</code> annotation
-     * 
-     * @param compilationUnit
-     *
-     */
-    protected void manageTransactional(CompilationUnit compilationUnit) {
-        if (isTransactionEnabled()) {
-            LOG.debug("Transaction is enabled, adding annotations...");
-            DependencyInjectionAnnotator dependencyInjectionAnnotator = context.getDependencyInjectionAnnotator();
-            getRestMethods(compilationUnit)
-                    .forEach(dependencyInjectionAnnotator::withTransactional);
-        }
-    }
-
-    /**
-     * Conditionally add the Fault Tolerance annotations
-     *
-     * @param compilationUnit
-     *
-     */
-    protected void manageFaultTolerance(CompilationUnit compilationUnit) {
-        if (faultToleranceEnabled) {
-            if (!isTransactionEnabled()) {
-                throw new ProcessCodegenException("Fault tolerance is enabled, but transactions are disabled. Please enable transactions before fault tolerance.");
-            }
-            LOG.debug("Fault tolerance is enabled, adding annotations...");
-            FaultToleranceAnnotator annotator = lookFaultToleranceAnnotatorForContext(context);
-            getRestMethods(compilationUnit)
-                    .forEach(annotator::addFaultToleranceAnnotations);
-        }
-    }
-
-    /**
-     * Retrieves all the <b>Rest endpoint</b> <code>MethodDeclaration</code>s from the given
-     * <code>CompilationUnit</code>
-     * 
-     * @param compilationUnit
-     * @return
-     */
-    protected Collection<MethodDeclaration> getRestMethods(CompilationUnit compilationUnit) {
-        RestAnnotator restAnnotator = context.getRestAnnotator();
-        return compilationUnit.findAll(MethodDeclaration.class)
-                .stream()
-                .filter(restAnnotator::isRestAnnotated)
-                .toList();
     }
 
     private void securityAnnotated(ClassOrInterfaceDeclaration template) {

@@ -73,7 +73,7 @@ public class EventCodegen extends AbstractGenerator {
         LOGGER.debug("Channels names are: {}", channelsNames);
 
         Collection<GeneratedFile> generatedFiles = new ArrayList<>();
-        boolean isTxEnabeld = CodegenUtil.isTransactionEnabled(this, context());
+        boolean isTxEnabled = CodegenUtil.isTransactionEnabled(context());
         boolean generatedInputDefault = false;
         boolean generatedOutputDefault = false;
 
@@ -83,11 +83,11 @@ public class EventCodegen extends AbstractGenerator {
             LOGGER.info("Generate channel endpoint {}", channelInfo);
             if (channelInfo.isInput()) {
                 type = EVENT_CONSUMER_TYPE;
-                classGenerator = new EventReceiverGenerator(context(), channelInfo, isTxEnabeld);
+                classGenerator = new EventReceiverGenerator(context(), channelInfo, isTxEnabled);
                 generatedInputDefault |= channelInfo.isInputDefault();
             } else {
                 type = EVENT_PRODUCER_TYPE;
-                classGenerator = new EventEmitterGenerator(context(), channelInfo, isTxEnabeld);
+                classGenerator = new EventEmitterGenerator(context(), channelInfo, isTxEnabled);
                 generatedOutputDefault |= channelInfo.isOutputDefault();
             }
 
@@ -97,7 +97,7 @@ public class EventCodegen extends AbstractGenerator {
         if (!generatedInputDefault) {
             channels.stream().filter(ChannelInfo::isInputDefault).forEach(channelInfo -> {
                 LOGGER.info("Generate default channel endpoint {}", channelInfo);
-                ClassGenerator classGenerator = new EventReceiverGenerator(context(), channelInfo, isTxEnabeld);
+                ClassGenerator classGenerator = new EventReceiverGenerator(context(), channelInfo, isTxEnabled);
                 generatedFiles.add(new GeneratedFile(EVENT_CONSUMER_TYPE, classGenerator.getPath(), classGenerator.getCode()));
             });
         }
@@ -105,7 +105,7 @@ public class EventCodegen extends AbstractGenerator {
         if (!generatedOutputDefault) {
             channels.stream().filter(ChannelInfo::isOutputDefault).forEach(channelInfo -> {
                 LOGGER.info("Generate default channel endpoint {}", channelInfo);
-                ClassGenerator classGenerator = new EventEmitterGenerator(context(), channelInfo, isTxEnabeld);
+                ClassGenerator classGenerator = new EventEmitterGenerator(context(), channelInfo, isTxEnabled);
                 generatedFiles.add(new GeneratedFile(EVENT_CONSUMER_TYPE, classGenerator.getPath(), classGenerator.getCode()));
             });
         }

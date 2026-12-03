@@ -19,6 +19,7 @@
 package org.kie.kogito.usertask.impl;
 
 import java.util.Iterator;
+import java.util.List;
 import java.util.function.Supplier;
 
 import org.kie.kogito.auth.IdentityProvider;
@@ -26,8 +27,10 @@ import org.kie.kogito.jobs.JobsService;
 import org.kie.kogito.services.identity.NoOpIdentityProvider;
 import org.kie.kogito.services.jobs.impl.StaticJobService;
 import org.kie.kogito.services.uow.CollectingUnitOfWorkFactory;
+import org.kie.kogito.services.uow.DefaultUnitOfWorkExecutor;
 import org.kie.kogito.services.uow.DefaultUnitOfWorkManager;
 import org.kie.kogito.services.uow.StaticUnitOfWorkManger;
+import org.kie.kogito.uow.UnitOfWorkExecutor;
 import org.kie.kogito.uow.UnitOfWorkManager;
 import org.kie.kogito.usertask.UserTaskAssignmentStrategyConfig;
 import org.kie.kogito.usertask.UserTaskConfig;
@@ -46,6 +49,7 @@ public class DefaultUserTaskConfig implements UserTaskConfig {
 
     private UserTaskEventListenerConfig userTaskEventListeners;
     private UnitOfWorkManager unitOfWorkManager;
+    private UnitOfWorkExecutor unitOfWorkExecutor;
     private JobsService jobService;
     private IdentityProvider identityProvider;
     private UserTaskLifeCycles userTaskLifeCycles;
@@ -70,9 +74,22 @@ public class DefaultUserTaskConfig implements UserTaskConfig {
             Iterable<UserTaskLifeCycles> userTaskLifeCycles,
             Iterable<UserTaskAssignmentStrategyConfig> userTaskAssignmentStrategyConfig,
             Iterable<UserTaskInstances> userTaskInstances) {
+        this(userTaskEventListenerConfig, unitOfWorkManager, List.of(), jobService, identityProvider, userTaskLifeCycles, userTaskAssignmentStrategyConfig, userTaskInstances);
+    }
+
+    public DefaultUserTaskConfig(
+            Iterable<UserTaskEventListenerConfig> userTaskEventListenerConfig,
+            Iterable<UnitOfWorkManager> unitOfWorkManager,
+            Iterable<UnitOfWorkExecutor> unitOfWorkExecutor,
+            Iterable<JobsService> jobService,
+            Iterable<IdentityProvider> identityProvider,
+            Iterable<UserTaskLifeCycles> userTaskLifeCycles,
+            Iterable<UserTaskAssignmentStrategyConfig> userTaskAssignmentStrategyConfig,
+            Iterable<UserTaskInstances> userTaskInstances) {
 
         this.userTaskEventListeners = singleton(userTaskEventListenerConfig, DefaultUserTaskEventListenerConfig::new);
         this.unitOfWorkManager = singleton(unitOfWorkManager, StaticUnitOfWorkManger::staticUnitOfWorkManager);
+        this.unitOfWorkExecutor = singleton(unitOfWorkExecutor, () -> new DefaultUnitOfWorkExecutor(this.unitOfWorkManager));
         this.jobService = singleton(jobService, StaticJobService::staticJobService);
         this.identityProvider = singleton(identityProvider, NoOpIdentityProvider::new);
         this.userTaskLifeCycles = singleton(userTaskLifeCycles, DefaultUserTaskLifeCycles::new);
@@ -102,6 +119,7 @@ public class DefaultUserTaskConfig implements UserTaskConfig {
             UserTaskInstances userTaskInstances) {
         this.userTaskEventListeners = userTaskEventListenerConfig;
         this.unitOfWorkManager = unitOfWorkManager;
+        this.unitOfWorkExecutor = new DefaultUnitOfWorkExecutor(unitOfWorkManager);
         this.jobService = jobService;
         this.identityProvider = identityProvider;
         this.userTaskLifeCycles = userTaskLifeCycles;
@@ -117,6 +135,11 @@ public class DefaultUserTaskConfig implements UserTaskConfig {
     @Override
     public UnitOfWorkManager unitOfWorkManager() {
         return unitOfWorkManager;
+    }
+
+    @Override
+    public UnitOfWorkExecutor unitOfWorkExecutor() {
+        return unitOfWorkExecutor;
     }
 
     @Override

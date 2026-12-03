@@ -32,9 +32,10 @@ public class UserTasks extends DefaultUserTasks {
         super(application);
         JobsService jobsService = application.config().get(UserTaskConfig.class).jobsService();
         UnitOfWorkManager unitOfWorkManager = application.config().get(UserTaskConfig.class).unitOfWorkManager();
+        org.kie.kogito.uow.UnitOfWorkExecutor unitOfWorkExecutor = application.config().get(UserTaskConfig.class).unitOfWorkExecutor();
         if (jobsService instanceof InMemoryJobService) {
             InMemoryJobService inMemoryJobService = (InMemoryJobService) jobsService;
-            InMemoryJobContext context = new InMemoryJobContext(null, unitOfWorkManager, null, this);
+            InMemoryJobContext context = new InMemoryJobContext(null, unitOfWorkManager, unitOfWorkExecutor, null, this);
             inMemoryJobService.registerJobExecutorFactory(new InMemoryUserTaskJobExecutorFactory(context));
         }
     }
