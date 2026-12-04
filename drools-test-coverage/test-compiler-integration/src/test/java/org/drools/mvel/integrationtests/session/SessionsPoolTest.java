@@ -588,6 +588,56 @@ public class SessionsPoolTest {
         }
     }
 
+    public static class ThrowingFact {
+        public int getValue() {
+            throw new IllegalStateException("result constraint failure");
+        }
+    }
+
+    @ParameterizedTest(name = "KieBase type={0}")
+    @MethodSource("parameters")
+    public void testPooledSessionDoesNotRetainLeftTupleAfterAccumulateResultConstraintThrows(KieBaseTestConfiguration kieBaseTestConfiguration) throws InterruptedException {
+        String drl =
+                "import " + ThrowingFact.class.getCanonicalName() + ";\n" +
+                "rule R1 when\n" +
+                "  $f : ThrowingFact()\n" +
+                "  accumulate( Number( $n : intValue ); $sum : sum( $n ); $sum > $f.getValue() )\n" +
+                "then\n" +
+                "end\n";
+
+        final KieModule kieModule = KieUtil.getKieModuleFromDrls("test", kieBaseTestConfiguration, drl);
+        final KieContainerSessionsPool pool = KieServices.get().newKieContainer(kieModule.getReleaseId()).newKieSessionsPool( 1 );
+
+        try {
+            WeakReference<Object> leftFact = useAndReleasePooledSessionWithThrowingAccumulate(pool);
+
+            for (int i = 0; i < 20 && leftFact.get() != null; i++) {
+                System.gc();
+                Thread.sleep(50);
+            }
+
+            assertThat(leftFact.get())
+                    .as("a session returned to the pool must not keep the left tuple (and its fact) reachable through AccumulateMemory.resultsContext")
+                    .isNull();
+        } finally {
+            pool.shutdown();
+        }
+    }
+
+    private WeakReference<Object> useAndReleasePooledSessionWithThrowingAccumulate(KieContainerSessionsPool pool) {
+        KieSession ksession = pool.newKieSession();
+        ThrowingFact left = new ThrowingFact();
+        try {
+            ksession.insert(left);
+            ksession.insert(3);
+            // the result constraint throws while the left tuple is held by resultsContext
+            assertThatThrownBy(ksession::fireAllRules).isInstanceOf(RuntimeException.class);
+        } finally {
+            ksession.dispose();
+        }
+        return new WeakReference<>(left);
+    }
+
     private WeakReference<Object> useAndReleasePooledSession(KieContainerSessionsPool pool, BiConsumer<KieSession, FactHandle> operation) {
         KieSession ksession = pool.newKieSession();
         String left = new String("abc");
