@@ -39,6 +39,12 @@ public interface SequencerMemory {
 
     SequenceMemory getSequenceMemory(Sequence sequence);
 
+    /**
+     * False once the node memory this belongs to has been reset. A timer action that was queued before the
+     * reset checks this and does nothing.
+     */
+    boolean isValid();
+
     void match(ValueResolver valueResolver);
 
     DynamicFilter getActiveDynamicFilter(int filterIndex);

@@ -197,6 +197,15 @@ public class SequenceNode extends LeftTupleSource
 
         private LinkedList<DynamicFilter>[] activeFilters;
 
+        // Per alpha adapter: an event is being delivered to that adapter's active filters.
+        private final boolean[] delivering;
+
+        // Per alpha adapter: a filter emptied during the delivery is still linked and is unlinked when the delivery ends.
+        private final boolean[] pendingRemoval;
+
+        // Incremented by reset(). Sequencer memories created before a reset report themselves invalid.
+        private int generation;
+
         private DynamicFilter[] filters;
 
         private SequenceNode node;
@@ -209,6 +218,8 @@ public class SequenceNode extends LeftTupleSource
             this.leftTupleMemory = new TupleList();
             this.activeFilters = activeFilters;
             this.filters = filters;
+            this.delivering = new boolean[activeFilters.length];
+            this.pendingRemoval = new boolean[activeFilters.length];
         }
 
         public void addActiveFilter(DynamicFilter filter) {
@@ -220,7 +231,42 @@ public class SequenceNode extends LeftTupleSource
         }
 
         public void removeActiveFilter(DynamicFilter filter) {
-            this.activeFilters[filter.getAdapterIndex()].remove(filter);
+            int adapterIdx = filter.getAdapterIndex();
+            if (delivering[adapterIdx]) {
+                // An event is being delivered to this list. Unlinking now would null the links the delivery
+                // loop is following, and the filters after this one would miss the event. endDelivery() unlinks.
+                pendingRemoval[adapterIdx] = true;
+                return;
+            }
+            this.activeFilters[adapterIdx].remove(filter);
+        }
+
+        private boolean isLinked(DynamicFilter filter) {
+            LinkedList<DynamicFilter> list = this.activeFilters[filter.getAdapterIndex()];
+            return list != null && (filter.getPrevious() != null || filter.getNext() != null || list.getFirst() == filter);
+        }
+
+        void beginDelivery(int adapterIdx) {
+            delivering[adapterIdx] = true;
+        }
+
+        void endDelivery(int adapterIdx) {
+            delivering[adapterIdx] = false;
+            if (pendingRemoval[adapterIdx]) {
+                pendingRemoval[adapterIdx] = false;
+                LinkedList<DynamicFilter> list = this.activeFilters[adapterIdx];
+                for (DynamicFilter f = list.getFirst(); f != null; ) {
+                    DynamicFilter next = f.getNext();
+                    if (f.getSignalAdapters().isEmpty()) {
+                        list.remove(f);
+                    }
+                    f = next;
+                }
+            }
+        }
+
+        public int getGeneration() {
+            return generation;
         }
 
         public LinkedList<DynamicFilter>[] getActiveFilters() {
@@ -265,12 +311,15 @@ public class SequenceNode extends LeftTupleSource
         }
 
         public void reset() {
+            generation++;
             leftTupleMemory.clear();
             stagedChildTuples.resetAll();
             for (int i = 0; i < activeFilters.length; i++) {
                 if (activeFilters[i] != null) {
                     activeFilters[i].clear();
                 }
+                delivering[i] = false;
+                pendingRemoval[i] = false;
             }
             java.util.Arrays.fill(filters, null);
         }
@@ -283,7 +332,7 @@ public class SequenceNode extends LeftTupleSource
                 filter = new DynamicFilter(proto);
                 filters[filterIndex] = filter;
                 addActiveFilter(filter);
-            } else if (filter.getSignalAdapters().isEmpty()) {
+            } else if (filter.getSignalAdapters().isEmpty() && !isLinked(filter)) {
                 addActiveFilter(filter);
             }
 
@@ -343,11 +392,24 @@ public class SequenceNode extends LeftTupleSource
             SequenceNodeMemory memory = reteEvaluator.getNodeMemory(node);
 
             LinkedList<DynamicFilter> filters = memory.getActiveFilters()[adapterIndex];
-            if (filters != null) {
-                for (DynamicFilter f = filters.getFirst(); f != null; ) {
-                    DynamicFilter next = f.getNext();
-                    f.assertObject(factHandle, reteEvaluator);
-                    f = next;
+            if (filters != null && !filters.isEmpty()) {
+                // A delivery can advance a step, which empties filters and activates others. While this loop runs,
+                // emptied filters stay linked (see removeActiveFilter), so the walk never loses its place; a filter
+                // emptied on the way is skipped. Filters appended by this delivery lie beyond `last` and do not
+                // receive the event that activated them.
+                DynamicFilter last = filters.getLast();
+                memory.beginDelivery(adapterIndex);
+                try {
+                    for (DynamicFilter f = filters.getFirst(); f != null; f = f.getNext()) {
+                        if (!f.getSignalAdapters().isEmpty()) {
+                            f.assertObject(factHandle, reteEvaluator);
+                        }
+                        if (f == last) {
+                            break;
+                        }
+                    }
+                } finally {
+                    memory.endDelivery(adapterIndex);
                 }
             }
         }

@@ -56,6 +56,9 @@ public class Sequence implements RuleConditionElement {
     private SequenceController controller;
 
     public Sequence(int sequenceIndex, StepFactory... stepFactories) {
+        if (stepFactories.length == 0) {
+            throw new IllegalArgumentException("Sequence " + sequenceIndex + " has no steps");
+        }
         this.steps = new Step[stepFactories.length];
         this.sequenceIndex = sequenceIndex;
         this.controller = DefaultController.getInstance();
@@ -64,6 +67,12 @@ public class Sequence implements RuleConditionElement {
             steps[i] = stepFactories[i].createStep(this);
         }
         populateLogicGates();
+    }
+
+    private Sequence(int sequenceIndex, Step[] steps) {
+        this.sequenceIndex = sequenceIndex;
+        this.steps = steps;
+        this.controller = DefaultController.getInstance();
     }
 
     public Pattern[] getFilters() {
@@ -116,8 +125,7 @@ public class Sequence implements RuleConditionElement {
 
     @Override
     public RuleConditionElement clone() {
-        Sequence clone = new Sequence(sequenceIndex);
-        clone.steps      = this.steps;
+        Sequence clone = new Sequence(sequenceIndex, this.steps);
         clone.gates      = this.gates;
         clone.filters    = this.filters;
         clone.controller = this.controller;
@@ -149,6 +157,8 @@ public class Sequence implements RuleConditionElement {
     }
 
     public void start(SequenceMemory memory, ValueResolver valueResolver) {
+        // A start after a left-tuple update reuses the memory: facts matched by the abandoned run must not survive.
+        memory.clearData();
         controller.start(memory, valueResolver);
     }
 
@@ -162,6 +172,7 @@ public class Sequence implements RuleConditionElement {
      * Called by timeout jobs when a deadline expires before the sequence completes.
      */
     public void fail(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
+        sequenceMemory.cancelDeadline(valueResolver);
         int step = sequenceMemory.getStep();
         if (step < steps.length) {
             steps[step].deactivate(sequenceMemory, valueResolver);
@@ -232,6 +243,12 @@ public class Sequence implements RuleConditionElement {
 
         private int step;
 
+        // Changes whenever the step changes: a per-step timer action scheduled under an older value is stale.
+        private int stepEpoch;
+
+        // Changes whenever the whole-sequence deadline is armed or cancelled: a deadline action scheduled under an older value is stale.
+        private int runEpoch;
+
         private final SequencerMemory sequencerMemory;
 
         private final SignalAdapter[] signalAdapters;
@@ -291,6 +308,7 @@ public class Sequence implements RuleConditionElement {
         }
 
         public int incrementStep() {
+            stepEpoch++;
             return ++step;
         }
 
@@ -299,7 +317,28 @@ public class Sequence implements RuleConditionElement {
         }
 
         public void setStep(int step) {
+            stepEpoch++;
             this.step = step;
+        }
+
+        public int getStepEpoch() {
+            return stepEpoch;
+        }
+
+        public int getRunEpoch() {
+            return runEpoch;
+        }
+
+        /**
+         * Cancels the whole-sequence deadline, if one is scheduled. Also invalidates a deadline action that
+         * the timer has already queued for the session but that has not run yet.
+         */
+        public void cancelDeadline(ValueResolver valueResolver) {
+            runEpoch++;
+            if (jobHandle != null) {
+                valueResolver.getTimerService().removeJob(jobHandle);
+                jobHandle = null;
+            }
         }
 
         public void setData(int filterIndex, FactHandle handle) {
@@ -409,24 +448,20 @@ public class Sequence implements RuleConditionElement {
 
         @Override
         public void start(SequenceMemory memory, ValueResolver valueResolver) {
-            super.start(memory, valueResolver);
             // A restart calls start() again: cancel the superseded deadline so it cannot fail the new run.
-            if (memory.getJobHandle() != null) {
-                valueResolver.getTimerService().removeJob(memory.getJobHandle());
-            }
+            memory.cancelDeadline(valueResolver);
             Trigger trigger = timer.createTrigger(valueResolver.getTimerService().getCurrentTime(), null, null);
             SequenceTimerJobContext ctx = new SequenceTimerJobContext(valueResolver, memory);
             JobHandle jobHandle = valueResolver.getTimerService().scheduleJob(SequenceJob.getInstance(), ctx, trigger);
             memory.setJobHandle(jobHandle);
+            // Activate after arming: step 0 can complete the sequence at once, and end() must find the deadline to cancel.
+            super.start(memory, valueResolver);
         }
 
         @Override
         public void end(SequenceMemory memory, ValueResolver valueResolver) {
             // Cancel the deadline: sequence completed normally.
-            if (memory.getJobHandle() != null) {
-                valueResolver.getTimerService().removeJob(memory.getJobHandle());
-                memory.setJobHandle(null);
-            }
+            memory.cancelDeadline(valueResolver);
             super.end(memory, valueResolver);
         }
 
@@ -463,10 +498,16 @@ public class Sequence implements RuleConditionElement {
         private       JobHandle     jobHandle;
         private final ValueResolver valueResolver;
         private final SequenceMemory sequenceMemory;
+        private final int           runEpoch;
 
         public SequenceTimerJobContext(ValueResolver valueResolver, SequenceMemory sequenceMemory) {
             this.valueResolver  = valueResolver;
             this.sequenceMemory = sequenceMemory;
+            this.runEpoch       = sequenceMemory.getRunEpoch();
+        }
+
+        public int getRunEpoch() {
+            return runEpoch;
         }
 
         @Override
@@ -503,6 +544,12 @@ public class Sequence implements RuleConditionElement {
         @Override
         public void execute(ValueResolver valueResolver) {
             SequenceMemory sequenceMemory = jobCtx.getSequenceMemory();
+
+            // The timer queued this action before the deadline was cancelled or re-armed, or before the session
+            // was reset: it belongs to an earlier run and must not touch this one.
+            if (jobCtx.getRunEpoch() != sequenceMemory.getRunEpoch() || !sequenceMemory.getSequencerMemory().isValid()) {
+                return;
+            }
 
             // Clear the handle first — the job is firing, not being cancelled.
             sequenceMemory.setJobHandle(null);

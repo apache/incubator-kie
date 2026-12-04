@@ -282,12 +282,18 @@ public class LogicGate extends SignalProcessor {
         private final ValueResolver valueResolver;
         private final LogicGate     gate;
         private final SequenceMemory sequenceMemory;
+        private final int           stepEpoch;
 
         public LogicGateTimerJobContext(ValueResolver valueResolver,
                                         LogicGate gate, SequenceMemory sequenceMemory) {
             this.valueResolver  = valueResolver;
             this.gate           = gate;
             this.sequenceMemory = sequenceMemory;
+            this.stepEpoch      = sequenceMemory.getStepEpoch();
+        }
+
+        public int getStepEpoch() {
+            return stepEpoch;
         }
 
         @Override
@@ -329,6 +335,12 @@ public class LogicGate extends SignalProcessor {
         public void execute(ValueResolver valueResolver) {
             LogicGate gate = jobCtx.getGate();
             SequenceMemory sequenceMemory = jobCtx.getSequenceMemory();
+
+            // The timer queued this action before the step changed, or before the session was reset: the gate it
+            // was scheduled for is no longer waiting, and the matched flag below cannot tell (it is cleared on propagation).
+            if (jobCtx.getStepEpoch() != sequenceMemory.getStepEpoch() || !sequenceMemory.getSequencerMemory().isValid()) {
+                return;
+            }
 
             // Clear the handle first — the job is firing, not being cancelled.
             sequenceMemory.clearJobHandle(gate.getGateIndex());

@@ -54,6 +54,8 @@ public class SequencerMemoryImpl implements SequencerMemory {
 
     private SequenceMemory childSequenceMemory;
 
+    private final int nodeMemoryGeneration;
+
     public SequencerMemoryImpl(Sequencer sequencer, TupleImpl lt, LeftTupleSink sink, SequenceNodeMemory nodeMemory) {
         this.sequencer        = sequencer;
         this.lt               = lt;
@@ -62,6 +64,12 @@ public class SequencerMemoryImpl implements SequencerMemory {
         this.sink             = sink;
         this.sequenceMemories = new SequenceMemory[sequencer.getSequences().length];
         this.nodeMemory = nodeMemory;
+        this.nodeMemoryGeneration = nodeMemory.getGeneration();
+    }
+
+    @Override
+    public boolean isValid() {
+        return nodeMemoryGeneration == nodeMemory.getGeneration();
     }
 
     @Override
