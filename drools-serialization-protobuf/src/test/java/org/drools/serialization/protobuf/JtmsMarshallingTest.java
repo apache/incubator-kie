@@ -23,6 +23,7 @@ import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.assertj.core.api.Assertions;
 import org.drools.core.common.EqualityKey;
 import org.drools.core.common.ReteEvaluator;
 import org.drools.core.common.TruthMaintenanceSystem;
@@ -114,7 +115,7 @@ public class JtmsMarshallingTest {
             live.fireAllRules();
             restored.fireAllRules();
             assertSameObjects( restored, live );
-            assertThat( objects( live ) ).containsExactly( "marker" );
+            Assertions.<Object>assertThat( live.getObjects() ).containsExactly( "marker" );
             assertThat( beliefSet( restored, "result" ) ).isNull();
 
             // the session can be marshalled again
@@ -139,7 +140,7 @@ public class JtmsMarshallingTest {
         try {
             assertSameObjects( restored, live );
             // a negated fact is not among the objects, and the "no result" rule does not fire for it
-            assertThat( objects( live ) ).containsExactly( "blocker" );
+            Assertions.<Object>assertThat( live.getObjects() ).containsExactly( "blocker" );
 
             // the belief set and its handle are negated again, and the store knows the handle
             BeliefSet beliefSet = beliefSet( restored, "result" );
@@ -155,7 +156,7 @@ public class JtmsMarshallingTest {
             restored.fireAllRules();
             assertSameObjects( restored, live );
             // while the justifications conflict the fact is not asserted, so "no result" fires
-            assertThat( objects( live ) ).containsExactlyInAnyOrder( "trigger", "blocker", "marker" );
+            Assertions.<Object>assertThat( live.getObjects() ).containsExactlyInAnyOrder( "trigger", "blocker", "marker" );
             assertThat( beliefSet( restored, "result" ).isConflicting() ).isTrue();
 
             live.delete( live.getFactHandle( "blocker" ) );
@@ -163,7 +164,7 @@ public class JtmsMarshallingTest {
             live.fireAllRules();
             restored.fireAllRules();
             assertSameObjects( restored, live );
-            assertThat( objects( live ) ).containsExactlyInAnyOrder( "result", "trigger", "marker" );
+            Assertions.<Object>assertThat( live.getObjects() ).containsExactlyInAnyOrder( "result", "trigger", "marker" );
             assertThat( beliefSet( restored, "result" ).isNegated() ).isFalse();
             assertThat( beliefSet( restored, "result" ).getFactHandle().isNegated() ).isFalse();
 
@@ -378,10 +379,6 @@ public class JtmsMarshallingTest {
 
     private static void assertSameObjects( KieSession session,
                                            KieSession other ) {
-        assertThat( objects( session ) ).containsExactlyInAnyOrderElementsOf( objects( other ) );
-    }
-
-    private static List<Object> objects( KieSession session ) {
-        return new ArrayList<>( session.getObjects() );
+        Assertions.<Object>assertThat( session.getObjects() ).containsExactlyInAnyOrderElementsOf( other.getObjects() );
     }
 }

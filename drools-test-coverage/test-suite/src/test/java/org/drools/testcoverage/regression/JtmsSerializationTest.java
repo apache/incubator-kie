@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
+import org.assertj.core.api.Assertions;
 import org.drools.core.common.EqualityKey;
 import org.drools.core.common.ReteEvaluator;
 import org.drools.core.common.TruthMaintenanceSystem;
@@ -127,7 +128,7 @@ public class JtmsSerializationTest {
             live.fireAllRules();
             restored.fireAllRules();
             assertSameObjects(restored, live);
-            assertThat(objects(live)).containsExactly("marker");
+            Assertions.<Object>assertThat(live.getObjects()).containsExactly("marker");
         } finally {
             restored.dispose();
             live.dispose();
@@ -148,7 +149,7 @@ public class JtmsSerializationTest {
         });
         try {
             assertSameObjects(restored, live);
-            assertThat(objects(live)).containsExactly("blocker");
+            Assertions.<Object>assertThat(live.getObjects()).containsExactly("blocker");
             assertThat(beliefSet(restored, "result").isNegated()).isTrue();
             assertThat(beliefSet(restored, "result").getFactHandle().isNegated()).isTrue();
 
@@ -157,7 +158,7 @@ public class JtmsSerializationTest {
             live.fireAllRules();
             restored.fireAllRules();
             assertSameObjects(restored, live);
-            assertThat(objects(live)).containsExactly("marker");
+            Assertions.<Object>assertThat(live.getObjects()).containsExactly("marker");
         } finally {
             restored.dispose();
             live.dispose();
@@ -276,10 +277,6 @@ public class JtmsSerializationTest {
     }
 
     private static void assertSameObjects(KieSession session, KieSession other) {
-        assertThat(objects(session)).containsExactlyInAnyOrderElementsOf(objects(other));
-    }
-
-    private static List<Object> objects(KieSession session) {
-        return new ArrayList<>(session.getObjects());
+        Assertions.<Object>assertThat(session.getObjects()).containsExactlyInAnyOrderElementsOf(other.getObjects());
     }
 }
