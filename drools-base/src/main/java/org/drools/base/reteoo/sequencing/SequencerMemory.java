@@ -50,9 +50,10 @@ public interface SequencerMemory {
     DynamicFilter getActiveDynamicFilter(int filterIndex);
 
     /**
-     * Identifies the event the node is delivering now, or no event when it is delivering none.
+     * A new stamp for an adapter registered now; every call returns a higher one. An event whose delivery has
+     * begun does not reach an adapter stamped since.
      */
-    long getDeliveryEpoch();
+    long getRegistrationStamp();
 
     void removeActiveFilter(DynamicFilter filter);
 }

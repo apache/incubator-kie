@@ -154,8 +154,8 @@ public class SequencerMemoryImpl implements SequencerMemory {
     }
 
     @Override
-    public long getDeliveryEpoch() {
-        return nodeMemory.getDeliveryEpoch();
+    public long getRegistrationStamp() {
+        return nodeMemory.nextRegistrationStamp();
     }
 
     @Override

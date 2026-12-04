@@ -197,18 +197,34 @@ public class SequenceNode extends LeftTupleSource
 
         private LinkedList<DynamicFilter>[] activeFilters;
 
-        // Per alpha adapter: an event is being delivered to that adapter's active filters.
-        private final boolean[] delivering;
+        // Per alpha adapter: the number of deliveries in progress to that adapter's active filters. It is more than
+        // one when code running inside a delivery inserts an event that is delivered at once.
+        private final int[] delivering;
 
-        // Per alpha adapter: a filter emptied during the delivery is still linked and is unlinked when the delivery ends.
+        // Per alpha adapter: a filter emptied during a delivery, and an adapter that left its filter during one, are
+        // still linked and are unlinked when the last delivery in progress to that alpha adapter ends. The filters
+        // share this array and the one above, and set the flag themselves.
         private final boolean[] pendingRemoval;
 
         private static final long NO_DELIVERY = -1L;
+
+        // One sequence of numbers for the node: each event it begins to deliver takes the next as its mark, and
+        // each adapter registration takes the next as its stamp. No stamp equals a mark or another stamp.
+        private long deliveryCount;
 
         // The propagation number of the insert being delivered; the session never issues -1. It is per insert and
         // not per alpha adapter: an event of two of the node's object types is delivered once through each adapter
         // with the same number, and the same handle inserted again gets a new one.
         private long deliveryEpoch = NO_DELIVERY;
+
+        // The number issued when the delivery of that event began: the event does not reach an adapter whose
+        // stamp is above it.
+        private long deliveryMark;
+
+        // The event whose delivery ended last, and its mark: a second delivery of it, through another adapter,
+        // continues under the same mark.
+        private long lastEpoch = NO_DELIVERY;
+        private long lastMark;
 
         // Incremented by reset(). Sequencer memories created before a reset report themselves invalid.
         private int generation;
@@ -225,7 +241,7 @@ public class SequenceNode extends LeftTupleSource
             this.leftTupleMemory = new TupleList();
             this.activeFilters = activeFilters;
             this.filters = filters;
-            this.delivering = new boolean[activeFilters.length];
+            this.delivering = new int[activeFilters.length];
             this.pendingRemoval = new boolean[activeFilters.length];
         }
 
@@ -239,8 +255,8 @@ public class SequenceNode extends LeftTupleSource
 
         public void removeActiveFilter(DynamicFilter filter) {
             int adapterIdx = filter.getAdapterIndex();
-            if (delivering[adapterIdx]) {
-                // An event is being delivered to this list. Unlinking now would null the links the delivery
+            if (delivering[adapterIdx] > 0) {
+                // An event is being delivered to this list. Unlinking now would null the links a delivery
                 // loop is following, and the filters after this one would miss the event. endDelivery() unlinks.
                 pendingRemoval[adapterIdx] = true;
                 return;
@@ -253,24 +269,44 @@ public class SequenceNode extends LeftTupleSource
             return list != null && (filter.getPrevious() != null || filter.getNext() != null || list.getFirst() == filter);
         }
 
-        void beginDelivery(int adapterIdx, long epoch) {
-            delivering[adapterIdx] = true;
-            deliveryEpoch = epoch;
+        // Returns the mark of the event. A delivery can begin while another is in progress: the caller reads the
+        // epoch and the mark of that outer delivery first and hands them back to endDelivery().
+        long beginDelivery(int adapterIdx, long epoch) {
+            delivering[adapterIdx]++;
+            if (epoch != deliveryEpoch) {
+                deliveryMark  = epoch == lastEpoch ? lastMark : ++deliveryCount;
+                deliveryEpoch = epoch;
+            }
+            return deliveryMark;
         }
 
-        public long getDeliveryEpoch() {
+        long getDeliveryEpoch() {
             return deliveryEpoch;
         }
 
-        void endDelivery(int adapterIdx) {
-            delivering[adapterIdx] = false;
-            deliveryEpoch = NO_DELIVERY;
-            if (pendingRemoval[adapterIdx]) {
+        long getDeliveryMark() {
+            return deliveryMark;
+        }
+
+        // A stamp for an adapter registered now. It comes from the sequence that issues the marks, so it is above
+        // the mark of every event whose delivery has begun and below the mark of every event to come.
+        public long nextRegistrationStamp() {
+            return ++deliveryCount;
+        }
+
+        void endDelivery(int adapterIdx, long outerEpoch, long outerMark) {
+            lastEpoch     = deliveryEpoch;
+            lastMark      = deliveryMark;
+            deliveryEpoch = outerEpoch;
+            deliveryMark  = outerMark;
+            // Not above zero when the memory was reset from inside the delivery.
+            if (delivering[adapterIdx] > 0 && --delivering[adapterIdx] == 0 && pendingRemoval[adapterIdx]) {
                 pendingRemoval[adapterIdx] = false;
                 LinkedList<DynamicFilter> list = this.activeFilters[adapterIdx];
                 for (DynamicFilter f = list.getFirst(); f != null; ) {
                     DynamicFilter next = f.getNext();
-                    if (f.getSignalAdapters().isEmpty()) {
+                    f.sweepRetired();
+                    if (f.isEmpty()) {
                         list.remove(f);
                     }
                     f = next;
@@ -331,10 +367,11 @@ public class SequenceNode extends LeftTupleSource
                 if (activeFilters[i] != null) {
                     activeFilters[i].clear();
                 }
-                delivering[i] = false;
+                delivering[i] = 0;
                 pendingRemoval[i] = false;
             }
             deliveryEpoch = NO_DELIVERY;
+            lastEpoch = NO_DELIVERY;
             java.util.Arrays.fill(filters, null);
         }
 
@@ -343,10 +380,10 @@ public class SequenceNode extends LeftTupleSource
 
             if (filter == null) {
                 DynamicFilterProto proto = node.getDynamicFilters()[filterIndex];
-                filter = new DynamicFilter(proto);
+                filter = new DynamicFilter(proto, delivering, pendingRemoval);
                 filters[filterIndex] = filter;
                 addActiveFilter(filter);
-            } else if (filter.getSignalAdapters().isEmpty() && !isLinked(filter)) {
+            } else if (filter.isEmpty() && !isLinked(filter)) {
                 addActiveFilter(filter);
             }
 
@@ -410,21 +447,23 @@ public class SequenceNode extends LeftTupleSource
                 // A delivery can advance a step, which empties filters and activates others. While this loop runs,
                 // emptied filters stay linked (see removeActiveFilter), so the walk never loses its place; a filter
                 // emptied on the way is skipped. Filters appended by this delivery lie beyond `last` and do not
-                // receive the event that activated them.
+                // receive the event that activated them. Code run by the delivery can insert an event, which in a
+                // session that is not thread-safe is delivered here at once, inside this delivery.
                 DynamicFilter last = filters.getLast();
-                long epoch = pctx.getPropagationNumber();
-                memory.beginDelivery(adapterIndex, epoch);
+                long outerEpoch = memory.getDeliveryEpoch();
+                long outerMark = memory.getDeliveryMark();
+                long mark = memory.beginDelivery(adapterIndex, pctx.getPropagationNumber());
                 try {
                     for (DynamicFilter f = filters.getFirst(); f != null; f = f.getNext()) {
-                        if (!f.getSignalAdapters().isEmpty()) {
-                            f.assertObject(factHandle, reteEvaluator, epoch);
+                        if (!f.isEmpty()) {
+                            f.assertObject(factHandle, reteEvaluator, mark);
                         }
                         if (f == last) {
                             break;
                         }
                     }
                 } finally {
-                    memory.endDelivery(adapterIndex);
+                    memory.endDelivery(adapterIndex, outerEpoch, outerMark);
                 }
             }
         }
