@@ -25,7 +25,6 @@ import java.io.OutputStream;
 import java.io.Reader;
 import java.io.StringReader;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,19 +38,14 @@ import com.sun.tools.xjc.ErrorReceiver;
 import com.sun.tools.xjc.ModelLoader;
 import com.sun.tools.xjc.Options;
 import com.sun.tools.xjc.model.Model;
-import jakarta.xml.bind.JAXBContext;
-import jakarta.xml.bind.JAXBException;
 import org.drools.base.rule.TypeDeclaration;
 import org.drools.compiler.builder.conf.JaxbConfigurationImpl;
 import org.drools.compiler.builder.impl.KnowledgeBuilderImpl;
 import org.drools.compiler.compiler.Dialect;
 import org.drools.compiler.compiler.PackageRegistry;
 import org.drools.compiler.compiler.ProjectJavaCompiler;
-import org.drools.core.common.DefaultFactHandle;
 import org.drools.drl.ast.descr.PackageDescr;
-import org.drools.kiesession.rulebase.InternalKnowledgeBase;
 import org.drools.wiring.api.classloader.ProjectClassLoader;
-import org.kie.api.KieBase;
 import org.kie.api.io.Resource;
 import org.kie.api.io.ResourceConfiguration;
 import org.kie.internal.builder.KnowledgeBuilder;
@@ -65,29 +59,6 @@ import org.xml.sax.SAXParseException;
 
 public class DroolsJaxbHelperProviderImpl
     implements DroolsJaxbHelperProvider {
-
-    public static final String[] JAXB_ANNOTATED_CMD = {
-            "org.drools.commands.runtime.BatchExecutionCommandImpl",
-            "org.drools.commands.runtime.SetGlobalCommand",
-            "org.drools.commands.runtime.GetGlobalCommand",
-            "org.drools.commands.runtime.rule.FireAllRulesCommand",
-            "org.drools.commands.runtime.rule.InsertElementsCommand",
-            "org.drools.commands.runtime.rule.InsertObjectCommand",
-            "org.drools.commands.runtime.rule.ModifyCommand",
-            "org.drools.commands.runtime.rule.SetterImpl",
-            "org.drools.commands.runtime.rule.QueryCommand",
-            "org.drools.commands.runtime.rule.DeleteCommand",
-            "org.drools.commands.runtime.process.AbortWorkItemCommand",
-            "org.drools.commands.runtime.process.SignalEventCommand",
-            "org.drools.commands.runtime.process.StartProcessCommand",
-            "org.drools.commands.runtime.BatchExecutionCommandImpl",
-            "org.drools.commands.runtimeExecutionResultImpl",
-            DefaultFactHandle.class.getName(),
-            "org.drools.commands.jaxb.JaxbListWrapper",
-            "org.drools.commands.runtime.FlatQueryResults",
-            "org.drools.commands.runtime.process.CompleteWorkItemCommand",
-            "org.drools.commands.runtime.rule.GetObjectsCommand"
-    };
 
     public static void addPackageFromXSD(KnowledgeBuilder kBuilder,
                                          Resource resource,
@@ -195,55 +166,11 @@ public class DroolsJaxbHelperProviderImpl
         return classNames.toArray( new String[classNames.size()] );
     }
 
-    public static JAXBContext createDroolsJaxbContext(List<String> classNames, Map<String, ?> properties) throws ClassNotFoundException, JAXBException {
-        int i;
-        Class<?>[] classes = new Class[classNames.size() + JAXB_ANNOTATED_CMD.length];
-
-        for (i = 0; i < classNames.size(); i++) {
-            classes[i] = Class.forName(classNames.get(i));
-        }
-        int j = 0;
-        for (i = classNames.size(); i < classes.length; i++, j++) {
-            classes[i] = Class.forName(JAXB_ANNOTATED_CMD[j]);
-        }
-        return JAXBContext.newInstance(classes, properties);
-
-    }
-
     public String[] addXsdModel(Resource resource,
                                 KnowledgeBuilder kbuilder,
                                 Options xjcOpts,
                                 String systemId) throws IOException {
         return addXsdModel( resource, (KnowledgeBuilderImpl)kbuilder, xjcOpts, systemId );
-    }
-
-    public JAXBContext newJAXBContext(String[] classNames,
-                                          KieBase kbase) throws JAXBException {
-        return newJAXBContext( classNames,
-                            Collections.emptyMap(),
-                            kbase );
-    }
-
-    public JAXBContext newJAXBContext(String[] classNames,
-                                      Map<String, ? > properties,
-                                      KieBase kbase) throws JAXBException {
-        ClassLoader classLoader = ((InternalKnowledgeBase) kbase).getRootClassLoader();
-        int i = 0;
-        try {
-            Class<?>[] classes = new Class[classNames.length
-                    + JAXB_ANNOTATED_CMD.length];
-
-            for (i = 0; i < classNames.length; i++) {
-                classes[i] = classLoader.loadClass(classNames[i]);
-            }
-            int j = 0;
-            for (i = classNames.length; i < classes.length; i++, j++) {
-                classes[i] = classLoader.loadClass(JAXB_ANNOTATED_CMD[j]);
-            }
-            return JAXBContext.newInstance(classes, properties);
-        } catch (ClassNotFoundException e) {
-            throw new JAXBException("Unable to resolve class '" + classNames[i] + "'", e);
-        }
     }
 
     private static String convertToResource(String string) {

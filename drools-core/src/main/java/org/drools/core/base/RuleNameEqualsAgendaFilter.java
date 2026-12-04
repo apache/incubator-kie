@@ -20,27 +20,16 @@ package org.drools.core.base;
 
 import java.io.Serializable;
 
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlAttribute;
-import jakarta.xml.bind.annotation.XmlRootElement;
-
 import org.kie.api.runtime.rule.AgendaFilter;
 import org.kie.api.runtime.rule.Match;
 
 /**
  * Filters activations based on an exact match of a rule name.
  */
-@XmlRootElement(name="rule-name-equals-agenda-filter")
-@XmlAccessorType(XmlAccessType.NONE)
 public class RuleNameEqualsAgendaFilter
     implements
     AgendaFilter, Serializable {
-
-    @XmlAttribute
     private String  name;
-
-    @XmlAttribute
     private boolean accept;
 
     public RuleNameEqualsAgendaFilter() {

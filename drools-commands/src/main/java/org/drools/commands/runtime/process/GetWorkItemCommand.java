@@ -18,11 +18,6 @@
  */
 package org.drools.commands.runtime.process;
 
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlAttribute;
-import jakarta.xml.bind.annotation.XmlRootElement;
-
 import org.drools.core.process.WorkItem;
 import org.drools.core.process.WorkItemManager;
 import org.kie.api.command.ExecutableCommand;
@@ -30,15 +25,8 @@ import org.kie.api.runtime.Context;
 import org.kie.api.runtime.ExecutionResults;
 import org.kie.api.runtime.KieSession;
 import org.kie.internal.command.RegistryContext;
-
-@XmlRootElement
-@XmlAccessorType(XmlAccessType.NONE)
 public class GetWorkItemCommand implements ExecutableCommand<WorkItem> {
-
-    @XmlAttribute(required = true)
     private long workItemId;
-
-    @XmlAttribute(name="out-identifier")
     private String outIdentifier;
 
     public GetWorkItemCommand() {

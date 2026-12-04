@@ -18,23 +18,14 @@
  */
 package org.drools.commands.runtime.rule;
 
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlAttribute;
-import jakarta.xml.bind.annotation.XmlElement;
-
 import org.drools.core.common.DisconnectedFactHandle;
 import org.kie.api.command.ExecutableCommand;
 import org.kie.api.runtime.Context;
 import org.kie.api.runtime.KieSession;
 import org.kie.api.runtime.rule.FactHandle;
 import org.kie.internal.command.RegistryContext;
-
-@XmlAccessorType(XmlAccessType.NONE)
 public class DeleteFromEntryPointCommand
         implements ExecutableCommand<Void> {
-
-    @XmlAttribute(name="entry-point")
     private String entryPoint;
 
     private DisconnectedFactHandle handle;
@@ -63,8 +54,6 @@ public class DeleteFromEntryPointCommand
     public FactHandle getFactHandle() {
         return this.handle;
     }
-
-    @XmlElement(name="fact-handle", required=true)
     public void setFactHandleFromString(String factHandleId) {
         handle = new DisconnectedFactHandle(factHandleId);
     }

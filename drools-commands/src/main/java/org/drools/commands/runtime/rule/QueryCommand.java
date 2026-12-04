@@ -21,10 +21,6 @@ package org.drools.commands.runtime.rule;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlAttribute;
-import jakarta.xml.bind.annotation.XmlElement;
 
 import org.drools.commands.IdentifiableResult;
 import org.drools.commands.runtime.FlatQueryResults;
@@ -36,18 +32,11 @@ import org.kie.api.runtime.KieSession;
 import org.kie.api.runtime.rule.QueryResults;
 import org.kie.api.runtime.rule.Variable;
 import org.kie.internal.command.RegistryContext;
-
-@XmlAccessorType( XmlAccessType.NONE )
 public class QueryCommand implements ExecutableCommand<QueryResults>, IdentifiableResult {
 
     private static final long serialVersionUID = 510l;
-
-    @XmlAttribute(name = "out-identifier")
     private String outIdentifier;
-    @XmlAttribute(required = true)
     private String name;
-
-    @XmlElement
     private List<Object> arguments;
 
     public QueryCommand() {

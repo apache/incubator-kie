@@ -18,26 +18,16 @@
  */
 package org.drools.commands.runtime;
 
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlAttribute;
-import jakarta.xml.bind.annotation.XmlRootElement;
-
 import org.kie.api.command.ExecutableCommand;
 import org.kie.api.runtime.Context;
 import org.kie.api.runtime.ExecutionResults;
 import org.kie.api.runtime.KieSession;
 import org.kie.internal.command.RegistryContext;
-
-@XmlRootElement(name="get-id-command")
-@XmlAccessorType(XmlAccessType.NONE)
 public class GetIdCommand
     implements
     ExecutableCommand<Long> {
 
     private static final long serialVersionUID = 510l;
-
-    @XmlAttribute(name="out-identifier")
     private String outIdentifier;
     
     public GetIdCommand() {

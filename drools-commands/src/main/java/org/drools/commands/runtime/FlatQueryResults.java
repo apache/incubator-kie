@@ -25,17 +25,7 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlElement;
-import jakarta.xml.bind.annotation.XmlRootElement;
-import jakarta.xml.bind.annotation.XmlSeeAlso;
-import jakarta.xml.bind.annotation.XmlType;
-import jakarta.xml.bind.annotation.adapters.XmlJavaTypeAdapter;
 
-import org.drools.commands.jaxb.JaxbListAdapter;
-import org.drools.commands.jaxb.JaxbListWrapper;
-import org.drools.commands.jaxb.JaxbStringObjectPair;
 import org.drools.core.QueryResultsImpl;
 import org.drools.core.QueryResultsRowImpl;
 import org.drools.core.common.DisconnectedFactHandle;
@@ -45,23 +35,9 @@ import org.drools.core.runtime.rule.impl.FlatQueryResultRow;
 import org.kie.api.runtime.rule.FactHandle;
 import org.kie.api.runtime.rule.QueryResults;
 import org.kie.api.runtime.rule.QueryResultsRow;
-
-@XmlAccessorType( XmlAccessType.NONE )
-@XmlType(name="query-results")
-@XmlRootElement
-@XmlSeeAlso(value={DisconnectedFactHandle.class, JaxbListWrapper.class, JaxbStringObjectPair.class})
 public class FlatQueryResults implements QueryResults {
-
-    @XmlElement
-    @XmlJavaTypeAdapter(JaxbListAdapter.class)
     private ArrayList<Map<String, FactHandle>> idFactHandleMaps;
-
-    @XmlElement
-    @XmlJavaTypeAdapter(JaxbListAdapter.class)
     private ArrayList<Map<String, Object>> idResultMaps;
-
-    @XmlElement
-    @XmlJavaTypeAdapter(JaxbListAdapter.class)
     private Set<String> identifiers = null;
 
     public FlatQueryResults() {

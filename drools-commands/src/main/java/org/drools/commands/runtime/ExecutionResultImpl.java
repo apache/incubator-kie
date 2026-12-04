@@ -22,27 +22,12 @@ import java.io.Serializable;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlElement;
-import jakarta.xml.bind.annotation.XmlRootElement;
-import jakarta.xml.bind.annotation.adapters.XmlJavaTypeAdapter;
 
-import org.drools.commands.jaxb.JaxbMapAdapter;
 import org.kie.api.runtime.ExecutionResults;
-
-@XmlRootElement(name="execution-results")
-@XmlAccessorType(XmlAccessType.NONE)
 public class ExecutionResultImpl implements ExecutionResults, Serializable {
 
     private static final long serialVersionUID = 510l;
-
-    @XmlJavaTypeAdapter(JaxbMapAdapter.class)
-    @XmlElement(name="results")
     Map<String, Object> results = new HashMap<>();
-
-    @XmlJavaTypeAdapter(JaxbMapAdapter.class)
-    @XmlElement(name="facts")
     Map<String, Object> facts = new HashMap<>();
     
     @Override

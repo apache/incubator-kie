@@ -18,11 +18,6 @@
  */
 package org.drools.commands.runtime.rule;
 
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlAttribute;
-import jakarta.xml.bind.annotation.XmlElement;
-
 import org.drools.commands.IdentifiableResult;
 import org.drools.core.common.DefaultFactHandle;
 import org.drools.commands.runtime.ExecutionResultImpl;
@@ -33,20 +28,14 @@ import org.kie.api.runtime.KieSession;
 import org.kie.api.runtime.rule.EntryPoint;
 import org.kie.api.runtime.rule.FactHandle;
 import org.kie.internal.command.RegistryContext;
-
-@XmlAccessorType(XmlAccessType.NONE)
 public class InsertObjectInEntryPointCommand
         implements
         ExecutableCommand<FactHandle>, IdentifiableResult {
 
     private static final long serialVersionUID = 510l;
-    @XmlElement
     private Object object;
-    @XmlAttribute(name = "out-identifier", required = true)
     private String outIdentifier;
     private boolean returnObject = true;
-
-    @XmlAttribute(name="entry-point")
     private String entryPoint;
 
     public InsertObjectInEntryPointCommand() {

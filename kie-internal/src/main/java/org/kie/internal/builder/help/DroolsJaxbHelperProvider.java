@@ -19,13 +19,8 @@
 package org.kie.internal.builder.help;
 
 import java.io.IOException;
-import java.util.Map;
-
-import jakarta.xml.bind.JAXBContext;
-import jakarta.xml.bind.JAXBException;
 
 import com.sun.tools.xjc.Options;
-import org.kie.api.KieBase;
 import org.kie.api.io.Resource;
 import org.kie.internal.builder.KnowledgeBuilder;
 
@@ -41,10 +36,6 @@ import org.kie.internal.builder.KnowledgeBuilder;
 public interface DroolsJaxbHelperProvider {
     /**
      * Generates pojos for a given XSD using XJC and adds them to the specified KnowlegeBase.
-     *
-     * @deprecated
-     *     This is now deprecated, as we now support XSD as a standard ResourceType. Although
-     *     you'll still need the newJAXBContext method to create a JAXBContext from the KnowledgeBase.
      *
      * @param resource
      *     The resource to the XSD model
@@ -62,22 +53,4 @@ public interface DroolsJaxbHelperProvider {
                                 KnowledgeBuilder kbuilder,
                                 Options xjcOpts,
                                 String systemId) throws IOException;
-
-    /**
-     * Creates a new JAXBContext, from which the Marshaller and Unmarshaller can be created, which are used by the Transformer
-     * pipeline stage.
-     *
-     * @param classNames
-     *     An array of class names that can be resolved by this JAXBContext
-     * @param properties
-     *     JAXB properties
-     * @param kbase
-     *     The KnowledgeBase
-     * @return
-     *     The JAXB Context
-     * @throws JAXBException
-     */
-    public JAXBContext newJAXBContext(String[] classNames,
-                                      Map<String, ? > properties,
-                                      KieBase kbase) throws JAXBException;
 }

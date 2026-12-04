@@ -20,12 +20,6 @@ package org.drools.commands.runtime.process;
 
 import java.util.List;
 import java.util.Map;
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlElement;
-import jakarta.xml.bind.annotation.XmlElementWrapper;
-import jakarta.xml.bind.annotation.XmlRootElement;
-import jakarta.xml.bind.annotation.adapters.XmlJavaTypeAdapter;
 
 import org.kie.api.runtime.Context;
 import org.kie.api.runtime.ExecutionResults;
@@ -33,27 +27,16 @@ import org.kie.api.runtime.KieSession;
 import org.kie.api.runtime.process.ProcessInstance;
 import org.kie.internal.command.CorrelationKeyCommand;
 import org.kie.internal.command.RegistryContext;
-import org.kie.internal.jaxb.CorrelationKeyXmlAdapter;
 import org.kie.internal.process.CorrelationAwareProcessRuntime;
 import org.kie.internal.process.CorrelationKey;
-
-@XmlRootElement
-@XmlAccessorType(XmlAccessType.NONE)
 public class StartProcessFromNodeIdsCommand extends StartProcessCommand implements CorrelationKeyCommand {
 
     private static final long serialVersionUID = -6839934578407787510L;
-
-    @XmlElementWrapper(name = "node-id-list")
-    @XmlElement(name = "node-id")
     private List<String> nodeIds;
-
-    @XmlElement(name = "correlation-key")
-    @XmlJavaTypeAdapter(value = CorrelationKeyXmlAdapter.class)
     private CorrelationKey correlationKey;
 
     public StartProcessFromNodeIdsCommand() {
     }
-
 
     public StartProcessFromNodeIdsCommand(String processId, String outIdentifier) {
         super(processId);

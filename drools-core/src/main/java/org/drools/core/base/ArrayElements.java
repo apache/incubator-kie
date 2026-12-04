@@ -19,17 +19,7 @@
 package org.drools.core.base;
 
 import java.util.Arrays;
-
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlElement;
-import jakarta.xml.bind.annotation.XmlType;
-
-@XmlType(name="array-elements")
-@XmlAccessorType(XmlAccessType.NONE)
 public class ArrayElements {
-
-    @XmlElement
     private Object[] elements;
 
     private static final Object[] EMPTY_ELEMENTS = new Object[0];
@@ -76,6 +66,5 @@ public class ArrayElements {
         }
         return true;
     }
-
 
 }

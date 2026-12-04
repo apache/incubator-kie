@@ -19,7 +19,6 @@
 package org.drools.commands.runtime.rule;
 
 import java.util.Collection;
-import jakarta.xml.bind.annotation.XmlAttribute;
 
 import org.kie.api.command.ExecutableCommand;
 import org.kie.api.event.rule.AgendaEventListener;
@@ -31,8 +30,6 @@ import org.kie.internal.command.RegistryContext;
 public class GetAgendaEventListenersCommand
     implements
     ExecutableCommand<Collection<AgendaEventListener>> {
-
-    @XmlAttribute(name="out-identifier")
     private String outIdentifier;
 
     public String getOutIdentifier() {
