@@ -49,5 +49,10 @@ public interface SequencerMemory {
 
     DynamicFilter getActiveDynamicFilter(int filterIndex);
 
+    /**
+     * Identifies the event the node is delivering now, or no event when it is delivering none.
+     */
+    long getDeliveryEpoch();
+
     void removeActiveFilter(DynamicFilter filter);
 }

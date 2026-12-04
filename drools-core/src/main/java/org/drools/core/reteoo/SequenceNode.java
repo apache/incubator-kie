@@ -203,6 +203,13 @@ public class SequenceNode extends LeftTupleSource
         // Per alpha adapter: a filter emptied during the delivery is still linked and is unlinked when the delivery ends.
         private final boolean[] pendingRemoval;
 
+        private static final long NO_DELIVERY = -1L;
+
+        // The propagation number of the insert being delivered; the session never issues -1. It is per insert and
+        // not per alpha adapter: an event of two of the node's object types is delivered once through each adapter
+        // with the same number, and the same handle inserted again gets a new one.
+        private long deliveryEpoch = NO_DELIVERY;
+
         // Incremented by reset(). Sequencer memories created before a reset report themselves invalid.
         private int generation;
 
@@ -246,12 +253,18 @@ public class SequenceNode extends LeftTupleSource
             return list != null && (filter.getPrevious() != null || filter.getNext() != null || list.getFirst() == filter);
         }
 
-        void beginDelivery(int adapterIdx) {
+        void beginDelivery(int adapterIdx, long epoch) {
             delivering[adapterIdx] = true;
+            deliveryEpoch = epoch;
+        }
+
+        public long getDeliveryEpoch() {
+            return deliveryEpoch;
         }
 
         void endDelivery(int adapterIdx) {
             delivering[adapterIdx] = false;
+            deliveryEpoch = NO_DELIVERY;
             if (pendingRemoval[adapterIdx]) {
                 pendingRemoval[adapterIdx] = false;
                 LinkedList<DynamicFilter> list = this.activeFilters[adapterIdx];
@@ -321,6 +334,7 @@ public class SequenceNode extends LeftTupleSource
                 delivering[i] = false;
                 pendingRemoval[i] = false;
             }
+            deliveryEpoch = NO_DELIVERY;
             java.util.Arrays.fill(filters, null);
         }
 
@@ -398,11 +412,12 @@ public class SequenceNode extends LeftTupleSource
                 // emptied on the way is skipped. Filters appended by this delivery lie beyond `last` and do not
                 // receive the event that activated them.
                 DynamicFilter last = filters.getLast();
-                memory.beginDelivery(adapterIndex);
+                long epoch = pctx.getPropagationNumber();
+                memory.beginDelivery(adapterIndex, epoch);
                 try {
                     for (DynamicFilter f = filters.getFirst(); f != null; f = f.getNext()) {
                         if (!f.getSignalAdapters().isEmpty()) {
-                            f.assertObject(factHandle, reteEvaluator);
+                            f.assertObject(factHandle, reteEvaluator, epoch);
                         }
                         if (f == last) {
                             break;

@@ -364,7 +364,7 @@ public class Sequence implements RuleConditionElement {
             activeSignalAdapters[signalAdapterIndex] = signalAdapter;
 
             DynamicFilter filter = sequencerMemory.getActiveDynamicFilter(filterIndex);
-            filter.addSignalAdapter(signalAdapter);
+            filter.addSignalAdapter(signalAdapter, sequencerMemory.getDeliveryEpoch());
 
             return signalAdapter;
         }

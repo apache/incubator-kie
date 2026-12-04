@@ -154,6 +154,11 @@ public class SequencerMemoryImpl implements SequencerMemory {
     }
 
     @Override
+    public long getDeliveryEpoch() {
+        return nodeMemory.getDeliveryEpoch();
+    }
+
+    @Override
     public void removeActiveFilter(DynamicFilter filter) {
         nodeMemory.removeActiveFilter(filter);
     }

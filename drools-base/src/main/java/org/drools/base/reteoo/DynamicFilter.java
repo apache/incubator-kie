@@ -30,7 +30,6 @@ public class DynamicFilter extends AbstractLinkedListNode<DynamicFilter> {
     private AlphaNodeFieldConstraint  constraint;
     private LinkedList<SignalAdapter> signalAdapters;
     private int                       adapterIndex;
-    private long                      deliveryEpoch;
 
     public DynamicFilter(DynamicFilterProto proto) {
         this.constraint    = proto.getConstraint();
@@ -42,7 +41,7 @@ public class DynamicFilter extends AbstractLinkedListNode<DynamicFilter> {
         return adapterIndex;
     }
 
-    public void addSignalAdapter(SignalAdapter signalAdapter) {
+    public void addSignalAdapter(SignalAdapter signalAdapter, long deliveryEpoch) {
         signalAdapter.setRegistrationEpoch(deliveryEpoch);
         signalAdapters.add(signalAdapter);
     }
@@ -55,15 +54,16 @@ public class DynamicFilter extends AbstractLinkedListNode<DynamicFilter> {
         return signalAdapters;
     }
 
+    // deliveryEpoch identifies the event for the whole node: an adapter registered while this event was being
+    // delivered, to this filter or to another, carries it and does not receive the event. Such adapters are last.
     public void assertObject(final FactHandle factHandle,
-                             final ValueResolver valueResolver) {
-
-        final long startEpoch = ++this.deliveryEpoch;
+                             final ValueResolver valueResolver,
+                             final long deliveryEpoch) {
 
         if (constraint.getRequiredDeclarations().length == 0) {
             if (constraint.isAllowed(factHandle, valueResolver)) {
                 for (SignalAdapter current = signalAdapters.getFirst(); current != null; ) {
-                    if (current.getRegistrationEpoch() - startEpoch >= 0) {
+                    if (current.getRegistrationEpoch() == deliveryEpoch) {
                         break;
                     }
                     SignalAdapter next = current.getNext();
@@ -73,7 +73,7 @@ public class DynamicFilter extends AbstractLinkedListNode<DynamicFilter> {
             }
         } else {
             for (SignalAdapter current = signalAdapters.getFirst(); current != null; ) {
-                if (current.getRegistrationEpoch() - startEpoch >= 0) {
+                if (current.getRegistrationEpoch() == deliveryEpoch) {
                     break;
                 }
                 SignalAdapter next = current.getNext();
