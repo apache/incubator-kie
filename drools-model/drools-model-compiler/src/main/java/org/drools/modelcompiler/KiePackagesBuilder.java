@@ -132,15 +132,19 @@ import org.drools.model.patterns.GroupByPatternImpl;
 import org.drools.model.patterns.PatternImpl;
 import org.drools.model.patterns.QueryCallPattern;
 import org.drools.model.patterns.SequenceConditionImpl;
+import org.drools.model.patterns.TimedConditionImpl;
 import org.drools.base.reteoo.sequencing.Sequence;
+import org.drools.base.reteoo.sequencing.Sequence.TimeoutController;
 import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
+import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate.TimeoutTimer;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGateOutputSignalProcessor;
 import org.drools.base.reteoo.sequencing.signalprocessors.SignalIndex;
 import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
 import org.drools.base.reteoo.sequencing.signalprocessors.VetoSignalProcessor;
 import org.drools.base.reteoo.sequencing.steps.Step;
+import org.drools.core.time.impl.DurationTimer;
 import org.drools.model.view.SelfPatternBiding;
 import org.drools.modelcompiler.attributes.LambdaEnabled;
 import org.drools.modelcompiler.attributes.LambdaSalience;
@@ -567,7 +571,12 @@ public class KiePackagesBuilder {
         final int[] signalAdapterCounter = new int[]{0};
 
         for (int i = 0; i < n; i++) {
-            final Condition step = steps.get(i);
+            Condition step = steps.get(i);
+
+            // Unwrap a per-step timeout wrapper before routing by type.
+            Long stepTimeoutMillis = timeoutOf(step);
+            step = unwrapTimed(step);
+
             if (step.getType() == Condition.Type.NOT || step.getType() == Condition.Type.NOR) {
                 // Continuous absence guard.
                 // Fold all consecutive absent() steps together with the single following positive
@@ -579,7 +588,7 @@ public class KiePackagesBuilder {
 
                 // Consume the full run of consecutive absent() steps, accumulating veto gates.
                 while (true) {
-                    final Condition absenceStep = steps.get(i);
+                    final Condition absenceStep = unwrapTimed(steps.get(i));
                     final List<Condition> inner = absenceStep.getSubConditions();
                     // Validate: all children must be simple PATTERNs.
                     for (Condition child : inner) {
@@ -617,7 +626,7 @@ public class KiePackagesBuilder {
                         throw new IllegalArgumentException(
                             "sequence(): trailing absent() requires a following positive step.");
                     }
-                    final Condition nextStep = steps.get(i + 1);
+                    final Condition nextStep = unwrapTimed(steps.get(i + 1));
                     if (nextStep.getType() == Condition.Type.NOT || nextStep.getType() == Condition.Type.NOR) {
                         // Another absence guard — fold it into the same circuit.
                         i++;
@@ -628,10 +637,15 @@ public class KiePackagesBuilder {
                 }
 
                 final List<LogicGate> positiveGates = new ArrayList<>();
-                final Condition positiveStep = steps.get(i + 1);
+                final Condition rawPositiveStep = steps.get(i + 1);
+                final Long positiveTimeoutMillis = timeoutOf(rawPositiveStep);
+                final Condition positiveStep = unwrapTimed(rawPositiveStep);
                 final LogicGate positiveRoot = buildStepGate(ctx, group, positiveStep, filters,
                                                                positiveGates, gateCounter, seqIdx, signalAdapterCounter);
                 positiveRoot.setOutput(TerminatingSignalProcessor.get());
+                if (positiveTimeoutMillis != null) {
+                    positiveRoot.setPropagationTimer(new TimeoutTimer(positiveRoot, new DurationTimer(positiveTimeoutMillis)));
+                }
 
                 // Combine: all veto leaf gates + all positive gates into one LogicCircuit.
                 allGates.addAll(positiveGates);
@@ -642,14 +656,46 @@ public class KiePackagesBuilder {
                 final List<LogicGate> stepGates = new ArrayList<>();
                 final LogicGate root = buildStepGate(ctx, group, step, filters, stepGates, gateCounter, seqIdx, signalAdapterCounter);
                 root.setOutput(TerminatingSignalProcessor.get());
+                if (stepTimeoutMillis != null) {
+                    root.setPropagationTimer(new TimeoutTimer(root, new DurationTimer(stepTimeoutMillis)));
+                }
                 stepFactoryList.add(Step.of(new LogicCircuit(stepGates.toArray(new LogicGate[0]))));
             }
         }
 
         Sequence seq = new Sequence(0, stepFactoryList.toArray(new Step.StepFactory[0]));
         seq.setFilters(filters.toArray(new Pattern[0]));
+        long deadlineMillis = sc.getDeadlineMillis();
+        if (deadlineMillis > 0) {
+            seq.setController(new TimeoutController(new DurationTimer(deadlineMillis)));
+        }
         ctx.getRule().addSequence(seq);
         return null;
+    }
+
+    private static Long timeoutOf(Condition step) {
+        return step instanceof TimedConditionImpl ? ((TimedConditionImpl) step).getTimeoutMillis() : null;
+    }
+
+    /**
+     * Strips a per-step {@code within(...)} wrapper. Rejects nesting and wrapping an absence guard,
+     * since an absence guard has no activation to time out.
+     */
+    private static Condition unwrapTimed(Condition step) {
+        if (!(step instanceof TimedConditionImpl)) {
+            return step;
+        }
+        Condition inner = ((TimedConditionImpl) step).getInner();
+        if (inner instanceof TimedConditionImpl) {
+            throw new UnsupportedOperationException(
+                    "within(...) does not support nesting another within(...) on the same step; " +
+                    "one timeout per step.");
+        }
+        if (inner.getType() == Condition.Type.NOT || inner.getType() == Condition.Type.NOR) {
+            throw new UnsupportedOperationException(
+                    "within(...) cannot wrap an absent(...) step; apply within(...) to the positive step instead.");
+        }
+        return inner;
     }
 
     private ConditionalElement buildForAll( RuleContext ctx, GroupElement group, Condition condition ) {
@@ -698,6 +744,12 @@ public class KiePackagesBuilder {
                                     Condition node, List<Pattern> filters,
                                     List<LogicGate> stepGates, int[] gateCounter,
                                     int seqIdx, int[] signalAdapterCounter) {
+        // Top-level steps are unwrapped by the caller, so a wrapper here is nested in a gate.
+        if (node instanceof TimedConditionImpl) {
+            throw new UnsupportedOperationException(
+                    "within(...) can only wrap a whole sequence step; it cannot be nested inside " +
+                    "oneOf(...), noneOrAll(...) or and(...).");
+        }
         Condition.Type type = node.getType();
 
         if (type == Condition.Type.PATTERN) {
