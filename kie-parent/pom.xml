@@ -85,11 +85,14 @@
     <version.archunit.maven.plugin>5.0.0</version.archunit.maven.plugin>
     <version.artifact.transfer>0.9.1</version.artifact.transfer>
     <version.asciidoctor-maven-plugin>2.0.0-RC.1</version.asciidoctor-maven-plugin>
-    <version.at.yawk.lz4.java>1.11.4</version.at.yawk.lz4.java>
+    <!-- CVE-2026-106449, CVE-2026-106450, CVE-2026-106451, CVE-2026-106452, CVE-2026-106453 (GHSA-343h-94h5-c4wr, GHSA-gm45-99xc-r7wv,
+         GHSA-mcr4-qmvw-px4g, GHSA-4v53-57pg-c464, GHSA-6cx8-rjf8-pr8g): lz4-java 1.11.1 is vulnerable. Upgraded from 1.11.1 to 1.12.0
+         (1.11.4 is the minimum CVE-free release). Remove only if a later fix release supersedes it. -->
+    <version.at.yawk.lz4.java>1.12.0</version.at.yawk.lz4.java>
     <version.black.ninia>4.2.0</version.black.ninia>
     <version.build.helper.maven.plugin>3.4.0</version.build.helper.maven.plugin>
     <version.ch.obermuhlner>2.0.1</version.ch.obermuhlner>
-    <version.ch.qos.logback>1.6.3</version.ch.qos.logback>
+    <version.ch.qos.logback>1.6.5</version.ch.qos.logback>
     <version.com.fasterxml.jackson>2.22.3</version.com.fasterxml.jackson>
     <version.com.fasterxml.jackson.annotations>2.22</version.com.fasterxml.jackson.annotations>
     <version.com.fasterxml.jackson.databind>2.22.3</version.com.fasterxml.jackson.databind>
@@ -208,7 +211,7 @@
     <version.maven.plugin>3.15.1</version.maven.plugin>
     <version.maven.project>2.2.1</version.maven.project>
     <version.maven.resolver.api>1.9.27</version.maven.resolver.api>
-    <version.mongodb-driver-sync>5.11.1</version.mongodb-driver-sync>
+    <version.mongodb-driver-sync>5.14.0</version.mongodb-driver-sync>
     <version.nashorn>15.3</version.nashorn>
     <version.native2ascii-maven-plugin>1.0-beta-1</version.native2ascii-maven-plugin>
     <version.net.byte-buddy>1.17.6</version.net.byte-buddy>
