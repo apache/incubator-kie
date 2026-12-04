@@ -32,11 +32,15 @@ import org.kie.api.builder.Message;
 import org.kie.api.builder.ReleaseId;
 import org.kie.api.builder.model.KieModuleModel;
 import org.kie.api.runtime.KieContainer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 // DROOLS-6046
 public class ClassLoaderLeakTest {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ClassLoaderLeakTest.class);
 
     private static final String KIEBASE = "test";
 
@@ -144,10 +148,9 @@ public class ClassLoaderLeakTest {
 
             KieProject kp = (( KieContainerImpl ) kieContainer).getKieProject();
             ProjectClassLoader cl = (ProjectClassLoader) kp.getClassLoader();
-            System.out.printf("ProjectClassLoader.store size: %d, " + "retained bytes: %d.%n",
-                              cl.getStore().size(),
-                              cl.getStore().values().stream()
-                            .map(b->b.length).reduce(0,Integer::sum));
+            LOG.debug("ProjectClassLoader.store size: {}, retained bytes: {}",
+                      cl.getStore().size(),
+                      cl.getStore().values().stream().mapToInt(b -> b.length).sum());
 
             assertThat(cl.getStore().size() <= oldSize).isTrue();
             oldSize = cl.getStore().size();

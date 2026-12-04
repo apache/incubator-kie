@@ -285,7 +285,6 @@ public class RuleExtensionTest {
         List<Message> errors = kieBuilder.getResults().getMessages(Message.Level.ERROR);
         assertThat(errors.isEmpty()).as("Should have an error").isFalse();
 
-        System.out.println( errors );
         assertThat(errors.toString().contains("Circular")).isFalse();
         assertThat(errors.toString().contains("Base")).isTrue();
     }

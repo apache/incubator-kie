@@ -38,6 +38,8 @@ import org.kie.kogito.event.usertask.UserTaskInstanceStateDataEvent;
 import org.kie.kogito.event.usertask.UserTaskInstanceStateEventBody;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -52,6 +54,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 class UserTaskInstanceDataEventCodecTest {
+
+    private static final Logger LOG = LoggerFactory.getLogger(UserTaskInstanceDataEventCodecTest.class);
 
     private UserTaskInstanceDataEventCodec codec;
 
@@ -159,7 +163,7 @@ class UserTaskInstanceDataEventCodecTest {
                     .containsEntry("eventUser", event.getData().getEventUser());
 
         } catch (JsonProcessingException e) {
-            e.printStackTrace();
+            LOG.error("Unable to serialize the event", e);
         }
     }
 

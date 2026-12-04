@@ -60,10 +60,14 @@ import org.kie.api.event.rule.RuleRuntimeEventListener;
 import org.kie.api.runtime.KieContainer;
 import org.kie.api.runtime.StatelessKieSession;
 import org.kie.internal.command.CommandFactory;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 public class SequentialTest {
+
+    private static final Logger LOG = LoggerFactory.getLogger(SequentialTest.class);
 
     public static Stream<KieBaseTestConfiguration> parameters() {
         return TestParametersUtil2.getKieBaseCloudConfigurations(true).stream();
@@ -513,7 +517,7 @@ public class SequentialTest {
             //one shot measure
             long start = System.currentTimeMillis();
             ksession.execute( CommandFactory.newInsertElements(Arrays.asList(data)));
-            System.out.println( "Time for " + message + ":" + (System.currentTimeMillis() - start) );
+            LOG.info( "Time for {}: {} ms", message, System.currentTimeMillis() - start );
             assertThat(list.size() > 0).isTrue();
 
         } else {
@@ -532,7 +536,7 @@ public class SequentialTest {
                 //session.execute( data );
                 count++;
             }
-            System.out.println( "Iterations in for " + message + " : " + count );
+            LOG.info( "Iterations in {} ms for {} : {}", timetoMeasureIterations, message, count );
 
         }
 

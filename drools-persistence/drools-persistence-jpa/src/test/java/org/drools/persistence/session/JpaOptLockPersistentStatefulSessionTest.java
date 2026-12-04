@@ -111,7 +111,7 @@ public class JpaOptLockPersistentStatefulSessionTest {
                     ksession2latch.countDown();
                     ksession1latch.await(); // Wait for ksession2 to commit so ksesison1 will hit OptimisticLockException
                 } catch (InterruptedException e) {
-                    e.printStackTrace();
+                    logger.error("Interrupted while waiting for ksession2", e);
                 }
             }
         });
@@ -127,7 +127,7 @@ public class JpaOptLockPersistentStatefulSessionTest {
             try {
                 ksession1.insert(1);                
             } catch (Exception e) {
-                e.printStackTrace();
+                logger.error("ksession1 insert failed", e);
             } finally {
                 ksession1.dispose();
                 isKsession1finished = true;
@@ -139,7 +139,7 @@ public class JpaOptLockPersistentStatefulSessionTest {
                 try {
                     ksession2latch.await();
                 } catch (InterruptedException e) {
-                    e.printStackTrace();
+                    logger.error("Interrupted while waiting for ksession1", e);
                 }
                 ksession2latch = new CountDownLatch(1);
     
@@ -154,7 +154,7 @@ public class JpaOptLockPersistentStatefulSessionTest {
                 try {
             executor.awaitTermination(300, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
-            e.printStackTrace();
+            logger.error("Interrupted while waiting for termination", e);
         }
 
         assertThat(attempts.get()).isEqualTo(4);

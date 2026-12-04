@@ -46,7 +46,6 @@ public class ReuseContextInstanceFactory implements ContextInstanceFactory {
             contextInstanceContainer.addContextInstance(context.getType(), contextInstance);
             return contextInstance;
         } catch (Exception e) {
-            e.printStackTrace();
             throw new RuntimeException("Unable to instantiate context '"
                     + this.cls.getName() + "': " + e.getMessage(), e);
         }

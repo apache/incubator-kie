@@ -913,7 +913,6 @@ public class NamedConsequencesTest {
 
         List<String> results = executeTestWithDRL(kieBaseTestConfiguration, str);
 
-        System.out.println( results );
         assertThat(results.size()).isEqualTo(1);
         assertThat(results.contains("STILTON")).isTrue();
     }
@@ -936,7 +935,6 @@ public class NamedConsequencesTest {
 
         List<String> results = executeTestWithDRL(kieBaseTestConfiguration, str);
 
-        System.out.println( results );
         assertThat(results.size()).isEqualTo(1);
         assertThat(results.contains("cheddar")).isTrue();
     }

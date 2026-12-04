@@ -99,6 +99,8 @@ import org.kie.api.runtime.rule.Match;
 import org.kie.api.runtime.rule.QueryResults;
 import org.kie.api.time.SessionPseudoClock;
 import org.mockito.ArgumentCaptor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
@@ -107,6 +109,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 public class CepEspTest extends AbstractCepEspTest {
+
+    private static final Logger LOG = LoggerFactory.getLogger(CepEspTest.class);
 
     @org.junit.jupiter.api.BeforeEach
     public void setUpDeserializationFilter() {
@@ -2164,20 +2168,17 @@ public class CepEspTest extends AbstractCepEspTest {
             clock.advanceTime(5, TimeUnit.SECONDS); // 5 seconds
             ksession.insert(new OrderEvent("1", "customer A", 70));
             ksession.fireAllRules();
-            System.out.println(lengthResults);
             assertThat(lengthResults.contains(70.0)).isTrue();
 
             clock.advanceTime(10, TimeUnit.SECONDS); // 10 seconds
             ksession.insert(new OrderEvent("2", "customer A", 60));
             ksession.fireAllRules();
-            System.out.println(lengthResults);
             assertThat(lengthResults.contains(65.0)).isTrue();
 
             // Third interaction: advance clock and assert new data
             clock.advanceTime(10, TimeUnit.SECONDS); // 10 seconds
             ksession.insert(new OrderEvent("3", "customer A", 50));
             ksession.fireAllRules();
-            System.out.println(lengthResults);
             assertThat(lengthResults.contains(60.0)).isTrue();
 
             // Fourth interaction: advance clock and assert new data
@@ -3045,8 +3046,7 @@ public class CepEspTest extends AbstractCepEspTest {
             try {
                 ks = SerializationHelper.getSerialisedStatefulKnowledgeSession(ks, true);
             } catch (final Exception e) {
-                e.printStackTrace();
-                fail(e.getMessage());
+                fail(e.getMessage(), e);
             }
             ks.addEventListener(new DebugAgendaEventListener());
 
@@ -3093,8 +3093,7 @@ public class CepEspTest extends AbstractCepEspTest {
             try {
                 ks = SerializationHelper.getSerialisedStatefulKnowledgeSession(ks, true);
             } catch (final Exception e) {
-                e.printStackTrace();
-                fail(e.getMessage());
+                fail(e.getMessage(), e);
             }
         } finally {
             ks.dispose();
@@ -3132,8 +3131,7 @@ public class CepEspTest extends AbstractCepEspTest {
             try {
                 ks = SerializationHelper.getSerialisedStatefulKnowledgeSession(ks, true);
             } catch (final Exception e) {
-                e.printStackTrace();
-                fail(e.getMessage());
+                fail(e.getMessage(), e);
             }
 
             final List<Double> list = new ArrayList<>();
@@ -3181,8 +3179,7 @@ public class CepEspTest extends AbstractCepEspTest {
             try {
                 ks = SerializationHelper.getSerialisedStatefulKnowledgeSession(ks, true);
             } catch (final Exception e) {
-                e.printStackTrace();
-                fail(e.getMessage());
+                fail(e.getMessage(), e);
             }
         } finally {
             ks.dispose();
@@ -3218,8 +3215,7 @@ public class CepEspTest extends AbstractCepEspTest {
             try {
                 ks = SerializationHelper.getSerialisedStatefulKnowledgeSession(ks, true);
             } catch (final Exception e) {
-                e.printStackTrace();
-                fail(e.getMessage());
+                fail(e.getMessage(), e);
             }
             final ArrayList list = new ArrayList();
             ks.setGlobal("list", list);
@@ -3446,7 +3442,6 @@ public class CepEspTest extends AbstractCepEspTest {
                 clock.advanceTime(500, TimeUnit.MILLISECONDS);
                 ksession.fireAllRules();
 
-                System.out.println(list);
                 switch (j) {
                     case 0:
                         assertThat(list).isEqualTo(Arrays.asList("r6:1", "r5:1", "r3:1", "r2:1"));
@@ -4601,8 +4596,7 @@ public class CepEspTest extends AbstractCepEspTest {
             try {
                 ksession = SerializationHelper.getSerialisedStatefulKnowledgeSession(ksession, true);
             } catch (final Exception e) {
-                e.printStackTrace();
-                fail(e.getMessage());
+                fail(e.getMessage(), e);
             }
 
             list = new ArrayList<>();
@@ -4655,8 +4649,7 @@ public class CepEspTest extends AbstractCepEspTest {
             try {
                 ksession = SerializationHelper.getSerialisedStatefulKnowledgeSession(ksession, true);
             } catch (final Exception e) {
-                e.printStackTrace();
-                fail(e.getMessage());
+                fail(e.getMessage(), e);
             }
 
             list = new ArrayList<>();
@@ -4699,8 +4692,7 @@ public class CepEspTest extends AbstractCepEspTest {
             try {
                 ksession = SerializationHelper.getSerialisedStatefulKnowledgeSession(ksession, true);
             } catch (final Exception e) {
-                e.printStackTrace();
-                fail(e.getMessage());
+                fail(e.getMessage(), e);
             }
 
             list = new ArrayList<>();
@@ -4788,8 +4780,7 @@ public class CepEspTest extends AbstractCepEspTest {
             try {
                 ksession = SerializationHelper.getSerialisedStatefulKnowledgeSession(ksession, true);
             } catch (final Exception e) {
-                e.printStackTrace();
-                fail(e.getMessage());
+                fail(e.getMessage(), e);
             }
 
             clock = ksession.getSessionClock();
@@ -5333,8 +5324,7 @@ public class CepEspTest extends AbstractCepEspTest {
             try {
                 kieSessionDeserialized = SerializationHelper.getSerialisedStatefulKnowledgeSession(ksession, true);
             } catch (final Exception e) {
-                e.printStackTrace();
-                fail(e.getMessage());
+                fail(e.getMessage(), e);
             }
         } finally {
             ksession.dispose();
@@ -5642,7 +5632,7 @@ public class CepEspTest extends AbstractCepEspTest {
             try {
                 d = dateFormatter.parse(input);
             } catch (final ParseException e) {
-                e.printStackTrace();
+                LOG.error("Unable to parse the date", e);
             }
             return d;
         }
@@ -5697,7 +5687,7 @@ public class CepEspTest extends AbstractCepEspTest {
 
                 serializedSession = baos.toByteArray();
             } catch (final IOException e2) {
-                e2.printStackTrace();
+                LOG.error("Unable to marshall the session", e2);
             }
 
             for (final EventA current : events) {
@@ -5705,7 +5695,6 @@ public class CepEspTest extends AbstractCepEspTest {
                 KieSession ksession2 = null;
 
                 final Marshaller marshaller = KieServices.Factory.get().getMarshallers().newMarshaller(kieBase);
-                System.out.println("1) " + current);
                 try {
                     assertThat(serializedSession).isNotNull();
                     final ByteArrayInputStream bais = new ByteArrayInputStream(serializedSession);
@@ -5714,11 +5703,9 @@ public class CepEspTest extends AbstractCepEspTest {
                     clock = ksession2.getSessionClock();
                     bais.close();
                 } catch (final ClassNotFoundException | IOException e) {
-                    e.printStackTrace();
-                    fail(e.getMessage());
+                    fail(e.getMessage(), e);
                 }
 
-                System.out.println("2) " + current);
                 long currTime = clock.getCurrentTime();
                 final long nextTime = current.getTimestamp().getTime();
 
@@ -5733,11 +5720,8 @@ public class CepEspTest extends AbstractCepEspTest {
                     clock.advanceTime(diff, TimeUnit.MILLISECONDS);
                 }
 
-                System.out.println("3) " + current);
                 ksession2.insert(current);
                 ksession2.fireAllRules();
-
-                System.out.println("4) " + current);
 
                 // serialize knowledge session
                 try {
@@ -5745,11 +5729,9 @@ public class CepEspTest extends AbstractCepEspTest {
                     marshaller.marshall(baos, ksession2);
                     serializedSession = baos.toByteArray();
                 } catch (final IOException e2) {
-                    e2.printStackTrace();
-                    fail(e2.getMessage());
+                    fail(e2.getMessage(), e2);
                 }
                 ksession2.dispose();
-                System.out.println("5) " + current);
             }
 
             assertThat(list.size()).isEqualTo(1);

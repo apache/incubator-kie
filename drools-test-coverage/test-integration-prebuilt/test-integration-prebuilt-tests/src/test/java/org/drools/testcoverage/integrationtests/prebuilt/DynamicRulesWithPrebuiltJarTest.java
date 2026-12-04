@@ -101,8 +101,7 @@ public class DynamicRulesWithPrebuiltJarTest {
             assertThat(list.size()).isEqualTo(1);
 
         } catch (ClassCastException cce) {
-            cce.printStackTrace();
-            fail("No ClassCastException should be raised.");
+            fail("No ClassCastException should be raised.", cce);
         }
     }
 
@@ -169,8 +168,7 @@ public class DynamicRulesWithPrebuiltJarTest {
             }
 
         } catch (ClassCastException cce) {
-            cce.printStackTrace();
-            fail("No ClassCastException should be raised.");
+            fail("No ClassCastException should be raised.", cce);
         }
     }
 

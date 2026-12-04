@@ -35,18 +35,21 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.LongAdder;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import static org.assertj.core.api.Assertions.fail;
 
 @EnabledIfSystemProperty(named = "runTurtleTests", matches = "true")
 public class CompositeAgendaTest {
 
+    private static final Logger LOG = LoggerFactory.getLogger(CompositeAgendaTest.class);
+
     @Test 
     @Disabled
     public void testInALoop() {
         for (int i = 0; i < 100; i++) {
             testCreateHaltDisposeAgenda();
-            System.out.println("Done: " + i);
         }
     }
 
@@ -114,14 +117,14 @@ public class CompositeAgendaTest {
             try {
                 Thread.sleep(5000);
             } catch (final InterruptedException e) {
-                e.printStackTrace();
+                LOG.error("Interrupted while sleeping", e);
             }
             eventInsertThread.setActive(false);
         } finally {
             try {
                 kieSession.halt(); // This may hit GC overhead limit exceeded
             } catch (Throwable th) {
-                th.printStackTrace();
+                LOG.error("Unable to halt the session", th);
                 throw th;
             } finally {
                 kieSession.dispose();
@@ -131,8 +134,7 @@ public class CompositeAgendaTest {
                         executor.shutdownNow();
                     }
                 } catch (final InterruptedException e) {
-                    e.printStackTrace();
-                    fail(e.getMessage());
+                    fail(e.getMessage(), e);
                 }
             }
         }

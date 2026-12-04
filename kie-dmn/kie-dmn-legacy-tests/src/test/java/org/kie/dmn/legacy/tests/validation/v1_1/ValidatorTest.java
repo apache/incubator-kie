@@ -100,8 +100,7 @@ class ValidatorTest extends AbstractValidatorTest {
             assertThat(definitions).isNotNull();
             return definitions;
         } catch ( IOException e ) {
-            e.printStackTrace();
-            fail("Unable for the test suite to locate the file for validation.");
+            fail("Unable for the test suite to locate the file for validation.", e);
         }
         return null;
     }

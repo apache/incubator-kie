@@ -48,8 +48,7 @@ public class DependentScopeNamedBeanTest {
             final PomModel pom = generator.parse( "pom.xml",
                                                   is );
         } catch ( Exception e ) {
-            System.out.println( e.getMessage() );
-            fail( "This should not fail" );
+            fail( "This should not fail: " + e.getMessage() );
         }
 
     }

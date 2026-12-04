@@ -90,8 +90,6 @@ public class DRLDumperTest {
         final DrlDumper drlDumper = new DrlDumper();
         final String drlResult = drlDumper.dump(pkg);
 
-        System.out.println(drlResult);
-
         kbase = KieBaseUtil.getKieBaseFromKieModuleFromDrl("test", kieBaseTestConfiguration, drlResult);
         ksession = kbase.newKieSession();
 

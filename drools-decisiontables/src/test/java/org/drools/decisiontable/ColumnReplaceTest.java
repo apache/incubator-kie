@@ -44,8 +44,7 @@ public class ColumnReplaceTest {
         kbuilder.add(ResourceFactory.newClassPathResource("columnReplaceTest.drl.csv", getClass()), ResourceType.DTABLE, dTableConfiguration);
         if (kbuilder.hasErrors())
         {
-            System.out.println(kbuilder.getErrors());
-            fail("Knowledge builder cannot compile package!");
+            fail("Knowledge builder cannot compile package! " + kbuilder.getErrors());
         }
 
         InternalKnowledgeBase kbase = KnowledgeBaseFactory.newKnowledgeBase();

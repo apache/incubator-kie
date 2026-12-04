@@ -445,7 +445,6 @@ public class ScenarioTest {
             // @formatter:on            
             fail("Should not reach here");
         } catch ( AssertionError e ) {
-            System.out.println( e.getMessage() );
             assertThat(e.getMessage().contains("Insert excpected more")).isTrue();
         }
     }    
@@ -492,7 +491,6 @@ public class ScenarioTest {
             // @formatter:on            
             fail("Should not reach here");
         } catch ( AssertionError e ) {
-            System.out.println( e.getMessage() );
             assertThat(e.getMessage().contains("insert 2")).isTrue();
         }
     }     

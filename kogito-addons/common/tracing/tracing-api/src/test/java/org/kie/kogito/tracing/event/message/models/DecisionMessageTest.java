@@ -48,7 +48,6 @@ public class DecisionMessageTest {
         Message message = getDecisionMessage(new Random().nextInt(5));
         String retrieved = new ObjectMapper().writeValueAsString(message);
         assertThat(retrieved).isNotNull();
-        System.out.println(retrieved);
     }
 
     public static Message getDecisionMessage(int id) {

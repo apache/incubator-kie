@@ -27,7 +27,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.kie.api.KieBase;
 import org.kie.api.runtime.KieSession;
-import org.kie.api.runtime.rule.FactHandle;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -139,10 +138,9 @@ public class PolymorphismTest {
         KieBase kieBase = KieBaseUtil.getKieBaseFromKieModuleFromDrl("test", kieBaseTestConfiguration, drl);
         final KieSession ksession = kieBase.newKieSession();
 
-        FactHandle fh = ksession.insert( new X(0) );
+        ksession.insert( new X(0) );
         ksession.fireAllRules();
         assertThat(ksession.getObjects().size()).isEqualTo(0);
-        System.out.println(fh);
     }
 
     public static class A {

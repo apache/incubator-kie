@@ -166,8 +166,7 @@ public class ClassFieldAccessorTest {
             assertThat(strAccessor.getValue(instance)).as("Error reading String attr").isEqualTo(testString2);
 
         } catch ( Exception e ) {
-            e.printStackTrace();
-            fail( "No exception is supposed to be generated when creating field accessor: " + e );
+            fail( "No exception is supposed to be generated when creating field accessor: " + e, e );
         }
     }
 
@@ -245,8 +244,7 @@ public class ClassFieldAccessorTest {
             assertThat(((Short) shortAccessor.getValue(instance)).shortValue()).as("Error reading attr").isEqualTo((short) 0);
 
         } catch ( Exception e ) {
-            e.printStackTrace();
-            fail( "No exception is supposed to be generated when creating field accessor: " + e );
+            fail( "No exception is supposed to be generated when creating field accessor: " + e, e );
         }
     }
 

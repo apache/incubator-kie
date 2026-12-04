@@ -74,7 +74,6 @@ public class ReteooRuleBuilderTest {
         final Consequence consequence = new Consequence<KnowledgeHelper>() {
             public void evaluate(KnowledgeHelper knowledgeHelper,
                                  ValueResolver valueResolver) throws Exception {
-                System.out.println( "Consequence!" );
             }
 
             public void readExternal(ObjectInput in) throws IOException, ClassNotFoundException {

@@ -64,7 +64,7 @@ public class MultipleProcessesPerThreadTest {
             hello.join();
             user.join();
         } catch (Throwable t) {
-            t.printStackTrace();
+            logger.error("Interrupted or failed while joining the threads", t);
         }
 
         assertThat(hello.status).as("Hello World process thread did not complete successfully").isSameAs(Status.SUCCESS);
@@ -92,7 +92,6 @@ public class MultipleProcessesPerThreadTest {
 
                 kruntime = InternalProcessRuntime.asKogitoProcessRuntime(kbuilder.newKieBase().newKieSession());
             } catch (Exception e) {
-                e.printStackTrace();
                 logger.error("Unable to set up knowlede base or session.", e);
                 this.status = Status.FAIL;
             }
@@ -107,13 +106,13 @@ public class MultipleProcessesPerThreadTest {
                 try {
                     kruntime.startProcess("hello-world");
                 } catch (Throwable t) {
-                    t.printStackTrace();
+                    logger.error("Unable to start the hello-world process", t);
                 }
 
                 try {
                     latch.await(1, TimeUnit.MINUTES);
                 } catch (Throwable t) {
-                    t.printStackTrace();
+                    logger.error("Interrupted while waiting for the latch", t);
                 }
             }
 
@@ -145,7 +144,6 @@ public class MultipleProcessesPerThreadTest {
 
                 kruntime = InternalProcessRuntime.asKogitoProcessRuntime(kbuilder.newKieBase().newKieSession());
             } catch (Exception e) {
-                e.printStackTrace();
                 logger.error("Unable to set up knowlede base or session.", e);
                 this.status = Status.FAIL;
             }
@@ -163,13 +161,13 @@ public class MultipleProcessesPerThreadTest {
                 try {
                     kruntime.startProcess("user-task");
                 } catch (Throwable t) {
-                    t.printStackTrace();
+                    logger.error("Unable to start the user-task process", t);
                 }
 
                 try {
                     Thread.sleep(1000);
                 } catch (InterruptedException e) {
-                    e.printStackTrace();
+                    logger.error("Interrupted while sleeping", e);
                 }
 
                 List<KogitoWorkItem> items;
@@ -178,14 +176,14 @@ public class MultipleProcessesPerThreadTest {
                     try {
                         kruntime.getKogitoWorkItemManager().completeWorkItem(item.getStringId(), null);
                     } catch (Throwable t) {
-                        t.printStackTrace();
+                        logger.error("Unable to complete the work item", t);
                     }
                 }
 
                 try {
                     latch.await(1, TimeUnit.MINUTES);
                 } catch (Throwable t) {
-                    t.printStackTrace();
+                    logger.error("Interrupted while waiting for the latch", t);
                 }
             }
 

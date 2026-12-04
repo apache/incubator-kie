@@ -234,7 +234,7 @@ public abstract class AbstractCodegenIT {
     private TempPaths conditionallyDumpGeneratedFile(Path temp, GeneratedFile entry) throws IOException {
         Path tempDirectory = temp != null ? temp : Files.createTempDirectory("KOGITO_TESTS");
         String relativePath = entry.relativePath();
-        LOGGER.info("Dumping generated file {} in {}", relativePath, temp);
+        LOGGER.debug("Dumping generated file {} in {}", relativePath, tempDirectory);
         Path fpath = tempDirectory.resolve(relativePath);
         fpath.getParent().toFile().mkdirs();
         Files.write(fpath, entry.contents());

@@ -58,9 +58,8 @@ public class UnicodeInXLSTest {
         KnowledgeBuilder kbuilder = KnowledgeBuilderFactory.newKnowledgeBuilder();
         kbuilder.add(ResourceFactory.newClassPathResource("unicode.drl.xls", getClass()), ResourceType.DTABLE, dtconf);
         if (kbuilder.hasErrors()) {
-            System.out.println(kbuilder.getErrors().toString());
-            System.out.println(DecisionTableFactory.loadFromInputStream(getClass().getResourceAsStream("unicode.drl.xls"), dtconf));
-            fail("Cannot build XLS decision table containing utf-8 characters\n" + kbuilder.getErrors().toString() );
+            String drl = DecisionTableFactory.loadFromInputStream(getClass().getResourceAsStream("unicode.drl.xls"), dtconf);
+            fail("Cannot build XLS decision table containing utf-8 characters\n" + kbuilder.getErrors().toString() + "\nGenerated DRL:\n" + drl);
         }
         InternalKnowledgeBase kbase = KnowledgeBaseFactory.newKnowledgeBase();
         kbase.addPackages(kbuilder.getKnowledgePackages());

@@ -572,19 +572,16 @@ public class PrototypeTest {
         @Override
         public void rowInserted(Row row) {
             inserts++;
-            System.out.println("rowInserted: " + row.get("c") + "; " + row.get("a"));
         }
 
         @Override
         public void rowDeleted(Row row) {
             deletes++;
-            System.out.println("rowDeleted: " + row.get("c") + "; " + row.get("a"));
         }
 
         @Override
         public void rowUpdated(Row row) {
             updates++;
-            System.out.println("rowUpdated: " + row.get("c") + "; " + row.get("a"));
         }
     }
 
@@ -1024,7 +1021,6 @@ public class PrototypeTest {
                             PrototypeEventInstance controlEvent = controlPrototype.newInstance().withExpiration(10, TimeUnit.SECONDS);
                             controlEvent.put("name", "R1" );
                             controlEvent.put("event", t1 );
-                            System.out.println("insert: " + controlEvent);
                             drools.insert(controlEvent);
                         })
                 );
@@ -1037,7 +1033,6 @@ public class PrototypeTest {
                             PrototypeEventInstance controlEvent = controlPrototype.newInstance().withExpiration(10, TimeUnit.SECONDS);
                             controlEvent.put("name", "R2" );
                             controlEvent.put("event", t1 );
-                            System.out.println("insert: " + controlEvent);
                             drools.insert(controlEvent);
                         })
                 );
@@ -1053,7 +1048,6 @@ public class PrototypeTest {
                         on(resultCount).execute((drools, count) -> {
                             PrototypeEventInstance controlEvent = controlPrototype.newInstance().withExpiration(10, TimeUnit.SECONDS);
                             controlEvent.put("name", "start_R" );
-                            System.out.println("insert: " + controlEvent);
                             drools.insert(controlEvent);
                         })
                 );
@@ -1067,7 +1061,6 @@ public class PrototypeTest {
                         on(resultCount).execute((drools, count) -> {
                             PrototypeEventInstance controlEvent = controlPrototype.newInstance().withExpiration(10, TimeUnit.SECONDS);
                             controlEvent.put("name", "end_R" );
-                            System.out.println("insert: " + controlEvent);
                             drools.insert(controlEvent);
                         })
                 );
@@ -1078,7 +1071,6 @@ public class PrototypeTest {
                         not( protoPattern(controlVar2).expr( "name", Index.ConstraintType.EQUAL, "end_R" ).expr( after(0, TimeUnit.SECONDS, 10, TimeUnit.SECONDS), controlVar1 ) ),
                         on(controlVar1).execute((drools, c1) -> {
                             drools.delete(c1);
-                            System.out.println("FIRE!");
                             result.setValue("fired");
                         })
                 );

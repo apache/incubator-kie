@@ -152,8 +152,7 @@ public class BindTest {
                                                                         drl);
             assertThat(kieBuilder.getResults().getMessages()).isNotEmpty();
         } catch (final Exception e) {
-            e.printStackTrace();
-            fail("Exception should not be thrown ");
+            fail("Exception should not be thrown ", e);
         }
     }
 

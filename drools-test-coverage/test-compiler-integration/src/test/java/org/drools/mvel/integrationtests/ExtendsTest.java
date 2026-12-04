@@ -179,8 +179,6 @@ public class ExtendsTest {
         assertThat(leg.get(b, "prop")).isEqualTo(true);
         assertThat(leg.get(b, "oneMoreField")).isEqualTo("Hello");
 
-        System.out.println(b);
-
     }
 
     @ParameterizedTest(name = "KieBase type={0}")
@@ -204,7 +202,6 @@ public class ExtendsTest {
             assertThat(ctor).isNotNull();
 
         Object w = ctor.newInstance("Adam",20,"Carpenter",150.0,40);
-        System.out.println(w);
         assertThat(worker.get(w, "name")).isEqualTo("Adam");
 
         ksession.fireAllRules();
@@ -240,8 +237,6 @@ public class ExtendsTest {
         assertThat(test.get(x, "fieldlng")).isEqualTo(9999L);
 
 
-        System.out.println(x);
-
     }
 
 
@@ -266,8 +261,6 @@ public class ExtendsTest {
         assertThat(test.get(x, "fieldbln")).isEqualTo(true);
         assertThat(test.get(x, "fieldchr")).isEqualTo('x');
         assertThat(test.get(x, "fieldlng")).isEqualTo(9999L);
-
-        System.out.println(x);
 
     }
 
@@ -294,8 +287,6 @@ public class ExtendsTest {
         assertThat(test.get(x, "fieldchr")).isEqualTo('x');
         assertThat(test.get(x, "fieldlng")).isEqualTo(9999L);
 
-        System.out.println(x);
-
 
 
         FactType test2 = ksession.getKieBase().getFactType("org.drools.compiler","MySimpleExpressionBean");
@@ -315,7 +306,6 @@ public class ExtendsTest {
         assertThat(test2.get(x, "fieldchr")).isEqualTo('x');
         assertThat(test2.get(x, "fieldlng")).isEqualTo(9999L);
 
-        System.out.println(x);
     }
 
     @ParameterizedTest(name = "KieBase type={0}")
@@ -522,7 +512,6 @@ public class ExtendsTest {
             assertThat(h instanceof DefaultEventHandle).isTrue();
         }
 
-        System.out.println( list );
         assertThat(list.size()).isEqualTo(5);
         assertThat(list.contains(0)).isTrue();
         assertThat(list.contains(1)).isTrue();
@@ -611,7 +600,6 @@ public class ExtendsTest {
         List<Message> errors = kieBuilder.getResults().getMessages(Message.Level.ERROR);
         assertThat(errors.isEmpty()).as("Should have an error").isFalse();
 
-        System.out.println( errors );
         assertThat(errors.toString().contains("circular")).isTrue();
     }
 

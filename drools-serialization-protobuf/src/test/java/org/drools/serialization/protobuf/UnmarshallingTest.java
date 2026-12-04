@@ -98,8 +98,7 @@ public class UnmarshallingTest {
         try {
             ksession = MarshallerFactory.newMarshaller( knowledgeBase ).unmarshall( bais );
         } catch ( Throwable t ) {
-            t.printStackTrace();
-            fail( t.getClass().getSimpleName() + " thrown when trying to unmarshall (see stack trace in output)." );
+            fail( t.getClass().getSimpleName() + " thrown when trying to unmarshall (see stack trace in output).", t );
         }
         int rules = ksession.fireAllRules();
         assertThat(rules).isEqualTo(2);

@@ -38,6 +38,8 @@ import org.drools.core.rule.consequence.InternalMatch;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.kie.api.runtime.rule.FactHandle;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 
@@ -54,6 +56,8 @@ import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
  * 
  */
 public class BinaryHeapQueueTest {
+
+    private static final Logger LOG = LoggerFactory.getLogger(BinaryHeapQueueTest.class);
 
     private List<Integer[]>  perms = new ArrayList<Integer[]>();
     private final static int max   = 20;
@@ -111,12 +115,11 @@ public class BinaryHeapQueueTest {
                 //      System.out.println( sb.toString() );
             }
         }
-        System.out.println("time:" + (System.currentTimeMillis() - time));
+        LOG.debug("testShuffled took {} ms", System.currentTimeMillis() - time);
     }
 
     @BeforeEach
     public void setup() {
-        System.out.println( "Running setup" );
         Integer[] a = new Integer[max];
         for ( int i = 0; i < max; i++ ) {
             a[i] = i;

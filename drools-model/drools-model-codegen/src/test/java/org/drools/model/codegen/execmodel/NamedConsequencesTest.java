@@ -367,7 +367,6 @@ public class NamedConsequencesTest extends BaseModelTest {
 
         ksession.fireAllRules();
 
-        System.out.println(results);
         assertThat(results.size()).isEqualTo(1);
         assertThat(results.contains("cheddar")).isTrue();
     }

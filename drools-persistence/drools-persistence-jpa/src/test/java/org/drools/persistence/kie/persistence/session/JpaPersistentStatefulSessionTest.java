@@ -45,6 +45,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.kie.api.KieBase;
 import org.kie.api.KieServices;
 import org.kie.api.builder.KieFileSystem;
+import org.kie.api.builder.Message;
 import org.kie.api.builder.Results;
 import org.kie.api.builder.model.KieModuleModel;
 import org.kie.api.command.Command;
@@ -828,8 +829,7 @@ public class JpaPersistentStatefulSessionTest {
                               .writeKModuleXML( kmodel.toXML() );
 
         Results results = ks.newKieBuilder(kfs).buildAll().getResults();
-        System.out.println(results.getMessages());
-
+        assertThat(results.hasMessages(Message.Level.ERROR)).as(results.getMessages().toString()).isFalse();
 
         KieContainer kcontainer = ks.newKieContainer( ks.getRepository().getDefaultReleaseId() );
 
@@ -867,7 +867,6 @@ public class JpaPersistentStatefulSessionTest {
         assertThat(ksession.getFactCount()).isEqualTo(2);
 
         for (FactHandle fh : ksession.getFactHandles()) {
-            System.out.println(fh);
             if (fh.toString().contains( "String:A" )) {
                 ksession.delete( fh );
             }

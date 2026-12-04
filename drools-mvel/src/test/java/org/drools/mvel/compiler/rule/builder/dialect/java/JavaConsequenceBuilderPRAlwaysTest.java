@@ -49,12 +49,16 @@ import org.drools.mvel.java.JavaExprAnalyzer;
 import org.junit.jupiter.api.Test;
 import org.kie.internal.builder.KnowledgeBuilderFactory;
 import org.kie.internal.builder.conf.PropertySpecificOption;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.drools.compiler.rule.builder.RuleBuildContext.descrToRule;
 import static org.drools.mvel.asm.AsmUtil.fixBlockDescr;
 
 public class JavaConsequenceBuilderPRAlwaysTest {
+
+    private static final Logger LOG = LoggerFactory.getLogger(JavaConsequenceBuilderPRAlwaysTest.class);
 
     private RuleBuildContext context;
     private RuleDescr ruleDescr;
@@ -146,7 +150,7 @@ public class JavaConsequenceBuilderPRAlwaysTest {
             assertEqualsIgnoreSpaces( expected,
                                       fixed );
         } catch ( RecognitionException e ) {
-            e.printStackTrace();
+            LOG.error("Unable to analyze the consequence", e);
         }
 
     }
@@ -179,7 +183,7 @@ public class JavaConsequenceBuilderPRAlwaysTest {
             assertEqualsIgnoreSpaces( expected,
                                       fixed );
         } catch ( RecognitionException e ) {
-            e.printStackTrace();
+            LOG.error("Unable to analyze the consequence", e);
         }
 
     }

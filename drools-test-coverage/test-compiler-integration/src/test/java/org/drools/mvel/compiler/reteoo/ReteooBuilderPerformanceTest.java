@@ -54,18 +54,14 @@ public class ReteooBuilderPerformanceTest {
     private static void addRules(InternalKnowledgePackage pkg) {
         ReteooBuilder[]  reteBuilders   = getReteBuilders(RETEBUILDER_COUNT);
 
-        System.out.println("Adding rules to ReteBuilder");
         long    start   = System.currentTimeMillis();
         for (ReteooBuilder reteBuilder : reteBuilders) {
             for (Rule rule : pkg.getRules())
                 reteBuilder.addRule((RuleImpl)rule, Collections.emptyList());
         }
-        System.out.println("Added "+RULE_COUNT+" rules to each ReteBuilder's in "+
-                           format(System.currentTimeMillis()-start));
     }
 
     private static ReteooBuilder[] getReteBuilders(int count) {
-        System.out.println("Creating "+count+" ReteBuilder's");
         ReteooBuilder[]  reteBuilders   = new ReteooBuilder[count];
         CompositeBaseConfiguration conf = (CompositeBaseConfiguration) RuleBaseFactory.newKnowledgeBaseConfiguration();
 
@@ -78,7 +74,6 @@ public class ReteooBuilderPerformanceTest {
     private static InternalKnowledgePackage generatePackage(int ruleCount) throws DroolsParserException {
         StringReader    reader  = new StringReader(generateRules(ruleCount));
         
-        System.out.println("Generating packages");
         KnowledgeBuilderImpl pkgBuilder = new KnowledgeBuilderImpl();
         try {
             pkgBuilder.addPackageFromDrl( reader );
@@ -94,7 +89,6 @@ public class ReteooBuilderPerformanceTest {
     }
 
     private static String generateRules(int ruleCount) {
-        System.out.println("Generating "+ruleCount+" rules");
         StringBuilder   sb  = new StringBuilder( LargeRuleBase.getHeader());
 
         for (int i = 1; i <= ruleCount; i++) {

@@ -27,6 +27,8 @@ import org.drools.drl.parser.lang.dsl.DSLTokenizedMappingFile;
 import org.drools.drl.parser.lang.dsl.DefaultExpander;
 import org.junit.jupiter.api.Test;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 public class ANTLRDSLTest {
 
     @Test
@@ -45,7 +47,8 @@ public class ANTLRDSLTest {
         DefaultExpander ex = new DefaultExpander();
         ex.addDSLMapping( tokenizedFile.getMapping() );
         
-        System.err.println(ex.expand( "rule 'x' \n when \n address is present where name is \"foo\" and age is \"32\" \n then \n end" ));
+        String expanded = ex.expand( "rule 'x' \n when \n address is present where name is \"foo\" and age is \"32\" \n then \n end" );
+        assertThat(expanded).isNotBlank();
     }
 
     @Test
@@ -54,7 +57,7 @@ public class ANTLRDSLTest {
         String pattern = "(\\W|^)where\\s+([\\S]+)\\s+is \"(.*?)\"(\\W|$)";
         java.util.regex.Pattern p = java.util.regex.Pattern.compile(pattern);
         java.util.regex.Matcher m = p.matcher(input);
-        System.out.println("SIMPLE MATCHER matches: " + m.matches());
+        assertThat(m.find()).isTrue();
     }
 
 }

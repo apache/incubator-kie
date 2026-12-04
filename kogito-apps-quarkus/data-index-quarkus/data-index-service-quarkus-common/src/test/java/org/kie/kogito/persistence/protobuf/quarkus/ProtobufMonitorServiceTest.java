@@ -31,6 +31,8 @@ import org.kie.kogito.persistence.protobuf.ProtobufService;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -38,6 +40,8 @@ import static org.mockito.Mockito.doAnswer;
 
 @ExtendWith(MockitoExtension.class)
 class ProtobufMonitorServiceTest {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ProtobufMonitorServiceTest.class);
 
     @Mock
     ProtobufService protobufService;
@@ -67,7 +71,7 @@ class ProtobufMonitorServiceTest {
                     Files.write(file2, "test".getBytes());
                     Files.write(file1, "test".getBytes());
                 } catch (Exception e) {
-                    e.printStackTrace();
+                    LOG.error("Unable to write the proto files", e);
                 }
             };
             protobufMonitorService.startMonitoring(null);
@@ -106,7 +110,7 @@ class ProtobufMonitorServiceTest {
                     Files.createFile(sub.resolve("test2.txt"));
                     Files.createFile(sub.resolve("test2.proto")); // valid proto file
                 } catch (Exception e) {
-                    e.printStackTrace();
+                    LOG.error("Unable to create the proto files", e);
                 }
             };
             protobufMonitorService.startMonitoring(null);

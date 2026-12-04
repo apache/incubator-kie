@@ -22,6 +22,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.io.StringReader;
+import java.util.Map;
 
 import org.drools.drl.parser.lang.dsl.DSLMappingEntry;
 import org.drools.drl.parser.lang.dsl.DSLMappingFile;
@@ -53,8 +54,7 @@ public class DSLMappingFileTest {
 
             assertThat(this.file.getMapping().getEntries().size()).isEqualTo(31);
         } catch ( final IOException e ) {
-            e.printStackTrace();
-            fail( "Should not raise exception " );
+            fail( "Should not raise exception ", e );
         }
 
     }
@@ -82,8 +82,7 @@ public class DSLMappingFileTest {
             assertThat(entry.getMappingValue()).isEqualTo("Attribute( {attr} in ({list}) )");
 
         } catch ( final IOException e ) {
-            e.printStackTrace();
-            fail( "Should not raise exception " );
+            fail( "Should not raise exception ", e );
         }
 
     }
@@ -123,8 +122,7 @@ public class DSLMappingFileTest {
             assertThat(result).isEqualTo(expected);
 
         } catch ( final IOException e ) {
-            e.printStackTrace();
-            fail( "Should not raise exception " );
+            fail( "Should not raise exception ", e );
         }
 
     }
@@ -159,8 +157,7 @@ public class DSLMappingFileTest {
             assertThat(ruleAfterExpansion).isEqualTo(expected);
 
         } catch ( final IOException e ) {
-            e.printStackTrace();
-            fail( "Should not raise exception " );
+            fail( "Should not raise exception ", e );
         }
 
     }
@@ -192,8 +189,7 @@ public class DSLMappingFileTest {
             assertThat(ruleAfterExpansion).isEqualTo(expected);
 
         } catch ( final IOException e ) {
-            e.printStackTrace();
-            fail( "Should not raise exception " );
+            fail( "Should not raise exception ", e );
         }
 
     }
@@ -222,8 +218,7 @@ public class DSLMappingFileTest {
             assertThat(entry.getMappingValue()).isEqualTo("Attribute( something == \"{value}\" )");
 
         } catch ( final IOException e ) {
-            e.printStackTrace();
-            fail( "Should not raise exception " );
+            fail( "Should not raise exception ", e );
         }
 
     }
@@ -247,16 +242,15 @@ public class DSLMappingFileTest {
 
             assertThat(entry.getSection()).isEqualTo(DSLMappingEntry.CONDITION);
             assertThat(entry.getMetaData()).isEqualTo(DSLMappingEntry.EMPTY_METADATA);
-            System.out.println( entry.getValuePattern() );
-            System.out.println( entry.getVariables() );
+            assertThat(entry.getValuePattern()).isEqualTo("Attribute( {attr} in ({list}) )");
+            assertThat(entry.getVariables()).isEqualTo(Map.of("attr", 1, "list", 2));
             assertThat(entry.getMappingKey()).isEqualTo("ATTRIBUTE {attr:ENUM:Attribute.value} in {list}");
             assertThat(entry.getMappingValue()).isEqualTo("Attribute( {attr} in ({list}) )");
 
             assertThat(entry.getKeyPattern().toString()).isEqualTo("(?:(?<=^)|(?<=\\W))ATTRIBUTE\\s+(.*?)\\s+in\\s+(.*?)$");
 
         } catch ( final IOException e ) {
-            e.printStackTrace();
-            fail( "Should not raise exception " );
+            fail( "Should not raise exception ", e );
         }
 
     }

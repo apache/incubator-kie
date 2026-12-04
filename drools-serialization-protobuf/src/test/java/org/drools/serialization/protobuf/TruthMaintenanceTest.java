@@ -260,7 +260,6 @@ public class TruthMaintenanceTest extends CommonTestMethodBase {
             session = getSerialisedStatefulKnowledgeSession( session,
                                                              true );
 
-            System.out.println( list );
             assertThat(list.size()).isEqualTo(3);
 
             assertThat(session.getObjects().size()).isEqualTo(3);
@@ -850,10 +849,6 @@ public class TruthMaintenanceTest extends CommonTestMethodBase {
             h = getFactHandle( h, ksession );
             ksession.delete( h );
             ksession.fireAllRules();
-
-            for ( Object o : ksession.getObjects() ) {
-                System.out.println( o );
-            }
 
             ksession = getSerialisedStatefulKnowledgeSession(ksession, true);
             assertThat(ksession.getObjects(new ClassObjectFilter( CheeseEqual.class )).size()).isEqualTo(0);

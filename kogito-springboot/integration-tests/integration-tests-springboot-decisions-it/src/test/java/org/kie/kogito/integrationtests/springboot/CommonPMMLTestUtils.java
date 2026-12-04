@@ -53,7 +53,6 @@ public class CommonPMMLTestUtils {
                 .body(inputData)
                 .when()
                 .post(path);
-        System.out.println(response.body().prettyPrint());
         response.then()
                 .statusCode(500)
                 .body("exception", isA(String.class));
@@ -69,7 +68,6 @@ public class CommonPMMLTestUtils {
                 .body(inputData)
                 .when()
                 .post(path);
-        System.out.println(response.body().prettyPrint());
         Object resultVariables = response
                 .then()
                 .statusCode(200)
@@ -99,7 +97,6 @@ public class CommonPMMLTestUtils {
                 .body(inputData)
                 .when()
                 .post(path);
-        System.out.println(response.body().prettyPrint());
         response.then()
                 .statusCode(500)
                 .body("exception", isA(String.class));

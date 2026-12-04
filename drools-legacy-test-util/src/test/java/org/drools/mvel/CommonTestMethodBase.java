@@ -445,8 +445,7 @@ public class CommonTestMethodBase {
             ksession = marshaller.unmarshall(bais, sessionConfig, null);
             bais.close();
         } catch (Exception e) {
-            e.printStackTrace();
-            fail("unexpected exception :" + e.getMessage());
+            fail("unexpected exception :" + e.getMessage(), e);
         }
         return ksession;
     }

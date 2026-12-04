@@ -33,10 +33,14 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.kie.api.KieBase;
 import org.kie.api.runtime.KieSession;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 public abstract class BaseConcurrencyTest {
+
+    private static final Logger LOG = LoggerFactory.getLogger(BaseConcurrencyTest.class);
 
     protected static int LOOP = 500;
     protected static int THREADS = 32;
@@ -105,7 +109,7 @@ public abstract class BaseConcurrencyTest {
             }
 
             if (!exceptions.isEmpty()) {
-                exceptions.get(0).printStackTrace();
+                LOG.error("Concurrent task failed", exceptions.get(0));
             }
 
             assertThat(exceptions.size()).isEqualTo(0);

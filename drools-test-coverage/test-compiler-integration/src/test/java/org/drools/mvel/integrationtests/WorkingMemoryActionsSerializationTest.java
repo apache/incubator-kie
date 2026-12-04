@@ -111,7 +111,6 @@ public class WorkingMemoryActionsSerializationTest {
             @Override
             public void afterMatchFired(final AfterMatchFiredEvent event) {
                 final String name = event.getMatch().getRule().getName();
-                System.out.println(name + " fired!");
                 synchronized (ruleCalls) {
                     Integer calls = ruleCalls.get(name);
                     if (calls == null) {
@@ -143,19 +142,15 @@ public class WorkingMemoryActionsSerializationTest {
 
         playAnEvent("discardCard");
         checkExecutions(RULES, Arrays.asList(1, 1, 1, 0));
-        System.out.println("first played");
 
         playAnEvent("discardCard");
         checkExecutions(RULES, Arrays.asList(2, 2, 2, 0));
-        System.out.println("second played");
 
         playAnEvent("discardCardIrr");
         checkExecutions(RULES, Arrays.asList(3, 3, 2, 1));
-        System.out.println("third played");
 
         playAnEvent("discardCardIrr");
         checkExecutions(RULES, Arrays.asList(4, 4, 2, 2));
-        System.out.println("fourth played");
 
     }
 

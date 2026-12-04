@@ -133,7 +133,6 @@ public class MvelDialectTest extends BaseModelTest {
 
         Collection<Person> results = getObjectsIntoList(ksession, Person.class);
         assertThat(results.iterator().next().getAge()).isEqualTo(1);
-        results.forEach(System.out::println);
     }
 
     @ParameterizedTest
@@ -171,7 +170,6 @@ public class MvelDialectTest extends BaseModelTest {
         ksession.fireAllRules();
 
         Collection<String> results = getObjectsIntoList(ksession, String.class);
-        System.out.println(results);
         assertThat(results.contains("Hello World")).isFalse();
         assertThat(results.contains("Modified person age to 1 for: Matteo")).isTrue();
     }

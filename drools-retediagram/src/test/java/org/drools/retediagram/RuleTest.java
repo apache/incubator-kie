@@ -89,7 +89,6 @@ public class RuleTest extends CommonTestMethodBase {
         assertThat(check.contains("blue")).as("contains blue").isTrue();
 	    
 	    ReteDumper.dumpRete(session);
-	    System.out.println("---");
 	    ReteDiagram.newInstance()
 	            .configLayout(Layout.VLEVEL)
 	            // needs: System.setProperty("java.awt.headless", "false"); for: .configOpenFile(true, true)
@@ -384,7 +383,6 @@ public class RuleTest extends CommonTestMethodBase {
                 "    System.out.println($l);\n" + 
                 "    controlSet.add($l);\n" + 
                 "end";
-        System.out.println(drl);
         
         KieSession session = new KieHelper().addContent(drl, ResourceType.DRL).build().newKieSession();
         ReteDumper.dumpRete(session);
@@ -413,7 +411,6 @@ public class RuleTest extends CommonTestMethodBase {
                     "    System.out.println(\"->> firing with \"+$l);\n" + 
                     "    controlSet.add($l);\n" + 
                     "end";
-            System.out.println(drl);
             
             KieSession session = new KieHelper().addContent(drl, ResourceType.DRL).build().newKieSession();
             ReteDumper.dumpRete(session);

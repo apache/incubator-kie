@@ -55,8 +55,7 @@ public class JavaExprAnalyzerTest {
             assertThat(vars.contains("thisIsAGoodVar")).isTrue();
             
         } catch ( RecognitionException e ) {
-            e.printStackTrace();
-            fail( "Not supposed to raise exception: "+e.getMessage());
+            fail( "Not supposed to raise exception: "+e.getMessage(), e);
         }
     }
 

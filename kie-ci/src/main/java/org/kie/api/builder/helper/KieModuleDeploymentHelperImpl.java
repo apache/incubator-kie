@@ -336,7 +336,7 @@ final class KieModuleDeploymentHelperImpl extends FluentKieModuleDeploymentHelpe
         KieBuilder kieBuilder = config.getKieServicesInstance().newKieBuilder(kfs);
         int buildMsgs = 0;
         for( Message buildMsg : kieBuilder.buildAll().getResults().getMessages() ) { 
-           System.out.println( buildMsg.getPath() + " : " + buildMsg.getText() );
+           LOGGER.error( "{} : {}", buildMsg.getPath(), buildMsg.getText() );
            ++buildMsgs;
         }
         if( buildMsgs > 0 ) { 

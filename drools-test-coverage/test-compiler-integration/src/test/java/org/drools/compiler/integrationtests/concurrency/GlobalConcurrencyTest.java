@@ -74,10 +74,6 @@ public class GlobalConcurrencyTest {
         List<Exception> exceptionList = new ArrayList<>();
 
         for (int i = 0; i < LOOP; i++) {
-            if (i % 100 == 0) {
-                System.out.println("loop : " + i);
-            }
-
             KieBase kieBase = KieBaseUtil.getKieBaseFromKieModuleFromDrl("global-test", kieBaseTestConfiguration, str);
 
             ExecutorService executor = Executors.newFixedThreadPool(MAX_THREAD);

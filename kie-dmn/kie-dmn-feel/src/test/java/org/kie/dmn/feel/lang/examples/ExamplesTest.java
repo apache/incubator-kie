@@ -49,22 +49,18 @@ class ExamplesTest
     void loadApplicantContext() {
         String expression = loadExpression( "applicant.feel" );
         Map applicant = (Map) feel.evaluate( expression );
-        System.out.println( printContext( applicant ) );
 
         assertThat(applicant).hasSize(5);
     }
 
     @Test
     void loadExample1061() {
-        System.out.println( printContext( context ) );
         assertThat(context).hasSize(6);
     }
 
     @Test
     void loadExample1062() {
         Number yearlyIncome = (Number) feel.evaluate( "monthly income * 12", context );
-
-        System.out.println( "Yearly income = " + yearlyIncome );
 
         assertThat(yearlyIncome).isEqualTo(new BigDecimal( "120000.00" ) );
     }
@@ -75,16 +71,12 @@ class ExamplesTest
 
         String maritalStatus = (String) feel.evaluate( expression, context );
 
-        System.out.println( "Marital status = " + maritalStatus );
-
         assertThat(maritalStatus).isEqualTo("valid" );
     }
 
     @Test
     void loadExample1064() {
         Number totalExpenses = (Number) feel.evaluate( "sum( monthly outgoings )", context );
-
-        System.out.println( "Monthly total expenses = " + totalExpenses );
 
         assertThat(totalExpenses).isEqualTo(new BigDecimal( "5500.00" ) );
     }
@@ -95,8 +87,6 @@ class ExamplesTest
 
         Number pmt = (Number) feel.evaluate( expression, context );
 
-        System.out.println( "PMT = " + pmt );
-
         assertThat(pmt).isEqualTo(new BigDecimal( "3975.982590125552338278440100112431" ) );
     }
 
@@ -105,8 +95,6 @@ class ExamplesTest
         String expression = loadExpression( "example_10_6_6.feel" );
 
         Number total = (Number) feel.evaluate( expression, context );
-
-        System.out.println( "Weight = " + total );
 
         assertThat(total).isEqualTo(new BigDecimal( "150" ) );
     }
@@ -117,8 +105,6 @@ class ExamplesTest
 
         Boolean bankrupcy = (Boolean) feel.evaluate( expression, context );
 
-        System.out.println( "Is there bankrupcy event? " + bankrupcy );
-
         assertThat(bankrupcy).isFalse();
     }
 
@@ -128,7 +114,9 @@ class ExamplesTest
 
         Map context = (Map) feel.evaluate( expression );
 
-        System.out.println( printContext( context ) );
+        assertThat(((Number) context.get("the max")).intValue()).isEqualTo(20);
+        assertThat(((Number) context.get("the max2")).intValue()).isEqualTo(20);
+        assertThat(context).containsEntry("testAfter", false).containsEntry("testBefore", true);
     }
 
     @Test
@@ -137,11 +125,8 @@ class ExamplesTest
 
         Object result = feel.evaluate( expression );
 
-        if ( result instanceof Map ) {
-            System.out.println( printContext( (Map) result ) );
-        } else {
-            System.out.println( "Result: " + result );
-        }
+        assertThat(result).isInstanceOf(Map.class);
+        assertThat(((Map<String, Object>) result).containsKey("rate factor tokyo")).isTrue();
     }
     
 

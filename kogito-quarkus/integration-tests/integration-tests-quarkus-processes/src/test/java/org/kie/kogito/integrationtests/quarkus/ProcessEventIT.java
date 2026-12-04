@@ -90,7 +90,7 @@ class ProcessEventIT {
         String password = "buddy";
 
         kafkaClient.consume(Set.of(KOGITO_PROCESSINSTANCES_EVENTS, KOGITO_USERTASKINSTANCES_EVENTS), s -> {
-            LOGGER.info("Received from kafka: {}", s);
+            LOGGER.debug("Received from kafka: {}", s);
             try {
                 ProcessInstanceDataEvent<?> event = mapper.readValue(s, ProcessInstanceDataEvent.class);
                 LinkedHashMap data = (LinkedHashMap) event.getData();

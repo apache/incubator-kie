@@ -979,7 +979,6 @@ public class MarshallingTest extends CommonTestMethodBase {
         kBase.addPackages( kpkgs );
 
         session2.fireAllRules();
-        System.out.println(session2.getGlobal( "list" ));
 
         assertThat(((List) session2.getGlobal("list")).size()).isEqualTo(2);
         assertThat(((List) session2.getGlobal("list")).get(0)).isEqualTo("fired1");
@@ -2419,7 +2418,6 @@ public class MarshallingTest extends CommonTestMethodBase {
         assertThat(list.get(0)).isEqualTo(Integer.valueOf( 4 ));
 
         Collection<? extends Object> facts = ksession.getObjects();
-        System.out.println( new ArrayList( facts ) );
         assertThat(facts.size()).isEqualTo(2);
     }
 
@@ -2490,8 +2488,7 @@ public class MarshallingTest extends CommonTestMethodBase {
             ksession = marshaller.unmarshall(bais);
             bais.close();
         } catch (Exception e) {
-            e.printStackTrace();
-            fail("unexpected exception :" + e.getMessage());
+            fail("unexpected exception :" + e.getMessage(), e);
         }
     }
 
@@ -2619,8 +2616,7 @@ public class MarshallingTest extends CommonTestMethodBase {
             ksession = marshaller.unmarshall(bais, sessionConfig, null);
             bais.close();
         } catch (Exception e) {
-            e.printStackTrace();
-            fail("unexpected exception :" + e.getMessage());
+            fail("unexpected exception :" + e.getMessage(), e);
         }
         return ksession;
     }
@@ -2761,8 +2757,7 @@ public class MarshallingTest extends CommonTestMethodBase {
             ksession = marshaller.unmarshall(bais);
             bais.close();
         } catch (Exception e) {
-            e.printStackTrace();
-            fail( "unexpected exception :" + e.getMessage() );
+            fail( "unexpected exception :" + e.getMessage(), e );
         }
 
         ksession.insert( new Promotion( "Claire", "Scientist" ) );
@@ -2814,10 +2809,8 @@ public class MarshallingTest extends CommonTestMethodBase {
 
         CountDownLatch latch = new CountDownLatch(1);
         Thread t = new Thread(() -> {
-            System.out.println("Firing.");
             latch.countDown();
             ksession.fireUntilHalt();
-            System.out.println("Halted.");
         });
         t.start();
 

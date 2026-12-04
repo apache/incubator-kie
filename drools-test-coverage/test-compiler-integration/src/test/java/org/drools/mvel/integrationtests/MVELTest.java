@@ -170,8 +170,7 @@ public class MVELTest {
             ksession.fireAllRules();
             assertThat(list.size()).as("should have fired twice").isEqualTo(2);
         } catch (final Exception e) {
-            e.printStackTrace();
-            fail("Should not raise any exception");
+            fail("Should not raise any exception", e);
         }
 
     }
@@ -188,8 +187,7 @@ public class MVELTest {
             MVELDebugHandler.setDebugMode(false);
         } catch (final Exception e) {
             MVELDebugHandler.setDebugMode(false);
-            e.printStackTrace();
-            fail("Should not raise exceptions");
+            fail("Should not raise exceptions", e);
         }
 
     }
@@ -611,7 +609,6 @@ public class MVELTest {
         final Map vars = new HashMap();
         vars.put("x", "d");
         MVEL.executeExpression(o, vars);
-        System.out.println(o);
     }
 
     @ParameterizedTest(name = "KieBase type={0}")
@@ -633,7 +630,6 @@ public class MVELTest {
         final String strEnd = "good\"};\n" + "end\n";
         for (final String oper : operators) {
             final String rule = strBegin + oper + strEnd;
-            System.out.print(rule);
             KieBuilder kieBuilder = KieUtil.getKieBuilderFromDrls(kieBaseTestConfiguration, false, rule);
             List<Message> errors = kieBuilder.getResults().getMessages(Message.Level.ERROR);
             assertThat(errors.isEmpty()).as(errors.toString()).isTrue();

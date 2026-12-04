@@ -113,7 +113,6 @@ public abstract class AbstractDeclareTest {
             ksession.setGlobal( "list", list );
 
             ksession.fireAllRules();
-            System.out.println(list);
             assertThat(list.contains("hash")).isTrue();
             assertThat(list.contains("equals")).isTrue();
             assertThat(list.contains(7)).isTrue();

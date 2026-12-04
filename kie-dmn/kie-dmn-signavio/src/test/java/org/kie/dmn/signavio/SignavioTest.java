@@ -95,7 +95,6 @@ public class SignavioTest {
         DMNResult evaluateAll = runtime.evaluateAll(model0, context);
         LOG.info("{}", evaluateAll);
         LOG.info("{}", evaluateAll.getContext());
-        evaluateAll.getMessages().forEach(System.out::println);
 
         assertThat(evaluateAll.getContext().get("myContext")).isEqualTo(true);
     }
@@ -117,7 +116,6 @@ public class SignavioTest {
 
         DMNModel model0 = runtime.getModels().get(0);
         DMNResult evaluateAll = runtime.evaluateAll(model0, context);
-        evaluateAll.getMessages().forEach(System.out::println);
 
         assertThat(evaluateAll.hasErrors()).as(evaluateAll.getMessages().toString()).isFalse();
 

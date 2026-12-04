@@ -228,7 +228,7 @@ public class ExampleMCDCTest extends AbstractDTAnalysisTest {
             wb.write(fileOut);
             wb.close();
         } catch (IOException e) {
-            e.printStackTrace();
+            LOG.error("Unable to write the workbook", e);
             // terminate early;
             return;
         }
@@ -236,7 +236,7 @@ public class ExampleMCDCTest extends AbstractDTAnalysisTest {
             try {
                 Desktop.getDesktop().open(file);
             } catch (IOException e) {
-                e.printStackTrace();
+                LOG.error("Unable to open {}", file, e);
             }
         } else {
             throw new UnsupportedOperationException();
@@ -253,7 +253,7 @@ public class ExampleMCDCTest extends AbstractDTAnalysisTest {
             try {
                 Desktop.getDesktop().open(file);
             } catch (IOException e) {
-                e.printStackTrace();
+                LOG.error("Unable to open {}", file, e);
             }
         } else {
             throw new UnsupportedOperationException();

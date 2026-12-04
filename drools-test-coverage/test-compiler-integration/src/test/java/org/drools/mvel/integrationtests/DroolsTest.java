@@ -29,6 +29,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.kie.api.KieBase;
 import org.kie.api.runtime.KieSession;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 public class DroolsTest {
 
     public static Stream<KieBaseTestConfiguration> parameters() {
@@ -89,7 +91,9 @@ public class DroolsTest {
         }
 
         wm.fireAllRules();
-        System.out.println( counter + ":" + (counter == NUM_FACTS ? "passed" : "failed" ));
+
+        // each Foo(id) joins with exactly one Bar(id), so the rule fires once per pair
+        assertThat(counter).isEqualTo(NUM_FACTS);
     }
 
     public static void incCounter() {

@@ -274,8 +274,6 @@ public class AgendaRuleFlowGroupsTest {
         helper.addContent( drl, ResourceType.DRL );
         Results res = helper.verify();
 
-        System.err.println( res.getMessages() );
-
         assertThat(res.getMessages(Message.Level.WARNING).size()).isEqualTo(1);
         assertThat(res.getMessages(Message.Level.ERROR).size()).isEqualTo(0);
 

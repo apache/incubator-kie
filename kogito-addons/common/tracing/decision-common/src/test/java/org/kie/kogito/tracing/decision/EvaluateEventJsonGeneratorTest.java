@@ -41,6 +41,7 @@ import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.kie.kogito.dmn.DecisionTestUtils.DECISION_SERVICE_NODE_NAME;
 import static org.kie.kogito.dmn.DecisionTestUtils.EVALUATE_ALL_EXECUTION_ID;
 import static org.kie.kogito.dmn.DecisionTestUtils.EVALUATE_DECISION_SERVICE_EXECUTION_ID;
@@ -93,7 +94,7 @@ class EvaluateEventJsonGeneratorTest {
         ArgumentCaptor<EvaluateEvent> eventCaptor = ArgumentCaptor.forClass(EvaluateEvent.class);
         verify(eventConsumer, times(expectedEvents)).accept(eventCaptor.capture());
 
-        System.out.println(MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(eventCaptor.getAllValues()));
+        assertThat(MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(eventCaptor.getAllValues())).isNotBlank();
     }
 
     static class TestPrettyPrinter extends DefaultPrettyPrinter {

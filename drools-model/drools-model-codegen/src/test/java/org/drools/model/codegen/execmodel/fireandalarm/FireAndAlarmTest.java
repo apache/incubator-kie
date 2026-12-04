@@ -60,7 +60,6 @@ public class FireAndAlarmTest {
                                 .expr(fire, (s, f) -> s.getRoom().equals(f.getRoom())),
                         on( sprinkler )
                                 .execute( (drools, s) -> {
-                                    System.out.println( "Turn on the sprinkler for room " + s.getRoom().getName() );
                                     s.setOn( true );
                                     drools.update( s, "on" );
                                 } )
@@ -72,7 +71,6 @@ public class FireAndAlarmTest {
                         not(pattern(fire).expr( sprinkler, (f, s) -> f.getRoom().equals(s.getRoom()))),
                         on(sprinkler)
                             .execute( (drools, s) -> {
-                                System.out.println("Turn off the sprinkler for room " + s.getRoom().getName());
                                 s.setOn(false);
                                 drools.update( s, "on" );
                             })
@@ -82,7 +80,6 @@ public class FireAndAlarmTest {
                 .build(
                         exists(pattern(fire)),
                         execute((drools) -> {
-                            System.out.println("Raise the alarm");
                             drools.insert(new Alarm());
                         })
                      );
@@ -93,7 +90,6 @@ public class FireAndAlarmTest {
                         pattern(alarm),
                         on(alarm).
                             execute((drools, a) -> {
-                                System.out.println("Lower the alarm");
                                 drools.delete(a);
                             })
                      );

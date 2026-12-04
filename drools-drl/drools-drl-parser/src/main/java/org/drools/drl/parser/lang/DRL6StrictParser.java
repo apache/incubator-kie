@@ -1337,7 +1337,6 @@ public class DRL6StrictParser extends AbstractDRLParser implements DRLParser {
             parameters(null,
                     requiresType); // can never throw exception
         } catch (RecognitionException re) {
-            System.err.println("impossible: " + re);
             LOG.error("Exception", re);
         }
         boolean success = !state.failed;
@@ -3475,7 +3474,6 @@ public class DRL6StrictParser extends AbstractDRLParser implements DRLParser {
         try {
             positionalConstraints(null); // can never throw exception
         } catch (RecognitionException re) {
-            System.err.println("impossible: " + re);
             LOG.error("Exception", re);
         }
         boolean success = !state.failed;
@@ -4552,7 +4550,6 @@ public class DRL6StrictParser extends AbstractDRLParser implements DRLParser {
         try {
             exprParser.fullAnnotation(null);
         } catch (RecognitionException re) {
-            System.err.println("impossible: " + re);
             LOG.error("Exception", re);
         }
         boolean success = !state.failed;

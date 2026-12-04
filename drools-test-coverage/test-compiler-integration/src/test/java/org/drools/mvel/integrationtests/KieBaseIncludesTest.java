@@ -237,7 +237,6 @@ public class KieBaseIncludesTest {
         Collection<KiePackage> kiePackages = kieBase.getKiePackages();
         for (KiePackage nextKiePackage : kiePackages) {
             Collection<Rule> rules = nextKiePackage.getRules();
-            System.out.println(rules);
             nrOfRules += rules.size();
         }
         return nrOfRules;

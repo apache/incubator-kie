@@ -148,10 +148,6 @@ public class AbductionTest {
 
         session.fireAllRules();
 
-        for ( Object o : session.getObjects() ) {
-            System.out.println( ">> " + o );
-        }
-        System.err.println( list );
         assertThat(list).isEqualTo(Arrays.asList(1, 2, 3));
     }
 
@@ -201,7 +197,6 @@ public class AbductionTest {
                 assertThat(type.get(o, "value")).isEqualTo(0.0);
             }
         }
-        System.err.println( list );
     }
 
     @ParameterizedTest(name = "KieBase type={0}")
@@ -332,7 +327,6 @@ public class AbductionTest {
 
         session.fireAllRules();
 
-        System.out.println( map );
         assertThat(map.keySet().containsAll(Arrays.asList(3, 42, 11))).isTrue();
 
         FactType foo = session.getKieBase().getFactType( "org.drools.abductive.test", "Foo" );
@@ -422,7 +416,6 @@ public class AbductionTest {
 
         session.fireAllRules();
 
-        System.out.println( map );
         assertThat(map.containsKey(42)).isTrue();
         assertThat(map.get(42)).isEqualTo(new Bean( 42 ));
     }
@@ -466,7 +459,6 @@ public class AbductionTest {
 
         session.fireAllRules();
 
-        System.out.println( map );
         assertThat(map.keySet().containsAll(Arrays.asList(11, 42))).isTrue();
         assertThat(map.size()).isEqualTo(2);
 
@@ -526,10 +518,6 @@ public class AbductionTest {
         session.insert( "test" );
         session.fireAllRules();
 
-        for ( Object o : session.getObjects() ) {
-            System.out.println( ">> " + o );
-        }
-        System.err.println( list );
         assertThat(list).isEqualTo(Arrays.asList(1, 2));
     }
 
@@ -608,10 +596,6 @@ public class AbductionTest {
 
         session.fireAllRules();
 
-        for ( Object o : session.getObjects() ) {
-            System.out.println( ">> " + o );
-        }
-        System.err.println( list );
         assertThat(list.size()).isEqualTo(1);
     }
 
@@ -706,7 +690,6 @@ public class AbductionTest {
         session.setGlobal( "list", list );
 
         session.fireAllRules();
-        System.out.println( list );
 
         assertThat(list.size()).isEqualTo(3);
         assertThat(list.contains("sprinkler")).isTrue();
@@ -824,9 +807,6 @@ public class AbductionTest {
         session.insert( "faa" );
         session.fireAllRules();
 
-        for ( Object o : session.getObjects() ) {
-            System.out.println( ">>> " + o );
-        }
         assertThat(session.getObjects().size()).isEqualTo(1);
 
         Query q1 = session.getKieBase().getQuery( "org.drools.abductive.test", "foo" );
@@ -928,7 +908,6 @@ public class AbductionTest {
         FactType type = session.getKieBase().getFactType( "org.drools.abductive.test", "CitizenUS" );
 
         for ( Object o : session.getObjects() ) {
-            System.out.println( ">>> " + o );
             if ( o.getClass().equals( type.getFactClass() ) ) {
                 InternalFactHandle h = (InternalFactHandle) session.getFactHandle( o );
                 String name = (String) type.get( o, "name" );
@@ -1019,9 +998,6 @@ public class AbductionTest {
 
         session.fireAllRules();
 
-        for ( Object o : session.getObjects() ) {
-            System.out.println( ">>> " + o );
-        }
     }
 
 
@@ -1075,9 +1051,6 @@ public class AbductionTest {
 
         session.fireAllRules();
 
-        for ( Object o : session.getObjects() ) {
-            System.out.println( ">>> " + o );
-        }
     }
 
 
@@ -1160,10 +1133,6 @@ public class AbductionTest {
         session.setGlobal( "list", list );
 
         session.fireAllRules();
-
-        for ( Object o : session.getObjects() ) {
-            System.out.println( ">>> " + o );
-        }
 
         assertThat(list).isEqualTo(List.of("Apple"));
     }

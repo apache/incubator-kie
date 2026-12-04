@@ -87,43 +87,35 @@ public class PhreakLiaNodeTest {
         InternalFactHandle fhA = (InternalFactHandle) ksession.insert(A.a(1));
         ksession.fireAllRules();
         assertFiredRules(result, "r1");
-        System.out.println("---1---");
 
         ksession.update(fhA, A.a(1));
         ksession.fireAllRules();
         assertFiredRules(result, "r1");
-        System.out.println("---2---");
 
         ksession.update(fhA, A.a(2));
         ksession.fireAllRules();
         assertFiredRules(result, "r2", "r3");
-        System.out.println("---3---");
 
         ksession.update(fhA, A.a(2));
         ksession.fireAllRules();
         assertFiredRules(result, "r2", "r3");
-        System.out.println("---4---");
 
         ksession.update(fhA, A.a(3));
         ksession.fireAllRules();
         assertFiredRules(result, "r4");
-        System.out.println("---5---");
 
         ksession.update(fhB, B.b(1));
         ksession.update(fhA, A.a(3));
         ksession.fireAllRules();
         assertFiredRules(result, "r4");
-        System.out.println("---6---");
 
         ksession.update(fhA, A.a(1));
         ksession.fireAllRules();
         assertFiredRules(result, "r1");
-        System.out.println("---7---");
 
         ksession.update(fhA, A.a(1));
         ksession.fireAllRules();
         assertFiredRules(result, "r1");
-        System.out.println("---8---");
 
         ksession.dispose();
     }
@@ -182,45 +174,37 @@ public class PhreakLiaNodeTest {
         InternalFactHandle fhA = (InternalFactHandle) ksession.insert(A.a(1));
         ksession.fireAllRules();
         assertFiredRules(result, "r1");
-        System.out.println("---1---");
 
         ksession.update(fhA, A.a(1));
         ksession.fireAllRules();
         assertFiredRules(result, "r1");
-        System.out.println("---2---");
 
         ksession.insert(B.b(2));
         ksession.insert(B.b(3));
         ksession.update(fhA, A.a(2));
         ksession.fireAllRules();
         assertFiredRules(result, "r2", "r3", "r4");
-        System.out.println("---3---");
 
         ksession.update(fhA, A.a(2));
         ksession.fireAllRules();
         assertFiredRules(result, "r2", "r3", "r4");
-        System.out.println("---4---");
 
         ksession.update(fhA, A.a(3));
         ksession.fireAllRules();
         assertFiredRules(result, "r4");
-        System.out.println("---5---");
 
         ksession.update(fhB, B.b(1));
         ksession.update(fhA, A.a(3));
         ksession.fireAllRules();
         assertFiredRules(result, "r4");
-        System.out.println("---6---");
 
         ksession.update(fhA, A.a(1));
         ksession.fireAllRules();
         assertFiredRules(result, "r1");
-        System.out.println("---7---");
 
         ksession.update(fhA, A.a(1));
         ksession.fireAllRules();
         assertFiredRules(result, "r1");
-        System.out.println("---8---");
 
         ksession.dispose();
     }

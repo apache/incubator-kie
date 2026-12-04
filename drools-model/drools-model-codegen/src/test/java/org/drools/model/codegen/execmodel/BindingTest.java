@@ -85,7 +85,6 @@ public class BindingTest extends BaseModelTest {
 
         ksession.insert( "test" );
         ksession.fireAllRules();
-        System.out.println(result);
         assertThat(result.size()).isEqualTo(5);
 
         assertThat(result.contains("R1")).isTrue();
