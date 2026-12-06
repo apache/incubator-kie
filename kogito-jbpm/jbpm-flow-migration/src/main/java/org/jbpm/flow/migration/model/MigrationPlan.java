@@ -18,6 +18,8 @@
  */
 package org.jbpm.flow.migration.model;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 
 public class MigrationPlan {
@@ -25,6 +27,34 @@ public class MigrationPlan {
     private String name;
 
     private ProcessInstanceMigrationPlan processMigrationPlan;
+
+    private List<VariableMigrationPlan> variableMigrationPlan;
+
+    public List<VariableMigrationPlan> getVariableMigrationPlan() {
+        return variableMigrationPlan != null ? variableMigrationPlan : Collections.emptyList();
+    }
+
+    public void setVariableMigrationPlan(List<VariableMigrationPlan> variableMigrationPlan) {
+        this.variableMigrationPlan = variableMigrationPlan;
+    }
+
+    /**
+     * The variable rules to apply. The top level block is the documented place;
+     * a block inside {@code processMigrationPlan} is still accepted.
+     */
+    public List<VariableMigrationPlan> variableRules() {
+        if (!getVariableMigrationPlan().isEmpty() || processMigrationPlan == null) {
+            return getVariableMigrationPlan();
+        }
+        return processMigrationPlan.getVariableMigrationPlan();
+    }
+
+    /**
+     * @return true if variable rules are given both at the top level and inside {@code processMigrationPlan}
+     */
+    public boolean hasAmbiguousVariableRules() {
+        return !getVariableMigrationPlan().isEmpty() && processMigrationPlan != null && !processMigrationPlan.getVariableMigrationPlan().isEmpty();
+    }
 
     public ProcessInstanceMigrationPlan getProcessMigrationPlan() {
         return processMigrationPlan;
@@ -53,7 +83,7 @@ public class MigrationPlan {
 
     @Override
     public int hashCode() {
-        return Objects.hash(name, processMigrationPlan);
+        return Objects.hash(name, processMigrationPlan, variableMigrationPlan);
     }
 
     @Override
@@ -65,7 +95,8 @@ public class MigrationPlan {
         if (getClass() != obj.getClass())
             return false;
         MigrationPlan other = (MigrationPlan) obj;
-        return Objects.equals(name, other.name) && Objects.equals(processMigrationPlan, other.processMigrationPlan);
+        return Objects.equals(name, other.name) && Objects.equals(processMigrationPlan, other.processMigrationPlan)
+                && Objects.equals(variableMigrationPlan, other.variableMigrationPlan);
     }
 
 }

@@ -21,6 +21,7 @@ package org.jbpm.usertask.jpa;
 
 import java.util.*;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 import org.jbpm.usertask.jpa.mapper.UserTaskInstanceEntityMapper;
 import org.jbpm.usertask.jpa.model.UserTaskInstanceEntity;
@@ -102,6 +103,18 @@ public class JPAUserTaskInstances implements UserTaskInstances {
         userTaskInstanceRepository.update(userTaskInstanceEntity);
 
         return userTaskInstance;
+    }
+
+    @Override
+    public Optional<UserTaskInstance> updateIfPresent(String id, Predicate<UserTaskInstance> change) {
+        return userTaskInstanceRepository.findByIdForUpdate(id).map(entity -> {
+            UserTaskInstance task = reconnectUserTaskInstance.apply(userTaskInstanceEntityMapper.mapTaskEntityToInstance(entity));
+            if (change.test(task)) {
+                userTaskInstanceEntityMapper.mapTaskInstanceToEntity(task, entity);
+                userTaskInstanceRepository.update(entity);
+            }
+            return task;
+        });
     }
 
     @Override

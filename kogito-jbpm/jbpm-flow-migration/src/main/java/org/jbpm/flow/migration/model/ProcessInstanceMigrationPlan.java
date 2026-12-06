@@ -51,6 +51,9 @@ public class ProcessInstanceMigrationPlan {
     }
 
     public WorkflowElementIdentifier getNodeMigratedFor(KogitoNodeInstance instance) {
+        if (nodeInstanceMigrationPlan == null) {
+            return instance.getNodeId();
+        }
         List<NodeInstanceMigrationPlan> plans = nodeInstanceMigrationPlan.stream().filter(e -> e.getSourceNodeId().equals(instance.getNodeId())).toList();
         if (plans.isEmpty()) {
             return instance.getNodeId();
