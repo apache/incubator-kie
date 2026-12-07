@@ -462,7 +462,7 @@ public class ProtobufOutputMarshaller {
                 if ( beliefSet instanceof JTMSBeliefSetImpl ) {
                     checkCanBeMarshalled( key, beliefSet );
                     if ( beliefSet.isNegated() ) {
-                        // the fact handles of the entry point are the positive ones, a negated handle is written here
+                        // the negated handle is written here, once, whatever object store the entry point uses
                         _epb.addHandle( writeFactHandle( context, context.getObjectMarshallingStrategyStore(), key.getFactHandle() ) );
                     }
                 }
@@ -638,6 +638,11 @@ public class ProtobufOutputMarshaller {
 
         // Write out FactHandles
         for ( InternalFactHandle handle : orderFacts( objectStore ) ) {
+            if ( handle.isNegated() ) {
+                // a negated handle is written with the equality keys, so that it is written
+                // once whatever object store the entry point uses
+                continue;
+            }
             ProtobufMessages.FactHandle _handle = writeFactHandle( context, objectMarshallingStrategyStore, handle );
             _epb.addHandle( _handle );
         }

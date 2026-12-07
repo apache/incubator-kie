@@ -34,6 +34,8 @@ import org.junit.jupiter.api.Test;
 import org.kie.api.KieBase;
 import org.kie.api.KieServices;
 import org.kie.api.conf.EqualityBehaviorOption;
+import org.kie.api.conf.KieBaseMutabilityOption;
+import org.kie.api.conf.KieBaseOption;
 import org.kie.api.io.ResourceType;
 import org.kie.api.marshalling.Marshaller;
 import org.kie.api.runtime.KieSession;
@@ -128,6 +130,33 @@ public class JtmsMarshallingTest {
         } finally {
             restored.dispose();
             live.dispose();
+        }
+    }
+
+    @Test
+    public void testNegatedHandleIsWrittenOnceInIdentityMode() throws Exception {
+        // In identity mode with mutability disabled the entry point uses an IdentityObjectStore,
+        // which keeps the negated handle of a JTMS belief set among its fact handles: the handle
+        // must still be written once, with the equality keys.
+        KieBase kieBase = kieBase( EqualityBehaviorOption.IDENTITY, KieBaseMutabilityOption.DISABLED );
+        KieSession session = negatedResult( kieBase );
+        try {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            Marshaller marshaller = KieServices.Factory.get().getMarshallers().newMarshaller( kieBase );
+            marshaller.marshall( out, session );
+
+            // the marshalled stream is the Java serialization header, a frame marker, the frame
+            // length, and the Header message holding the KnowledgeSession as its payload
+            byte[] streamBytes = out.toByteArray();
+            List<Long> handleIds = ProtobufMessages.KnowledgeSession.parseFrom(
+                    ProtobufMessages.Header.parseFrom( java.util.Arrays.copyOfRange( streamBytes, 9, streamBytes.length ) ).getPayload() )
+                    .getRuleData().getEntryPointList().stream()
+                    .flatMap( ep -> ep.getHandleList().stream() )
+                    .map( ProtobufMessages.FactHandle::getId )
+                    .toList();
+            assertThat( handleIds ).doesNotHaveDuplicates();
+        } finally {
+            session.dispose();
         }
     }
 
@@ -339,7 +368,7 @@ public class JtmsMarshallingTest {
         return ( (Item) items.get( 0 ) ).seq;
     }
 
-    private static KieBase kieBase( EqualityBehaviorOption... options ) {
+    private static KieBase kieBase( KieBaseOption... options ) {
         return new KieHelper().addContent( RULES, ResourceType.DRL ).build( options );
     }
 
