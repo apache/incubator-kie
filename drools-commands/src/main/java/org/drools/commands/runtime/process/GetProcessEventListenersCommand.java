@@ -19,9 +19,6 @@
 package org.drools.commands.runtime.process;
 
 import java.util.Collection;
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlAttribute;
 
 import org.kie.api.command.ExecutableCommand;
 import org.kie.api.event.process.ProcessEventListener;
@@ -29,13 +26,9 @@ import org.kie.api.runtime.Context;
 import org.kie.api.runtime.ExecutionResults;
 import org.kie.api.runtime.KieSession;
 import org.kie.internal.command.RegistryContext;
-
-@XmlAccessorType(XmlAccessType.NONE)
 public class GetProcessEventListenersCommand
     implements
     ExecutableCommand<Collection<ProcessEventListener> > {
-
-    @XmlAttribute(name="out-identifier")
     private String outIdentifier;
 
     public String getOutIdentifier() {

@@ -21,10 +21,6 @@ package org.drools.commands.runtime.rule;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlAttribute;
-import jakarta.xml.bind.annotation.XmlElement;
 
 import org.drools.commands.IdentifiableResult;
 import org.drools.core.ClassObjectSerializationFilter;
@@ -35,18 +31,12 @@ import org.kie.api.runtime.ExecutionResults;
 import org.kie.api.runtime.KieSession;
 import org.kie.api.runtime.ObjectFilter;
 import org.kie.internal.command.RegistryContext;
-
-@XmlAccessorType(XmlAccessType.NONE)
 public class GetObjectsCommand
     implements
     ExecutableCommand<Collection>, IdentifiableResult {
-
-    @XmlElement(name="class-object-filter", required=false)
     private ClassObjectSerializationFilter classObjectFilter = null;
 
     private transient ObjectFilter filter = null;
-
-    @XmlAttribute(name="out-identifier")
     private String outIdentifier;
 
     public String getOutIdentifier() {

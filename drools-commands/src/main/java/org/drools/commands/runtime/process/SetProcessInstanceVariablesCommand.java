@@ -21,14 +21,6 @@ package org.drools.commands.runtime.process;
 import java.util.HashMap;
 import java.util.Map;
 
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlAttribute;
-import jakarta.xml.bind.annotation.XmlElement;
-import jakarta.xml.bind.annotation.XmlRootElement;
-import jakarta.xml.bind.annotation.adapters.XmlJavaTypeAdapter;
-
-import org.drools.commands.jaxb.JaxbMapAdapter;
 import org.kie.api.command.ExecutableCommand;
 import org.kie.api.runtime.Context;
 import org.kie.api.runtime.KieSession;
@@ -36,9 +28,6 @@ import org.kie.api.runtime.process.ProcessInstance;
 import org.kie.api.runtime.process.WorkflowProcessInstance;
 import org.kie.internal.command.ProcessInstanceIdCommand;
 import org.kie.internal.command.RegistryContext;
-
-@XmlRootElement
-@XmlAccessorType(XmlAccessType.NONE)
 public class SetProcessInstanceVariablesCommand implements ExecutableCommand<Void>,
                                                            ProcessInstanceIdCommand {
 
@@ -46,12 +35,7 @@ public class SetProcessInstanceVariablesCommand implements ExecutableCommand<Voi
      * Generated serial version UID
      */
     private static final long serialVersionUID = 7802415761845739379L;
-
-    @XmlAttribute(required = true)
     private String processInstanceId;
-
-    @XmlJavaTypeAdapter(JaxbMapAdapter.class)
-    @XmlElement(name = "variables")
     private Map<String, Object> variables = new HashMap<>();
 
     public SetProcessInstanceVariablesCommand() {

@@ -18,26 +18,13 @@
  */
 package org.drools.commands.runtime.process;
 
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlElement;
-import jakarta.xml.bind.annotation.adapters.XmlJavaTypeAdapter;
-
-import org.drools.commands.jaxb.JaxbUnknownAdapter;
 import org.kie.api.command.ExecutableCommand;
 import org.kie.api.runtime.Context;
 import org.kie.api.runtime.KieSession;
 import org.kie.api.runtime.process.WorkItemHandler;
 import org.kie.internal.command.RegistryContext;
-
-@XmlAccessorType(XmlAccessType.NONE)
 public class RegisterWorkItemHandlerCommand implements ExecutableCommand<Void> {
-
-    @XmlElement
-    @XmlJavaTypeAdapter(JaxbUnknownAdapter.class)
     private WorkItemHandler handler;
-
-    @XmlElement
     private String workItemName;
 
     public RegisterWorkItemHandlerCommand() {

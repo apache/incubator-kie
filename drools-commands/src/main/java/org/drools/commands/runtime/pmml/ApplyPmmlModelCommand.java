@@ -23,12 +23,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlAttribute;
-import jakarta.xml.bind.annotation.XmlElement;
-import jakarta.xml.bind.annotation.XmlElements;
-import jakarta.xml.bind.annotation.XmlRootElement;
 import org.drools.commands.IdentifiableResult;
 import org.kie.api.command.ExecutableCommand;
 import org.kie.api.runtime.Context;
@@ -37,26 +31,16 @@ import org.kie.internal.command.RegistryContext;
 import org.kie.internal.pmml.PMMLCommandExecutorFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-@XmlRootElement(name = "apply-pmml-model-command")
-@XmlAccessorType(XmlAccessType.FIELD)
 public class ApplyPmmlModelCommand implements ExecutableCommand<Map<String, Object>>,
                                               IdentifiableResult {
 
     private static Logger logger = LoggerFactory.getLogger(ApplyPmmlModelCommand.class);
 
     private static final long serialVersionUID = 19630331;
-    @XmlAttribute(name = "outIdentifier")
     private String outIdentifier;
-    @XmlAttribute(name = "packageName")
     private String packageName;
-    @XmlAttribute(name = "hasMining")
     private Boolean hasMining;
-    @XmlElement(name = "requestData")
     private Map<String, Object> requestData;
-    @XmlElements(
-            @XmlElement(name = "complexInputObject", type = Object.class)
-    )
     private List<Object> complexInputObjects;
 
     public ApplyPmmlModelCommand() {

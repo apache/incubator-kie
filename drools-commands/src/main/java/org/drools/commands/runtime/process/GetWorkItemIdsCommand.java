@@ -21,10 +21,6 @@ package org.drools.commands.runtime.process;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlAttribute;
-import jakarta.xml.bind.annotation.XmlRootElement;
 
 import org.drools.core.process.WorkItem;
 import org.drools.core.process.WorkItemManager;
@@ -33,15 +29,10 @@ import org.kie.api.runtime.Context;
 import org.kie.api.runtime.ExecutionResults;
 import org.kie.api.runtime.KieSession;
 import org.kie.internal.command.RegistryContext;
-
-@XmlRootElement
-@XmlAccessorType(XmlAccessType.NONE)
 public class GetWorkItemIdsCommand implements ExecutableCommand<List<Long>> {
 
     /** generated serial version UID */
     private static final long serialVersionUID = 1471981530823361925L;
-
-    @XmlAttribute(name="out-identifier")
     private String outIdentifier;
 
     public String getOutIdentifier() {

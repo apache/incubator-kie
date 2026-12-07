@@ -20,9 +20,6 @@ package org.drools.commands.runtime.rule;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlAttribute;
 
 import org.drools.core.common.InternalFactHandle;
 import org.kie.api.command.ExecutableCommand;
@@ -32,18 +29,12 @@ import org.kie.api.runtime.KieSession;
 import org.kie.api.runtime.ObjectFilter;
 import org.kie.api.runtime.rule.FactHandle;
 import org.kie.internal.command.RegistryContext;
-
-@XmlAccessorType(XmlAccessType.NONE)
 public class GetFactHandlesCommand
     implements
     ExecutableCommand<Collection<FactHandle>> {
 
     private transient ObjectFilter filter = null;
-
-    @XmlAttribute
     private boolean disconnected = false;
-
-    @XmlAttribute(name="out-identifier")
     private String  outIdentifier;
 
     public GetFactHandlesCommand() {

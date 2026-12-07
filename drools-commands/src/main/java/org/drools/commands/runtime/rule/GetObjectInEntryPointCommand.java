@@ -18,11 +18,6 @@
  */
 package org.drools.commands.runtime.rule;
 
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlAttribute;
-import jakarta.xml.bind.annotation.XmlElement;
-
 import org.drools.commands.IdentifiableResult;
 import org.drools.core.common.DefaultFactHandle;
 import org.kie.api.command.ExecutableCommand;
@@ -32,16 +27,12 @@ import org.kie.api.runtime.KieSession;
 import org.kie.api.runtime.rule.EntryPoint;
 import org.kie.api.runtime.rule.FactHandle;
 import org.kie.internal.command.RegistryContext;
-
-@XmlAccessorType(XmlAccessType.NONE)
 public class GetObjectInEntryPointCommand
     implements
     ExecutableCommand<Object>, IdentifiableResult {
 
     private FactHandle factHandle;
     private String     outIdentifier;
-
-    @XmlAttribute(name="entry-point")
     private String entryPoint;
 
     public GetObjectInEntryPointCommand() { }
@@ -56,8 +47,6 @@ public class GetObjectInEntryPointCommand
         this.entryPoint = entryPoint;
         this.outIdentifier = outIdentifier;
     }
-
-    @XmlAttribute(name="out-identifier", required=true)
     public String getOutIdentifier() {
         return outIdentifier;
     }
@@ -65,8 +54,6 @@ public class GetObjectInEntryPointCommand
     public void setOutIdentifier(String outIdentifier) {
         this.outIdentifier = outIdentifier;
     }
-
-    @XmlElement(name="fact-handle", required=true)
     public void setFactHandleFromString(String factHandleId) {
         factHandle = DefaultFactHandle.createFromExternalFormat(factHandleId);
     }

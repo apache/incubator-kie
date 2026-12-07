@@ -84,6 +84,11 @@
       <groupId>org.drools</groupId>
       <artifactId>drools-xml-support</artifactId>
     </dependency>
+    <dependency>
+      <groupId>org.drools</groupId>
+      <artifactId>drools-commands</artifactId>
+      <scope>compile</scope>
+    </dependency>
    </dependencies>
 
 </project>

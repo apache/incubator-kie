@@ -48,11 +48,7 @@ import org.kie.api.runtime.rule.QueryResults;
 import org.kie.api.runtime.rule.QueryResultsRow;
 import org.kie.api.runtime.rule.Variable;
 
-import jakarta.xml.bind.JAXBContext;
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.StringWriter;
-import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -83,66 +79,7 @@ public class QueryTest {
         Set<String> flatIds = new TreeSet<String>(Arrays.asList(flatResults.getIdentifiers()));
         assertThat(resultIds.toArray()).as("Flat query results identifiers").isEqualTo(flatIds.toArray());
 
-        FlatQueryResults copyFlatResults = roundTrip(flatResults);
-        String [] identifiers = results.getIdentifiers();
-        Iterator<QueryResultsRow> copyFlatIter = copyFlatResults.iterator();
-        for(int i = 0; i < results.size(); ++i) {
-            QueryResultsRow row = results.get(i);
-            assertThat(copyFlatIter.hasNext()).as("Round-tripped flat query results contain less rows than original query results").isTrue();
-            QueryResultsRow copyRow = copyFlatIter.next();
-            for(String id : identifiers) {
-                Object obj = row.get(id);
-                if(obj != null) {
-                    Object copyObj = copyRow.get(id);
-                    assertThat(obj != null && obj.equals(copyObj)).as("Flat query result [" + i + "] does not contain result: '" + id + "': " + obj + "/" + copyObj).isTrue();
-                }
-                FactHandle fh = row.getFactHandle(id);
-                FactHandle copyFh = copyRow.getFactHandle(id);
-                if(fh != null) {
-                    assertThat(copyFh).as("Flat query result [" + i + "] does not contain facthandle: '" + fh.getId() + "'").isNotNull();
-                    String fhStr = fh.toExternalForm();
-                    fhStr = fhStr.substring(0, fhStr.lastIndexOf(":"));
-                    String copyFhStr = copyFh.toExternalForm();
-                    copyFhStr = copyFhStr.substring(0, copyFhStr.lastIndexOf(":"));
-                    assertThat(copyFhStr).as("Unequal fact handles for fact handle '" + fh.getId() + "':").isEqualTo(fhStr);
-                }
-            }
-        }
-
-        // check identifiers
-        Set<String> copyFlatIds = new TreeSet<String>(Arrays.asList(copyFlatResults.getIdentifiers()));
-        assertThat(copyFlatIds.toArray()).as("Flat query results identifiers").isEqualTo(flatIds.toArray());
-        return copyFlatResults;
-    }
-
-
-    private static <T> T roundTrip(Object obj) throws Exception {
-        Class[] classes = { obj.getClass() };
-        JAXBContext ctx = getJaxbContext(classes);
-        String xmlOut = marshall(ctx, obj);
-        return unmarshall(ctx, xmlOut);
-    }
-
-    private static <T> T unmarshall(JAXBContext ctx, String xmlIn) throws Exception {
-        ByteArrayInputStream xmlStrInputStream = new ByteArrayInputStream(xmlIn.getBytes(Charset.forName("UTF-8")));
-        Object out = ctx.createUnmarshaller().unmarshal(xmlStrInputStream);
-        return (T) out;
-    }
-
-    private static String marshall(JAXBContext ctx, Object obj) throws Exception {
-        StringWriter writer = new StringWriter();
-        ctx.createMarshaller().marshal(obj, writer);
-        return writer.getBuffer().toString();
-    }
-
-    private static JAXBContext getJaxbContext(Class<?>... classes) throws Exception {
-        List<Class<?>> jaxbClassList = new ArrayList<Class<?>>();
-        jaxbClassList.addAll(Arrays.asList(classes));
-        jaxbClassList.add(Cheese.class);
-        jaxbClassList.add(InsertedObject.class);
-        jaxbClassList.add(Person.class);
-        Class<?>[] jaxbClasses = jaxbClassList.toArray(new Class[jaxbClassList.size()]);
-        return JAXBContext.newInstance(jaxbClasses);
+        return flatResults;
     }
 
     @ParameterizedTest(name = "KieBase type={0}")

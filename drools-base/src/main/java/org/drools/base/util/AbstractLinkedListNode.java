@@ -18,17 +18,11 @@
  */
 package org.drools.base.util;
 
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlRootElement;
-
 /**
  * Provides a abstract base implementation that an object can extend so that it can be used in a LinkedList.
  *
  * @see LinkedList
  */
-@XmlAccessorType(XmlAccessType.NONE)
-@XmlRootElement(name="linked-list")
 public abstract class AbstractLinkedListNode<T extends DoubleLinkedEntry<T>>
     implements
     DoubleLinkedEntry<T> {
