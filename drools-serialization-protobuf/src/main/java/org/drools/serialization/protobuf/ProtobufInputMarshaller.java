@@ -446,6 +446,7 @@ public class ProtobufInputMarshaller {
                                                  ClassNotFoundException {
         Set<Long> negatedHandles = new HashSet<>();
         if ( !(((TruthMaintenanceSystemImpl) tms).getBeliefSystem() instanceof JTMSBeliefSystem) ) {
+            checkWasNotMarshalledWithJtms( context, _tms );
             return negatedHandles;
         }
         for ( ProtobufMessages.EqualityKey _key : _tms.getKeyList() ) {
@@ -454,6 +455,28 @@ public class ProtobufInputMarshaller {
             }
         }
         return negatedHandles;
+    }
+
+    // The stream does not record the belief system it was marshalled with. A JTMS mode value
+    // can only come from a session that used the JTMS belief system, and another belief system
+    // would restore it wrongly: the simple one ignores the mode, so a negated fact would come
+    // back as a positive one, without anything reporting it.
+    private static void checkWasNotMarshalledWithJtms( ProtobufMarshallerReaderContext context,
+                                                       ProtobufMessages.TruthMaintenanceSystem _tms ) throws IOException,
+                                                                                                       ClassNotFoundException {
+        for ( ProtobufMessages.EqualityKey _key : _tms.getKeyList() ) {
+            if ( !_key.hasBeliefSet() ) {
+                continue;
+            }
+            for ( ProtobufMessages.LogicalDependency _dependency : _key.getBeliefSet().getLogicalDependencyList() ) {
+                Object mode = readModeValue( context, _dependency );
+                if ( JTMSBeliefSetImpl.MODE.POSITIVE.getId().equals( mode )
+                     || JTMSBeliefSetImpl.MODE.NEGATIVE.getId().equals( mode ) ) {
+                    throw new UnsupportedOperationException( "A session marshalled with the JTMS belief system"
+                                                                     + " cannot be restored into a session with another belief system." );
+                }
+            }
+        }
     }
 
     // A belief set is negated when it has justifications and all of them are negative.

@@ -134,6 +134,25 @@ public class JtmsMarshallingTest {
     }
 
     @Test
+    public void testJtmsSessionCannotBeRestoredIntoASimpleSession() throws Exception {
+        KieBase kieBase = kieBase( EqualityBehaviorOption.EQUALITY );
+        KieSession session = negatedResult( kieBase );
+        try {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            Marshaller marshaller = KieServices.Factory.get().getMarshallers().newMarshaller( kieBase );
+            marshaller.marshall( out, session );
+
+            // unmarshalling without a session configuration uses the simple belief system,
+            // which would restore the negated fact as a positive one, silently
+            assertThatThrownBy( () -> marshaller.unmarshall( new java.io.ByteArrayInputStream( out.toByteArray() ) ) )
+                    .isInstanceOf( UnsupportedOperationException.class )
+                    .hasMessageContaining( "JTMS" );
+        } finally {
+            session.dispose();
+        }
+    }
+
+    @Test
     public void testNegatedHandleIsWrittenOnceInIdentityMode() throws Exception {
         // In identity mode with mutability disabled the entry point uses an IdentityObjectStore,
         // which keeps the negated handle of a JTMS belief set among its fact handles: the handle
