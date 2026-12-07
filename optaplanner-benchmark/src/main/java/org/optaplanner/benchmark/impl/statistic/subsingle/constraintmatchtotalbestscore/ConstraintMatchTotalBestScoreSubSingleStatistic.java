@@ -30,20 +30,17 @@ import java.util.Map;
 
 import jakarta.xml.bind.annotation.XmlTransient;
 
-import org.jfree.chart.JFreeChart;
-import org.jfree.chart.axis.NumberAxis;
-import org.jfree.chart.plot.PlotOrientation;
-import org.jfree.chart.plot.XYPlot;
-import org.jfree.chart.renderer.xy.XYItemRenderer;
-import org.jfree.chart.renderer.xy.XYStepRenderer;
-import org.jfree.data.xy.XYSeries;
-import org.jfree.data.xy.XYSeriesCollection;
+import org.knowm.xchart.XYChart;
+import org.knowm.xchart.XYSeries;
+import org.knowm.xchart.style.markers.SeriesMarkers;
 import org.optaplanner.benchmark.config.statistic.SingleStatisticType;
 import org.optaplanner.benchmark.impl.report.BenchmarkReport;
 import org.optaplanner.benchmark.impl.result.SubSingleBenchmarkResult;
 import org.optaplanner.benchmark.impl.statistic.PureSubSingleStatistic;
 import org.optaplanner.benchmark.impl.statistic.StatisticRegistry;
+import org.optaplanner.benchmark.impl.statistic.common.GraphSupport;
 import org.optaplanner.benchmark.impl.statistic.common.MillisecondsSpentNumberFormat;
+import org.optaplanner.benchmark.impl.statistic.common.XYDataSeries;
 import org.optaplanner.core.api.solver.Solver;
 import org.optaplanner.core.config.solver.monitoring.SolverMetric;
 import org.optaplanner.core.impl.score.definition.ScoreDefinition;
@@ -116,7 +113,7 @@ public class ConstraintMatchTotalBestScoreSubSingleStatistic<Solution_>
 
     @Override
     public void writeGraphFiles(BenchmarkReport benchmarkReport) {
-        List<Map<String, XYSeries>> constraintIdToWeightSeriesMapList = new ArrayList<>(
+        List<Map<String, XYDataSeries>> constraintIdToWeightSeriesMapList = new ArrayList<>(
                 BenchmarkReport.CHARTED_SCORE_LEVEL_SIZE);
         for (ConstraintMatchTotalBestScoreStatisticPoint point : getPointList()) {
             long timeMillisSpent = point.getTimeMillisSpent();
@@ -125,63 +122,59 @@ public class ConstraintMatchTotalBestScoreSubSingleStatistic<Solution_>
                 if (i >= constraintIdToWeightSeriesMapList.size()) {
                     constraintIdToWeightSeriesMapList.add(new LinkedHashMap<>());
                 }
-                Map<String, XYSeries> constraintIdToWeightSeriesMap = constraintIdToWeightSeriesMapList.get(i);
-                XYSeries weightSeries = constraintIdToWeightSeriesMap.computeIfAbsent(point.getConstraintId(),
-                        k -> new XYSeries(point.getConstraintName() + " weight"));
+                Map<String, XYDataSeries> constraintIdToWeightSeriesMap = constraintIdToWeightSeriesMapList.get(i);
+                XYDataSeries weightSeries = constraintIdToWeightSeriesMap.computeIfAbsent(point.getConstraintId(),
+                        k -> new XYDataSeries(point.getConstraintName() + " weight"));
                 // Only add changes
                 if (levelValues[i] != ((weightSeries.getItemCount() == 0) ? 0.0
-                        : weightSeries.getY(weightSeries.getItemCount() - 1).doubleValue())) {
+                        : weightSeries.getY(weightSeries.getItemCount() - 1))) {
                     weightSeries.add(timeMillisSpent, levelValues[i]);
                 }
             }
         }
         long timeMillisSpent = subSingleBenchmarkResult.getTimeMillisSpent();
-        for (Map<String, XYSeries> constraintIdToWeightSeriesMap : constraintIdToWeightSeriesMapList) {
-            for (Iterator<Map.Entry<String, XYSeries>> it = constraintIdToWeightSeriesMap.entrySet().iterator(); it
+        for (Map<String, XYDataSeries> constraintIdToWeightSeriesMap : constraintIdToWeightSeriesMapList) {
+            for (Iterator<Map.Entry<String, XYDataSeries>> it = constraintIdToWeightSeriesMap.entrySet().iterator(); it
                     .hasNext();) {
-                XYSeries weightSeries = it.next().getValue();
+                XYDataSeries weightSeries = it.next().getValue();
                 if (weightSeries.getItemCount() == 0) {
                     // Only show the constraint type on the score levels that it affects
                     it.remove();
                 } else {
                     // Draw a horizontal line from the last new best step to how long the solver actually ran
-                    weightSeries.add(timeMillisSpent, weightSeries.getY(weightSeries.getItemCount() - 1).doubleValue());
+                    weightSeries.add(timeMillisSpent, weightSeries.getY(weightSeries.getItemCount() - 1));
                 }
             }
         }
         graphFileList = new ArrayList<>(constraintIdToWeightSeriesMapList.size());
         for (int scoreLevelIndex = 0; scoreLevelIndex < constraintIdToWeightSeriesMapList.size(); scoreLevelIndex++) {
-            XYPlot plot = createPlot(benchmarkReport, scoreLevelIndex);
-            // No direct ascending lines between 2 points, but a stepping line instead
-            XYItemRenderer renderer = new XYStepRenderer();
-            plot.setRenderer(renderer);
-            XYSeriesCollection seriesCollection = new XYSeriesCollection();
-            for (XYSeries series : constraintIdToWeightSeriesMapList.get(scoreLevelIndex).values()) {
-                seriesCollection.addSeries(series);
+            XYChart chart = createChart(benchmarkReport, scoreLevelIndex);
+            for (XYDataSeries dataSeries : constraintIdToWeightSeriesMapList.get(scoreLevelIndex).values()) {
+                XYSeries series = GraphSupport.addXYSeries(chart, dataSeries);
+                if (series != null) {
+                    if (series.getXData().length > 1) {
+                        // No direct ascending lines between 2 points, but a stepping line instead
+                        series.setXYSeriesRenderStyle(XYSeries.XYSeriesRenderStyle.Step);
+                        series.setMarker(SeriesMarkers.NONE);
+                    } else {
+                        series.setXYSeriesRenderStyle(XYSeries.XYSeriesRenderStyle.Line);
+                    }
+                }
             }
-            plot.setDataset(seriesCollection);
-            String scoreLevelLabel = subSingleBenchmarkResult.getSingleBenchmarkResult().getProblemBenchmarkResult()
-                    .findScoreLevelLabel(scoreLevelIndex);
-            JFreeChart chart = new JFreeChart(subSingleBenchmarkResult.getName()
-                    + " constraint match total best " + scoreLevelLabel + " diff statistic",
-                    JFreeChart.DEFAULT_TITLE_FONT, plot, true);
+            GraphSupport.includeZeroInRange(chart, true, false);
             graphFileList.add(writeChartToImageFile(chart,
                     "ConstraintMatchTotalBestScoreStatisticLevel" + scoreLevelIndex));
         }
     }
 
-    private XYPlot createPlot(BenchmarkReport benchmarkReport, int scoreLevelIndex) {
+    private XYChart createChart(BenchmarkReport benchmarkReport, int scoreLevelIndex) {
         Locale locale = benchmarkReport.getLocale();
-        NumberAxis xAxis = new NumberAxis("Time spent");
-        xAxis.setNumberFormatOverride(new MillisecondsSpentNumberFormat(locale));
         String scoreLevelLabel = subSingleBenchmarkResult.getSingleBenchmarkResult().getProblemBenchmarkResult()
                 .findScoreLevelLabel(scoreLevelIndex);
-        NumberAxis yAxis = new NumberAxis("Constraint match total " + scoreLevelLabel);
-        yAxis.setNumberFormatOverride(NumberFormat.getInstance(locale));
-        yAxis.setAutoRangeIncludesZero(false);
-        XYPlot plot = new XYPlot(null, xAxis, yAxis, null);
-        plot.setOrientation(PlotOrientation.VERTICAL);
-        return plot;
+        return GraphSupport.createXYChart(subSingleBenchmarkResult.getName()
+                + " constraint match total best " + scoreLevelLabel + " diff statistic",
+                "Time spent", new MillisecondsSpentNumberFormat(locale),
+                "Constraint match total " + scoreLevelLabel, NumberFormat.getInstance(locale), locale);
     }
 
 }

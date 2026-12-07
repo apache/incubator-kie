@@ -177,8 +177,8 @@
       <artifactId>jakarta.json-api</artifactId>
     </dependency>
     <dependency>
-      <groupId>org.jfree</groupId>
-      <artifactId>jfreechart</artifactId>
+      <groupId>org.knowm.xchart</groupId>
+      <artifactId>xchart</artifactId>
     </dependency>
     <!-- Common utils -->
     <dependency>
