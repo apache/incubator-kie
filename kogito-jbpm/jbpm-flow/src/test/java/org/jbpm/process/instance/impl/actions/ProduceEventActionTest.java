@@ -52,7 +52,7 @@ class ProduceEventActionTest {
     @Test
     void testImmutableValuesAreNotCopied() {
         assertThat(ProduceEventAction.copy(null)).isNull();
-        assertThat(ProduceEventAction.copy("text")).isEqualTo("text");
-        assertThat(ProduceEventAction.copy(1)).isEqualTo(1);
+        String original = new String("text");
+        assertThat((String) ProduceEventAction.copy(original)).isSameAs(original);
     }
 }
