@@ -19,24 +19,16 @@
 
 package org.optaplanner.benchmark.impl.statistic.movecountperstep;
 
-import java.awt.BasicStroke;
-import java.awt.Paint;
+import java.awt.Color;
 import java.io.File;
 import java.text.NumberFormat;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
-import org.jfree.chart.JFreeChart;
-import org.jfree.chart.axis.NumberAxis;
-import org.jfree.chart.plot.DefaultDrawingSupplier;
-import org.jfree.chart.plot.DrawingSupplier;
-import org.jfree.chart.plot.PlotOrientation;
-import org.jfree.chart.plot.XYPlot;
-import org.jfree.chart.renderer.xy.XYItemRenderer;
-import org.jfree.chart.renderer.xy.XYLineAndShapeRenderer;
-import org.jfree.data.xy.XYSeries;
-import org.jfree.data.xy.XYSeriesCollection;
+import org.knowm.xchart.XYChart;
+import org.knowm.xchart.XYSeries;
+import org.knowm.xchart.style.markers.SeriesMarkers;
 import org.optaplanner.benchmark.config.statistic.ProblemStatisticType;
 import org.optaplanner.benchmark.impl.report.BenchmarkReport;
 import org.optaplanner.benchmark.impl.result.ProblemBenchmarkResult;
@@ -44,7 +36,9 @@ import org.optaplanner.benchmark.impl.result.SingleBenchmarkResult;
 import org.optaplanner.benchmark.impl.result.SubSingleBenchmarkResult;
 import org.optaplanner.benchmark.impl.statistic.ProblemStatistic;
 import org.optaplanner.benchmark.impl.statistic.SubSingleStatistic;
+import org.optaplanner.benchmark.impl.statistic.common.GraphSupport;
 import org.optaplanner.benchmark.impl.statistic.common.MillisecondsSpentNumberFormat;
+import org.optaplanner.benchmark.impl.statistic.common.XYDataSeries;
 
 public class MoveCountPerStepProblemStatistic extends ProblemStatistic {
 
@@ -74,21 +68,15 @@ public class MoveCountPerStepProblemStatistic extends ProblemStatistic {
     @Override
     public void writeGraphFiles(BenchmarkReport benchmarkReport) {
         Locale locale = benchmarkReport.getLocale();
-        NumberAxis xAxis = new NumberAxis("Time spent");
-        xAxis.setNumberFormatOverride(new MillisecondsSpentNumberFormat(locale));
-        NumberAxis yAxis = new NumberAxis("Accepted/selected moves per step");
-        yAxis.setNumberFormatOverride(NumberFormat.getInstance(locale));
-        XYPlot plot = new XYPlot(null, xAxis, yAxis, null);
-        DrawingSupplier drawingSupplier = new DefaultDrawingSupplier();
-        plot.setOrientation(PlotOrientation.VERTICAL);
-
+        XYChart chart = GraphSupport.createXYChart(problemBenchmarkResult.getName() + " move count per step statistic",
+                "Time spent", new MillisecondsSpentNumberFormat(locale),
+                "Accepted/selected moves per step", NumberFormat.getInstance(locale), locale);
         int seriesIndex = 0;
         for (SingleBenchmarkResult singleBenchmarkResult : problemBenchmarkResult.getSingleBenchmarkResultList()) {
-            XYSeries acceptedSeries = new XYSeries(
+            XYDataSeries acceptedDataSeries = new XYDataSeries(
                     singleBenchmarkResult.getSolverBenchmarkResult().getNameWithFavoriteSuffix() + " accepted");
-            XYSeries selectedSeries = new XYSeries(
+            XYDataSeries selectedDataSeries = new XYDataSeries(
                     singleBenchmarkResult.getSolverBenchmarkResult().getNameWithFavoriteSuffix() + " selected");
-            XYItemRenderer renderer = new XYLineAndShapeRenderer(true, false);
             if (singleBenchmarkResult.hasAllSuccess()) {
                 MoveCountPerStepSubSingleStatistic subSingleStatistic =
                         (MoveCountPerStepSubSingleStatistic) singleBenchmarkResult.getSubSingleStatistic(problemStatisticType);
@@ -97,36 +85,32 @@ public class MoveCountPerStepProblemStatistic extends ProblemStatistic {
                     long timeMillisSpent = point.getTimeMillisSpent();
                     long acceptedMoveCount = point.getAcceptedMoveCount();
                     long selectedMoveCount = point.getSelectedMoveCount();
-                    acceptedSeries.add(timeMillisSpent, acceptedMoveCount);
-                    selectedSeries.add(timeMillisSpent, selectedMoveCount);
+                    acceptedDataSeries.add(timeMillisSpent, acceptedMoveCount);
+                    selectedDataSeries.add(timeMillisSpent, selectedMoveCount);
                 }
             }
-            XYSeriesCollection seriesCollection = new XYSeriesCollection();
-            seriesCollection.addSeries(acceptedSeries);
-            seriesCollection.addSeries(selectedSeries);
-            plot.setDataset(seriesIndex, seriesCollection);
-
-            if (singleBenchmarkResult.getSolverBenchmarkResult().isFavorite()) {
-                // Make the favorite more obvious
-                renderer.setSeriesStroke(0, new BasicStroke(2.0f));
-                // Dashed line for selected move count
-                renderer.setSeriesStroke(1, new BasicStroke(
-                        2.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1.0f, new float[] { 2.0f, 6.0f }, 0.0f));
-            } else {
-                // Dashed line for selected move count
-                renderer.setSeriesStroke(1, new BasicStroke(
-                        1.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1.0f, new float[] { 2.0f, 6.0f }, 0.0f));
-            }
+            XYSeries acceptedSeries = GraphSupport.addXYSeries(chart, acceptedDataSeries);
+            XYSeries selectedSeries = GraphSupport.addXYSeries(chart, selectedDataSeries);
             // Render both lines in the same color
-            Paint linePaint = drawingSupplier.getNextPaint();
-            renderer.setSeriesPaint(0, linePaint);
-            renderer.setSeriesPaint(1, linePaint);
-            plot.setRenderer(seriesIndex, renderer);
+            Color lineColor = GraphSupport.getSeriesColor(chart, seriesIndex);
+            boolean favorite = singleBenchmarkResult.getSolverBenchmarkResult().isFavorite();
+            if (acceptedSeries != null) {
+                acceptedSeries.setMarker(SeriesMarkers.NONE);
+                acceptedSeries.setLineColor(lineColor);
+                if (favorite) {
+                    // Make the favorite more obvious
+                    acceptedSeries.setLineStyle(GraphSupport.FAVORITE_STROKE);
+                }
+            }
+            if (selectedSeries != null) {
+                selectedSeries.setMarker(SeriesMarkers.NONE);
+                selectedSeries.setLineColor(lineColor);
+                // Dashed line for selected move count
+                selectedSeries.setLineStyle(favorite ? GraphSupport.FAVORITE_DASHED_STROKE : GraphSupport.DASHED_STROKE);
+            }
             seriesIndex++;
         }
-
-        JFreeChart chart = new JFreeChart(problemBenchmarkResult.getName() + " move count per step statistic",
-                JFreeChart.DEFAULT_TITLE_FONT, plot, true);
+        GraphSupport.includeZeroInRange(chart, true, true);
         graphFile = writeChartToImageFile(chart, problemBenchmarkResult.getName() + "MoveCountPerStepStatistic");
     }
 
