@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
@@ -105,6 +106,7 @@ public class ProcessResourceGenerator {
 
     private List<WorkItemModelMetaData> workItems;
     private Map<String, String> signals;
+    private Set<String> startOnlySignals = Collections.emptySet();
     private CompilationUnit taskModelFactoryUnit;
     private String taskModelFactoryClassName;
 
@@ -135,6 +137,11 @@ public class ProcessResourceGenerator {
 
     public ProcessResourceGenerator withSignals(Map<String, String> signals) {
         this.signals = signals;
+        return this;
+    }
+
+    public ProcessResourceGenerator withStartOnlySignals(Set<String> startOnlySignals) {
+        this.startOnlySignals = startOnlySignals;
         return this;
     }
 
@@ -333,36 +340,39 @@ public class ProcessResourceGenerator {
                                             .setAnnotations(signalProcessDeclarationClone.getAnnotations());
                                 });
 
-                                // Create endpoint to signal process instances
-                                MethodDeclaration signalInstanceDeclarationClone = signalInstanceDeclaration.clone();
-                                BlockStmt signalInstanceBody = signalInstanceDeclarationClone.getBody()
-                                        .orElseThrow(() -> new RuntimeException("signalInstanceDeclaration doesn't have body"));
+                                // Signals used only by start events can't be sent to an existing instance,
+                                // so no endpoint to signal process instances is generated for them
+                                if (!startOnlySignals.contains(signalName)) {
+                                    // Create endpoint to signal process instances
+                                    MethodDeclaration signalInstanceDeclarationClone = signalInstanceDeclaration.clone();
+                                    BlockStmt signalInstanceBody = signalInstanceDeclarationClone.getBody()
+                                            .orElseThrow(() -> new RuntimeException("signalInstanceDeclaration doesn't have body"));
 
-                                if (signalType == null) {
-                                    signalInstanceBody.findAll(
-                                            ConditionalExpr.class,
-                                            expr -> expr.getThenExpr().isMethodCallExpr()
-                                                    && expr.getThenExpr().asMethodCallExpr()
-                                                            .getNameAsString().equals("toJavaValue"))
-                                            .forEach(expr -> expr.replace(new NullLiteralExpr()));
+                                    if (signalType == null) {
+                                        signalInstanceBody.findAll(
+                                                ConditionalExpr.class,
+                                                expr -> expr.getThenExpr().isMethodCallExpr()
+                                                        && expr.getThenExpr().asMethodCallExpr()
+                                                                .getNameAsString().equals("toJavaValue"))
+                                                .forEach(expr -> expr.replace(new NullLiteralExpr()));
 
-                                    // Remove method-level OpenAPI RequestBody annotation
-                                    signalInstanceDeclarationClone.getAnnotations()
-                                            .removeIf(annotation -> annotation.getNameAsString().equals(
-                                                    "org.eclipse.microprofile.openapi.annotations.parameters.RequestBody")
-                                                    || annotation.getNameAsString().equals(
-                                                            "io.swagger.v3.oas.annotations.parameters.RequestBody"));
+                                        // Remove method-level OpenAPI RequestBody annotation
+                                        signalInstanceDeclarationClone.getAnnotations()
+                                                .removeIf(annotation -> annotation.getNameAsString().equals(
+                                                        "org.eclipse.microprofile.openapi.annotations.parameters.RequestBody")
+                                                        || annotation.getNameAsString().equals(
+                                                                "io.swagger.v3.oas.annotations.parameters.RequestBody"));
+                                    }
+
+                                    template.addMethod(SIGNAL_METHOD_PREFFIX + index.getAndIncrement(), Keyword.PUBLIC)
+                                            .setType(signalInstanceDeclarationClone.getType())
+                                            // Remove data parameter if signalType is null
+                                            .setParameters(signalType == null
+                                                    ? NodeList.nodeList(signalInstanceDeclarationClone.getParameter(0))
+                                                    : signalInstanceDeclarationClone.getParameters())
+                                            .setBody(signalInstanceBody)
+                                            .setAnnotations(signalInstanceDeclarationClone.getAnnotations());
                                 }
-
-                                template.addMethod(SIGNAL_METHOD_PREFFIX + index.getAndIncrement(), Keyword.PUBLIC)
-                                        .setType(signalInstanceDeclarationClone.getType())
-                                        // Remove data parameter if signalType is null
-                                        .setParameters(signalType == null
-                                                ? NodeList.nodeList(signalInstanceDeclarationClone.getParameter(0))
-                                                : signalInstanceDeclarationClone.getParameters())
-                                        .setBody(signalInstanceBody)
-                                        .setAnnotations(signalInstanceDeclarationClone.getAnnotations());
-
                                 if (signalType != null) {
                                     template.findAll(ClassOrInterfaceType.class).forEach(name -> {
                                         String identifier = name.getNameAsString();
