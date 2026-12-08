@@ -1,0 +1,211 @@
+package seqbench;
+
+import java.util.concurrent.TimeUnit;
+
+import org.drools.model.Model;
+import org.drools.model.Rule;
+import org.drools.model.Variable;
+import org.drools.model.impl.ModelImpl;
+import org.drools.modelcompiler.KieBaseBuilder;
+import org.kie.api.KieBase;
+import org.kie.api.runtime.KieSession;
+import org.kie.api.runtime.rule.FactHandle;
+import org.openjdk.jmh.annotations.Benchmark;
+import org.openjdk.jmh.annotations.BenchmarkMode;
+import org.openjdk.jmh.annotations.Fork;
+import org.openjdk.jmh.annotations.Level;
+import org.openjdk.jmh.annotations.Measurement;
+import org.openjdk.jmh.annotations.Mode;
+import org.openjdk.jmh.annotations.OutputTimeUnit;
+import org.openjdk.jmh.annotations.Param;
+import org.openjdk.jmh.annotations.Scope;
+import org.openjdk.jmh.annotations.Setup;
+import org.openjdk.jmh.annotations.State;
+import org.openjdk.jmh.annotations.TearDown;
+import org.openjdk.jmh.annotations.Warmup;
+import seqbench.SessionSupport.BEvent;
+import seqbench.SessionSupport.CEvent;
+import seqbench.SessionSupport.DEvent;
+import seqbench.SessionSupport.Driver;
+
+import static org.drools.model.DSL.declarationOf;
+import static org.drools.model.DSL.execute;
+import static org.drools.model.PatternDSL.pattern;
+import static org.drools.model.PatternDSL.rule;
+import static org.drools.model.PatternDSL.sequence;
+
+/**
+ * End-to-end benchmarks of Plan 5.5, driven through session.insert and built with the DSL. One operation inserts the
+ * events that complete the sequence, fires the rule, and restarts the sequence by updating the driving fact; the events
+ * are deleted so that the session does not grow. Throughput, so higher is better (G10). Each state checks in its
+ * TearDown that every operation completed the sequence exactly once, so a figure is never for a sequence that did not run.
+ */
+@BenchmarkMode(Mode.Throughput)
+@OutputTimeUnit(TimeUnit.SECONDS)
+@Warmup(iterations = 3, time = 1)
+@Measurement(iterations = 5, time = 1)
+@Fork(2)
+public class EndToEndBenchmarks {
+
+    /** The rule's consequence increments this; the state compares it with the number of operations. */
+    static final class Completions {
+        long count;
+    }
+
+    abstract static class SessionState {
+        KieSession  session;
+        Completions completions = new Completions();
+        long        operations;
+
+        void build(Rule rule) {
+            Model model = new ModelImpl().addRule(rule);
+            KieBase kieBase = KieBaseBuilder.createKieBaseFromModel(model);
+            session = kieBase.newKieSession();
+        }
+
+        @TearDown(Level.Trial)
+        public void tearDown() {
+            long completed = completions.count;
+            session.dispose();
+            if (completed != operations) {
+                throw new IllegalStateException("operations " + operations + ", completions " + completed);
+            }
+        }
+    }
+
+    @State(Scope.Thread)
+    public static class SignalThroughput extends SessionState {
+        FactHandle driver;
+        Driver     driverFact = new Driver(0);
+
+        @Setup(Level.Trial)
+        public void setup() {
+            Variable<Driver> driverV = declarationOf(Driver.class);
+            Variable<BEvent> bV      = declarationOf(BEvent.class);
+            Variable<CEvent> cV      = declarationOf(CEvent.class);
+            Variable<DEvent> dV      = declarationOf(DEvent.class);
+            Completions counted = completions;
+            build(rule("signal-throughput").build(
+                    pattern(driverV),
+                    sequence(
+                            pattern(bV).expr("b", e -> "b".equals(e.getText())),
+                            pattern(cV).expr("c", e -> "c".equals(e.getText())),
+                            pattern(dV).expr("d", e -> "d".equals(e.getText()))),
+                    execute(() -> counted.count++)));
+            driver = session.insert(driverFact);
+            session.fireAllRules();
+        }
+    }
+
+    @Benchmark
+    public long signalThroughput(SignalThroughput s) {
+        FactHandle b = s.session.insert(new BEvent(0, "b"));
+        FactHandle c = s.session.insert(new CEvent(0, "c"));
+        FactHandle d = s.session.insert(new DEvent(0, "d"));
+        s.session.fireAllRules();
+        s.session.delete(b);
+        s.session.delete(c);
+        s.session.delete(d);
+        s.session.update(s.driver, s.driverFact);
+        s.session.fireAllRules();
+        s.operations++;
+        return s.completions.count;
+    }
+
+    @State(Scope.Thread)
+    public static class StepTransition extends SessionState {
+        FactHandle driver;
+        Driver     driverFact = new Driver(0);
+
+        @Setup(Level.Trial)
+        public void setup() {
+            Variable<Driver> driverV = declarationOf(Driver.class);
+            Variable<BEvent> b1V     = declarationOf(BEvent.class);
+            Variable<CEvent> c1V     = declarationOf(CEvent.class);
+            Variable<DEvent> dV      = declarationOf(DEvent.class);
+            Variable<BEvent> b2V     = declarationOf(BEvent.class);
+            Variable<CEvent> c2V     = declarationOf(CEvent.class);
+            Completions counted = completions;
+            build(rule("step-transition").build(
+                    pattern(driverV),
+                    sequence(
+                            pattern(b1V).expr("b1", e -> "b".equals(e.getText())),
+                            pattern(c1V).expr("c1", e -> "c".equals(e.getText())),
+                            pattern(dV).expr("d", e -> "d".equals(e.getText())),
+                            pattern(b2V).expr("b2", e -> "b".equals(e.getText())),
+                            pattern(c2V).expr("c2", e -> "c".equals(e.getText()))),
+                    execute(() -> counted.count++)));
+            driver = session.insert(driverFact);
+            session.fireAllRules();
+        }
+    }
+
+    @Benchmark
+    public long stepTransition(StepTransition s) {
+        FactHandle b1 = s.session.insert(new BEvent(0, "b"));
+        FactHandle c1 = s.session.insert(new CEvent(0, "c"));
+        FactHandle d  = s.session.insert(new DEvent(0, "d"));
+        FactHandle b2 = s.session.insert(new BEvent(0, "b"));
+        FactHandle c2 = s.session.insert(new CEvent(0, "c"));
+        s.session.fireAllRules();
+        s.session.delete(b1);
+        s.session.delete(c1);
+        s.session.delete(d);
+        s.session.delete(b2);
+        s.session.delete(c2);
+        s.session.update(s.driver, s.driverFact);
+        s.session.fireAllRules();
+        s.operations++;
+        return s.completions.count;
+    }
+
+    /**
+     * One beta-constrained step (the event's key equals the driver's key) with N drivers, so N left tuples each wait on
+     * the step. An event for one key is evaluated against every waiting tuple, as in the PR (betaFilterLinear, end to end).
+     */
+    @State(Scope.Thread)
+    public static class StepCorrelation extends SessionState {
+        @Param({"1", "100", "10000"})
+        public int tuples;
+
+        FactHandle[] drivers;
+        Driver[]     driverFacts;
+        int          next;
+
+        @Setup(Level.Trial)
+        public void setup() {
+            Variable<Driver> driverV = declarationOf(Driver.class);
+            Variable<BEvent> bV      = declarationOf(BEvent.class);
+            Completions counted = completions;
+            build(rule("step-correlation").build(
+                    pattern(driverV),
+                    sequence(
+                            pattern(bV).expr("beta", driverV, (e, d) -> e.getKey() == d.getKey())),
+                    execute(() -> counted.count++)));
+            drivers = new FactHandle[tuples];
+            driverFacts = new Driver[tuples];
+            for (int i = 0; i < tuples; i++) {
+                driverFacts[i] = new Driver(i);
+                drivers[i] = session.insert(driverFacts[i]);
+            }
+            session.fireAllRules();
+        }
+
+        int nextKey() {
+            next = (next + 7919) % tuples;
+            return next;
+        }
+    }
+
+    @Benchmark
+    public long stepCorrelation(StepCorrelation s) {
+        int key = s.nextKey();
+        FactHandle event = s.session.insert(new BEvent(key, "b"));
+        s.session.fireAllRules();
+        s.session.delete(event);
+        s.session.update(s.drivers[key], s.driverFacts[key]);
+        s.session.fireAllRules();
+        s.operations++;
+        return s.completions.count;
+    }
+}
