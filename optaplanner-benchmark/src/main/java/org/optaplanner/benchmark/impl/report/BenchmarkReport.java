@@ -21,12 +21,10 @@ package org.optaplanner.benchmark.impl.report;
 
 import static java.lang.Double.isFinite;
 
-import java.awt.BasicStroke;
-import java.awt.image.BufferedImage;
+import java.awt.Color;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.text.NumberFormat;
@@ -34,34 +32,21 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.NavigableSet;
+import java.util.Set;
 import java.util.TreeSet;
 
-import javax.imageio.ImageIO;
-
-import org.jfree.chart.JFreeChart;
-import org.jfree.chart.axis.CategoryAxis;
-import org.jfree.chart.axis.LogarithmicAxis;
-import org.jfree.chart.axis.NumberAxis;
-import org.jfree.chart.labels.ItemLabelAnchor;
-import org.jfree.chart.labels.ItemLabelPosition;
-import org.jfree.chart.labels.StandardCategoryItemLabelGenerator;
-import org.jfree.chart.plot.CategoryPlot;
-import org.jfree.chart.plot.PlotOrientation;
-import org.jfree.chart.plot.XYPlot;
-import org.jfree.chart.renderer.category.BarRenderer;
-import org.jfree.chart.renderer.category.BoxAndWhiskerRenderer;
-import org.jfree.chart.renderer.xy.StandardXYItemRenderer;
-import org.jfree.chart.renderer.xy.XYItemRenderer;
-import org.jfree.chart.ui.TextAnchor;
-import org.jfree.data.category.DefaultCategoryDataset;
-import org.jfree.data.statistics.DefaultBoxAndWhiskerCategoryDataset;
-import org.jfree.data.xy.XYDataItem;
-import org.jfree.data.xy.XYSeries;
-import org.jfree.data.xy.XYSeriesCollection;
+import org.knowm.xchart.AnnotationText;
+import org.knowm.xchart.BoxChart;
+import org.knowm.xchart.CategoryChart;
+import org.knowm.xchart.XYChart;
+import org.knowm.xchart.XYSeries;
+import org.knowm.xchart.internal.chartpart.Chart;
 import org.optaplanner.benchmark.impl.ranking.SolverRankingWeightFactory;
 import org.optaplanner.benchmark.impl.result.LoggingLevel;
 import org.optaplanner.benchmark.impl.result.PlannerBenchmarkResult;
@@ -72,7 +57,9 @@ import org.optaplanner.benchmark.impl.result.SubSingleBenchmarkResult;
 import org.optaplanner.benchmark.impl.statistic.ProblemStatistic;
 import org.optaplanner.benchmark.impl.statistic.PureSubSingleStatistic;
 import org.optaplanner.benchmark.impl.statistic.SubSingleStatistic;
+import org.optaplanner.benchmark.impl.statistic.common.GraphSupport;
 import org.optaplanner.benchmark.impl.statistic.common.MillisecondsSpentNumberFormat;
+import org.optaplanner.benchmark.impl.statistic.common.XYDataSeries;
 import org.optaplanner.core.config.solver.EnvironmentMode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -361,7 +348,7 @@ public class BenchmarkReport {
 
     private void writeBestScoreSummaryChart() {
         // Each scoreLevel has its own dataset and chartFile
-        List<DefaultCategoryDataset> datasetList = new ArrayList<>(CHARTED_SCORE_LEVEL_SIZE);
+        List<CategoryDataset<Double>> datasetList = new ArrayList<>(CHARTED_SCORE_LEVEL_SIZE);
         for (SolverBenchmarkResult solverBenchmarkResult : plannerBenchmarkResult.getSolverBenchmarkResultList()) {
             String solverLabel = solverBenchmarkResult.getNameWithFavoriteSuffix();
             for (SingleBenchmarkResult singleBenchmarkResult : solverBenchmarkResult.getSingleBenchmarkResultList()) {
@@ -370,7 +357,7 @@ public class BenchmarkReport {
                     double[] levelValues = singleBenchmarkResult.getAverageScore().toLevelDoubles();
                     for (int i = 0; i < levelValues.length && i < CHARTED_SCORE_LEVEL_SIZE; i++) {
                         if (i >= datasetList.size()) {
-                            datasetList.add(new DefaultCategoryDataset());
+                            datasetList.add(new CategoryDataset<>());
                         }
                         if (isFinite(levelValues[i])) {
                             datasetList.get(i).addValue(levelValues[i], solverLabel, problemLabel);
@@ -381,12 +368,10 @@ public class BenchmarkReport {
         }
         bestScoreSummaryChartFileList = new ArrayList<>(datasetList.size());
         int scoreLevelIndex = 0;
-        for (DefaultCategoryDataset dataset : datasetList) {
+        for (CategoryDataset<Double> dataset : datasetList) {
             String scoreLevelLabel = plannerBenchmarkResult.findScoreLevelLabel(scoreLevelIndex);
-            CategoryPlot plot = createBarChartPlot(dataset,
-                    "Best " + scoreLevelLabel, NumberFormat.getInstance(locale));
-            JFreeChart chart = new JFreeChart("Best " + scoreLevelLabel + " summary (higher is better)",
-                    JFreeChart.DEFAULT_TITLE_FONT, plot, true);
+            CategoryChart chart = createBarChart("Best " + scoreLevelLabel + " summary (higher is better)",
+                    dataset, "Best " + scoreLevelLabel, NumberFormat.getInstance(locale));
             bestScoreSummaryChartFileList.add(writeChartToImageFile(chart, "bestScoreSummaryLevel" + scoreLevelIndex));
             scoreLevelIndex++;
         }
@@ -394,7 +379,7 @@ public class BenchmarkReport {
 
     private void writeBestScoreScalabilitySummaryChart() {
         // Each scoreLevel has its own dataset and chartFile
-        List<List<XYSeries>> seriesListList = new ArrayList<>(
+        List<List<XYDataSeries>> seriesListList = new ArrayList<>(
                 CHARTED_SCORE_LEVEL_SIZE);
         int solverBenchmarkIndex = 0;
         for (SolverBenchmarkResult solverBenchmarkResult : plannerBenchmarkResult.getSolverBenchmarkResultList()) {
@@ -408,9 +393,9 @@ public class BenchmarkReport {
                             seriesListList.add(new ArrayList<>(
                                     plannerBenchmarkResult.getSolverBenchmarkResultList().size()));
                         }
-                        List<XYSeries> seriesList = seriesListList.get(i);
+                        List<XYDataSeries> seriesList = seriesListList.get(i);
                         while (solverBenchmarkIndex >= seriesList.size()) {
-                            seriesList.add(new XYSeries(solverLabel));
+                            seriesList.add(new XYDataSeries(solverLabel));
                         }
                         seriesList.get(solverBenchmarkIndex).add(problemScale, levelValues[i]);
                     }
@@ -420,14 +405,12 @@ public class BenchmarkReport {
         }
         bestScoreScalabilitySummaryChartFileList = new ArrayList<>(seriesListList.size());
         int scoreLevelIndex = 0;
-        for (List<XYSeries> seriesList : seriesListList) {
+        for (List<XYDataSeries> seriesList : seriesListList) {
             String scoreLevelLabel = plannerBenchmarkResult.findScoreLevelLabel(scoreLevelIndex);
-            XYPlot plot = createScalabilityPlot(seriesList,
+            XYChart chart = createScalabilityChart("Best " + scoreLevelLabel + " scalability summary (higher is better)",
+                    seriesList,
                     "Problem scale", NumberFormat.getInstance(locale),
                     "Best " + scoreLevelLabel, NumberFormat.getInstance(locale));
-            JFreeChart chart = new JFreeChart(
-                    "Best " + scoreLevelLabel + " scalability summary (higher is better)",
-                    JFreeChart.DEFAULT_TITLE_FONT, plot, true);
             bestScoreScalabilitySummaryChartFileList.add(
                     writeChartToImageFile(chart, "bestScoreScalabilitySummaryLevel" + scoreLevelIndex));
             scoreLevelIndex++;
@@ -436,7 +419,7 @@ public class BenchmarkReport {
 
     private void writeBestScoreDistributionSummaryChart() {
         // Each scoreLevel has its own dataset and chartFile
-        List<DefaultBoxAndWhiskerCategoryDataset> datasetList = new ArrayList<>(CHARTED_SCORE_LEVEL_SIZE);
+        List<CategoryDataset<List<Double>>> datasetList = new ArrayList<>(CHARTED_SCORE_LEVEL_SIZE);
         for (SolverBenchmarkResult solverBenchmarkResult : plannerBenchmarkResult.getSolverBenchmarkResultList()) {
             String solverLabel = solverBenchmarkResult.getNameWithFavoriteSuffix();
             for (SingleBenchmarkResult singleBenchmarkResult : solverBenchmarkResult.getSingleBenchmarkResultList()) {
@@ -455,9 +438,9 @@ public class BenchmarkReport {
                     }
                     for (int i = 0; i < distributionLevelList.size() && i < CHARTED_SCORE_LEVEL_SIZE; i++) {
                         if (i >= datasetList.size()) {
-                            datasetList.add(new DefaultBoxAndWhiskerCategoryDataset());
+                            datasetList.add(new CategoryDataset<>());
                         }
-                        datasetList.get(i).add(
+                        datasetList.get(i).addValue(
                                 distributionLevelList.get(i),
                                 solverLabel,
                                 problemLabel);
@@ -467,12 +450,11 @@ public class BenchmarkReport {
         }
         bestScoreDistributionSummaryChartFileList = new ArrayList<>(datasetList.size());
         int scoreLevelIndex = 0;
-        for (DefaultBoxAndWhiskerCategoryDataset dataset : datasetList) {
+        for (CategoryDataset<List<Double>> dataset : datasetList) {
             String scoreLevelLabel = plannerBenchmarkResult.findScoreLevelLabel(scoreLevelIndex);
-            CategoryPlot plot = createBoxAndWhiskerChartPlot(dataset,
-                    "Best " + scoreLevelLabel, NumberFormat.getInstance(locale));
-            JFreeChart chart = new JFreeChart("Best " + scoreLevelLabel + " distribution summary (higher is better)",
-                    JFreeChart.DEFAULT_TITLE_FONT, plot, true);
+            BoxChart chart = createBoxAndWhiskerChart(
+                    "Best " + scoreLevelLabel + " distribution summary (higher is better)",
+                    dataset, "Best " + scoreLevelLabel, NumberFormat.getInstance(locale));
             bestScoreDistributionSummaryChartFileList
                     .add(writeChartToImageFile(chart, "bestScoreDistributionSummaryLevel" + scoreLevelIndex));
             scoreLevelIndex++;
@@ -481,7 +463,7 @@ public class BenchmarkReport {
 
     private void writeWinningScoreDifferenceSummaryChart() {
         // Each scoreLevel has its own dataset and chartFile
-        List<DefaultCategoryDataset> datasetList = new ArrayList<>(CHARTED_SCORE_LEVEL_SIZE);
+        List<CategoryDataset<Double>> datasetList = new ArrayList<>(CHARTED_SCORE_LEVEL_SIZE);
         for (SolverBenchmarkResult solverBenchmarkResult : plannerBenchmarkResult.getSolverBenchmarkResultList()) {
             String solverLabel = solverBenchmarkResult.getNameWithFavoriteSuffix();
             for (SingleBenchmarkResult singleBenchmarkResult : solverBenchmarkResult.getSingleBenchmarkResultList()) {
@@ -490,7 +472,7 @@ public class BenchmarkReport {
                     double[] levelValues = singleBenchmarkResult.getWinningScoreDifference().toLevelDoubles();
                     for (int i = 0; i < levelValues.length && i < CHARTED_SCORE_LEVEL_SIZE; i++) {
                         if (i >= datasetList.size()) {
-                            datasetList.add(new DefaultCategoryDataset());
+                            datasetList.add(new CategoryDataset<>());
                         }
                         if (isFinite(levelValues[i])) {
                             datasetList.get(i).addValue(levelValues[i], solverLabel, problemLabel);
@@ -501,12 +483,10 @@ public class BenchmarkReport {
         }
         winningScoreDifferenceSummaryChartFileList = new ArrayList<>(datasetList.size());
         int scoreLevelIndex = 0;
-        for (DefaultCategoryDataset dataset : datasetList) {
+        for (CategoryDataset<Double> dataset : datasetList) {
             String scoreLevelLabel = plannerBenchmarkResult.findScoreLevelLabel(scoreLevelIndex);
-            CategoryPlot plot = createBarChartPlot(dataset,
-                    "Winning " + scoreLevelLabel + " difference", NumberFormat.getInstance(locale));
-            JFreeChart chart = new JFreeChart("Winning " + scoreLevelLabel + " difference summary (higher is better)",
-                    JFreeChart.DEFAULT_TITLE_FONT, plot, true);
+            CategoryChart chart = createBarChart("Winning " + scoreLevelLabel + " difference summary (higher is better)",
+                    dataset, "Winning " + scoreLevelLabel + " difference", NumberFormat.getInstance(locale));
             winningScoreDifferenceSummaryChartFileList.add(
                     writeChartToImageFile(chart, "winningScoreDifferenceSummaryLevel" + scoreLevelIndex));
             scoreLevelIndex++;
@@ -515,7 +495,7 @@ public class BenchmarkReport {
 
     private void writeWorstScoreDifferencePercentageSummaryChart() {
         // Each scoreLevel has its own dataset and chartFile
-        List<DefaultCategoryDataset> datasetList = new ArrayList<>(CHARTED_SCORE_LEVEL_SIZE);
+        List<CategoryDataset<Double>> datasetList = new ArrayList<>(CHARTED_SCORE_LEVEL_SIZE);
         for (SolverBenchmarkResult solverBenchmarkResult : plannerBenchmarkResult.getSolverBenchmarkResultList()) {
             String solverLabel = solverBenchmarkResult.getNameWithFavoriteSuffix();
             for (SingleBenchmarkResult singleBenchmarkResult : solverBenchmarkResult.getSingleBenchmarkResultList()) {
@@ -524,7 +504,7 @@ public class BenchmarkReport {
                     double[] levelValues = singleBenchmarkResult.getWorstScoreDifferencePercentage().getPercentageLevels();
                     for (int i = 0; i < levelValues.length && i < CHARTED_SCORE_LEVEL_SIZE; i++) {
                         if (i >= datasetList.size()) {
-                            datasetList.add(new DefaultCategoryDataset());
+                            datasetList.add(new CategoryDataset<>());
                         }
                         if (isFinite(levelValues[i])) {
                             datasetList.get(i).addValue(levelValues[i], solverLabel, problemLabel);
@@ -535,14 +515,12 @@ public class BenchmarkReport {
         }
         worstScoreDifferencePercentageSummaryChartFileList = new ArrayList<>(datasetList.size());
         int scoreLevelIndex = 0;
-        for (DefaultCategoryDataset dataset : datasetList) {
+        for (CategoryDataset<Double> dataset : datasetList) {
             String scoreLevelLabel = plannerBenchmarkResult.findScoreLevelLabel(scoreLevelIndex);
-            CategoryPlot plot = createBarChartPlot(dataset,
-                    "Worst " + scoreLevelLabel + " difference percentage",
-                    NumberFormat.getPercentInstance(locale));
-            JFreeChart chart = new JFreeChart("Worst " + scoreLevelLabel + " difference percentage"
+            CategoryChart chart = createBarChart("Worst " + scoreLevelLabel + " difference percentage"
                     + " summary (higher is better)",
-                    JFreeChart.DEFAULT_TITLE_FONT, plot, true);
+                    dataset, "Worst " + scoreLevelLabel + " difference percentage",
+                    createPercentFormat(locale));
             worstScoreDifferencePercentageSummaryChartFileList.add(
                     writeChartToImageFile(chart, "worstScoreDifferencePercentageSummaryLevel" + scoreLevelIndex));
             scoreLevelIndex++;
@@ -550,29 +528,27 @@ public class BenchmarkReport {
     }
 
     private void writeScoreCalculationSpeedSummaryChart() {
-        List<XYSeries> seriesList = new ArrayList<>(plannerBenchmarkResult.getSolverBenchmarkResultList().size());
+        List<XYDataSeries> seriesList = new ArrayList<>(plannerBenchmarkResult.getSolverBenchmarkResultList().size());
         for (SolverBenchmarkResult solverBenchmarkResult : plannerBenchmarkResult.getSolverBenchmarkResultList()) {
             String solverLabel = solverBenchmarkResult.getNameWithFavoriteSuffix();
-            XYSeries series = new XYSeries(solverLabel);
+            XYDataSeries series = new XYDataSeries(solverLabel);
             for (SingleBenchmarkResult singleBenchmarkResult : solverBenchmarkResult.getSingleBenchmarkResultList()) {
                 if (singleBenchmarkResult.hasAllSuccess()) {
                     long problemScale = singleBenchmarkResult.getProblemBenchmarkResult().getProblemScale();
                     long scoreCalculationSpeed = singleBenchmarkResult.getScoreCalculationSpeed();
-                    series.add((Long) problemScale, (Long) scoreCalculationSpeed);
+                    series.add(problemScale, scoreCalculationSpeed);
                 }
             }
             seriesList.add(series);
         }
-        XYPlot plot = createScalabilityPlot(seriesList,
+        XYChart chart = createScalabilityChart("Score calculation speed summary (higher is better)", seriesList,
                 "Problem scale", NumberFormat.getInstance(locale),
                 "Score calculation speed per second", NumberFormat.getInstance(locale));
-        JFreeChart chart = new JFreeChart("Score calculation speed summary (higher is better)",
-                JFreeChart.DEFAULT_TITLE_FONT, plot, true);
         scoreCalculationSpeedSummaryChartFile = writeChartToImageFile(chart, "scoreCalculationSpeedSummary");
     }
 
     private void writeWorstScoreCalculationSpeedDifferencePercentageSummaryChart() {
-        DefaultCategoryDataset dataset = new DefaultCategoryDataset();
+        CategoryDataset<Double> dataset = new CategoryDataset<>();
         for (SolverBenchmarkResult solverBenchmarkResult : plannerBenchmarkResult.getSolverBenchmarkResultList()) {
             String solverLabel = solverBenchmarkResult.getNameWithFavoriteSuffix();
             for (SingleBenchmarkResult singleBenchmarkResult : solverBenchmarkResult.getSingleBenchmarkResultList()) {
@@ -586,59 +562,54 @@ public class BenchmarkReport {
                 }
             }
         }
-        CategoryPlot plot = createBarChartPlot(dataset,
-                "Worst score calculation speed difference percentage",
-                NumberFormat.getPercentInstance(locale));
-        JFreeChart chart = new JFreeChart("Worst score calculation speed difference percentage"
+        CategoryChart chart = createBarChart("Worst score calculation speed difference percentage"
                 + " summary (higher is better)",
-                JFreeChart.DEFAULT_TITLE_FONT, plot, true);
+                dataset, "Worst score calculation speed difference percentage",
+                createPercentFormat(locale));
         worstScoreCalculationSpeedDifferencePercentageSummaryChartFile = writeChartToImageFile(chart,
                 "worstScoreCalculationSpeedDifferencePercentageSummary");
     }
 
     private void writeTimeSpentSummaryChart() {
-        DefaultCategoryDataset dataset = new DefaultCategoryDataset();
+        CategoryDataset<Double> dataset = new CategoryDataset<>();
         for (SolverBenchmarkResult solverBenchmarkResult : plannerBenchmarkResult.getSolverBenchmarkResultList()) {
             String solverLabel = solverBenchmarkResult.getNameWithFavoriteSuffix();
             for (SingleBenchmarkResult singleBenchmarkResult : solverBenchmarkResult.getSingleBenchmarkResultList()) {
                 String problemLabel = singleBenchmarkResult.getProblemBenchmarkResult().getName();
                 if (singleBenchmarkResult.hasAllSuccess()) {
                     long timeMillisSpent = singleBenchmarkResult.getTimeMillisSpent();
-                    dataset.addValue(timeMillisSpent, solverLabel, problemLabel);
+                    dataset.addValue((double) timeMillisSpent, solverLabel, problemLabel);
                 }
             }
         }
-        CategoryPlot plot = createBarChartPlot(dataset, "Time spent", new MillisecondsSpentNumberFormat(locale));
-        JFreeChart chart = new JFreeChart("Time spent summary (lower time is better)",
-                JFreeChart.DEFAULT_TITLE_FONT, plot, true);
+        CategoryChart chart = createBarChart("Time spent summary (lower time is better)",
+                dataset, "Time spent", new MillisecondsSpentNumberFormat(locale));
         timeSpentSummaryChartFile = writeChartToImageFile(chart, "timeSpentSummary");
     }
 
     private void writeTimeSpentScalabilitySummaryChart() {
-        List<XYSeries> seriesList = new ArrayList<>(plannerBenchmarkResult.getSolverBenchmarkResultList().size());
+        List<XYDataSeries> seriesList = new ArrayList<>(plannerBenchmarkResult.getSolverBenchmarkResultList().size());
         for (SolverBenchmarkResult solverBenchmarkResult : plannerBenchmarkResult.getSolverBenchmarkResultList()) {
             String solverLabel = solverBenchmarkResult.getNameWithFavoriteSuffix();
-            XYSeries series = new XYSeries(solverLabel);
+            XYDataSeries series = new XYDataSeries(solverLabel);
             for (SingleBenchmarkResult singleBenchmarkResult : solverBenchmarkResult.getSingleBenchmarkResultList()) {
                 if (singleBenchmarkResult.hasAllSuccess()) {
                     long problemScale = singleBenchmarkResult.getProblemBenchmarkResult().getProblemScale();
                     long timeMillisSpent = singleBenchmarkResult.getTimeMillisSpent();
-                    series.add((Long) problemScale, (Long) timeMillisSpent);
+                    series.add(problemScale, timeMillisSpent);
                 }
             }
             seriesList.add(series);
         }
-        XYPlot plot = createScalabilityPlot(seriesList,
+        XYChart chart = createScalabilityChart("Time spent scalability summary (lower is better)", seriesList,
                 "Problem scale", NumberFormat.getInstance(locale),
                 "Time spent", new MillisecondsSpentNumberFormat(locale));
-        JFreeChart chart = new JFreeChart("Time spent scalability summary (lower is better)",
-                JFreeChart.DEFAULT_TITLE_FONT, plot, true);
         timeSpentScalabilitySummaryChartFile = writeChartToImageFile(chart, "timeSpentScalabilitySummary");
     }
 
     private void writeBestScorePerTimeSpentSummaryChart() {
         // Each scoreLevel has its own dataset and chartFile
-        List<List<XYSeries>> seriesListList = new ArrayList<>(
+        List<List<XYDataSeries>> seriesListList = new ArrayList<>(
                 CHARTED_SCORE_LEVEL_SIZE);
         int solverBenchmarkIndex = 0;
         for (SolverBenchmarkResult solverBenchmarkResult : plannerBenchmarkResult.getSolverBenchmarkResultList()) {
@@ -652,11 +623,11 @@ public class BenchmarkReport {
                             seriesListList.add(new ArrayList<>(
                                     plannerBenchmarkResult.getSolverBenchmarkResultList().size()));
                         }
-                        List<XYSeries> seriesList = seriesListList.get(i);
+                        List<XYDataSeries> seriesList = seriesListList.get(i);
                         while (solverBenchmarkIndex >= seriesList.size()) {
-                            seriesList.add(new XYSeries(solverLabel));
+                            seriesList.add(new XYDataSeries(solverLabel));
                         }
-                        seriesList.get(solverBenchmarkIndex).add((Long) timeMillisSpent, (Double) levelValues[i]);
+                        seriesList.get(solverBenchmarkIndex).add(timeMillisSpent, levelValues[i]);
                     }
                 }
             }
@@ -664,14 +635,12 @@ public class BenchmarkReport {
         }
         bestScorePerTimeSpentSummaryChartFileList = new ArrayList<>(seriesListList.size());
         int scoreLevelIndex = 0;
-        for (List<XYSeries> seriesList : seriesListList) {
+        for (List<XYDataSeries> seriesList : seriesListList) {
             String scoreLevelLabel = plannerBenchmarkResult.findScoreLevelLabel(scoreLevelIndex);
-            XYPlot plot = createScalabilityPlot(seriesList,
+            XYChart chart = createScalabilityChart(
+                    "Best " + scoreLevelLabel + " per time spent summary (higher left is better)", seriesList,
                     "Time spent", new MillisecondsSpentNumberFormat(locale),
                     "Best " + scoreLevelLabel, NumberFormat.getInstance(locale));
-            JFreeChart chart = new JFreeChart(
-                    "Best " + scoreLevelLabel + " per time spent summary (higher left is better)",
-                    JFreeChart.DEFAULT_TITLE_FONT, plot, true);
             bestScorePerTimeSpentSummaryChartFileList.add(
                     writeChartToImageFile(chart, "bestScorePerTimeSpentSummaryLevel" + scoreLevelIndex));
             scoreLevelIndex++;
@@ -682,70 +651,87 @@ public class BenchmarkReport {
     // Chart helper methods
     // ************************************************************************
 
-    private CategoryPlot createBarChartPlot(DefaultCategoryDataset dataset,
+    private static NumberFormat createPercentFormat(Locale locale) {
+        NumberFormat percentFormat = NumberFormat.getPercentInstance(locale);
+        percentFormat.setMaximumFractionDigits(2);
+        return percentFormat;
+    }
+
+    private CategoryChart createBarChart(String title, CategoryDataset<Double> dataset,
             String yAxisLabel, NumberFormat yAxisNumberFormat) {
-        CategoryAxis xAxis = new CategoryAxis("Data");
-        xAxis.setCategoryMargin(0.40);
-        NumberAxis yAxis = new NumberAxis(yAxisLabel);
-        yAxis.setNumberFormatOverride(yAxisNumberFormat);
-        BarRenderer renderer = createBarChartRenderer(yAxisNumberFormat);
-        CategoryPlot plot = new CategoryPlot(dataset, xAxis, yAxis, renderer);
-        plot.setOrientation(PlotOrientation.VERTICAL);
-        return plot;
+        CategoryChart chart = GraphSupport.createBarChart(title, "Data", yAxisLabel, yAxisNumberFormat, locale);
+        List<String> columnKeyList = dataset.getColumnKeyList();
+        List<String> categoryLabelList = GraphSupport.abbreviateCategoryLabels(chart.getStyler(), columnKeyList);
+        boolean hasValue = false;
+        double minValue = Double.POSITIVE_INFINITY;
+        double maxValue = Double.NEGATIVE_INFINITY;
+        for (String rowKey : dataset.getRowKeyList()) {
+            List<Double> valueList = new ArrayList<>(columnKeyList.size());
+            for (String columnKey : columnKeyList) {
+                // Null if there is no value: no bar is drawn
+                Double value = dataset.getValue(rowKey, columnKey);
+                valueList.add(value);
+                if (value != null) {
+                    hasValue = true;
+                    minValue = Math.min(minValue, value);
+                    maxValue = Math.max(maxValue, value);
+                }
+            }
+            chart.addSeries(GraphSupport.createUniqueSeriesName(chart, rowKey), categoryLabelList, valueList);
+        }
+        if ((hasValue && minValue == 0.0 && maxValue == 0.0)
+                || (!hasValue && yAxisNumberFormat instanceof MillisecondsSpentNumberFormat)) {
+            // Avoid a degenerate 0..0 range (which causes NaN coordinates in XChart CategoryChart)
+            // and negative default bounds on empty duration charts.
+            chart.getStyler().setYAxisMin(0.0);
+            chart.getStyler().setYAxisMax(1.0);
+        }
+        GraphSupport.rotateCrowdedXAxisLabels(chart.getStyler(), categoryLabelList);
+        return chart;
     }
 
-    private BarRenderer createBarChartRenderer(NumberFormat numberFormat) {
-        BarRenderer renderer = new BarRenderer();
-        ItemLabelPosition positiveItemLabelPosition = new ItemLabelPosition(
-                ItemLabelAnchor.OUTSIDE12, TextAnchor.BOTTOM_CENTER);
-        renderer.setDefaultPositiveItemLabelPosition(positiveItemLabelPosition);
-        ItemLabelPosition negativeItemLabelPosition = new ItemLabelPosition(
-                ItemLabelAnchor.OUTSIDE6, TextAnchor.TOP_CENTER);
-        renderer.setDefaultNegativeItemLabelPosition(negativeItemLabelPosition);
-        renderer.setDefaultItemLabelGenerator(new StandardCategoryItemLabelGenerator(
-                StandardCategoryItemLabelGenerator.DEFAULT_LABEL_FORMAT_STRING, numberFormat));
-        renderer.setDefaultItemLabelsVisible(true);
-        return renderer;
-    }
-
-    private XYPlot createScalabilityPlot(List<XYSeries> seriesList,
+    private XYChart createScalabilityChart(String title, List<XYDataSeries> seriesList,
             String xAxisLabel, NumberFormat xAxisNumberFormat,
             String yAxisLabel, NumberFormat yAxisNumberFormat) {
-        NumberAxis xAxis;
-        if (useLogarithmicProblemScale(seriesList)) {
-            LogarithmicAxis logarithmicAxis = new LogarithmicAxis(xAxisLabel + " (logarithmic)");
-            logarithmicAxis.setAllowNegativesFlag(true);
-            xAxis = logarithmicAxis;
-        } else {
-            xAxis = new NumberAxis(xAxisLabel);
-        }
-        xAxis.setNumberFormatOverride(xAxisNumberFormat);
-        NumberAxis yAxis = new NumberAxis(yAxisLabel);
-        yAxis.setNumberFormatOverride(yAxisNumberFormat);
-        XYPlot plot = new XYPlot(null, xAxis, yAxis, null);
+        boolean logarithmic = useLogarithmicProblemScale(seriesList);
+        XYChart chart = GraphSupport.createXYChart(title,
+                logarithmic ? xAxisLabel + " (logarithmic)" : xAxisLabel, xAxisNumberFormat,
+                yAxisLabel, yAxisNumberFormat, locale);
+        chart.getStyler().setXAxisLogarithmic(logarithmic);
         int seriesIndex = 0;
-        for (XYSeries series : seriesList) {
-            XYSeriesCollection seriesCollection = new XYSeriesCollection();
-            seriesCollection.addSeries(series);
-            plot.setDataset(seriesIndex, seriesCollection);
-            XYItemRenderer renderer = createScalabilityPlotRenderer(yAxisNumberFormat);
-            plot.setRenderer(seriesIndex, renderer);
+        for (XYDataSeries dataSeries : seriesList) {
+            XYSeries series = GraphSupport.addXYSeries(chart, dataSeries);
+            if (series != null) {
+                Color seriesColor = GraphSupport.getSeriesColor(chart, seriesIndex);
+                series.setLineColor(seriesColor);
+                series.setMarkerColor(seriesColor);
+                // Use dashed line
+                series.setLineStyle(GraphSupport.DASHED_STROKE);
+            }
             seriesIndex++;
         }
-        plot.setOrientation(PlotOrientation.VERTICAL);
-        return plot;
+        GraphSupport.includeZeroInRange(chart, true, true);
+        return chart;
     }
 
-    protected boolean useLogarithmicProblemScale(List<XYSeries> seriesList) {
+    protected boolean useLogarithmicProblemScale(List<XYDataSeries> seriesList) {
         NavigableSet<Double> xValueSet = new TreeSet<>();
         int xValueListSize = 0;
-        for (XYSeries series : seriesList) {
-            for (XYDataItem dataItem : (List<XYDataItem>) series.getItems()) {
-                xValueSet.add(dataItem.getXValue());
-                xValueListSize++;
+        for (XYDataSeries series : seriesList) {
+            for (int i = 0; i < series.getItemCount(); i++) {
+                double x = series.getX(i);
+                double y = series.getY(i);
+                if (isFinite(x) && isFinite(y)) {
+                    xValueSet.add(x);
+                    xValueListSize++;
+                }
             }
         }
         if (xValueListSize < LOG_SCALE_MIN_DATASETS_COUNT) {
+            return false;
+        }
+        if (xValueSet.first() <= 0.0) {
+            // A logarithmic axis cannot show zero or negative values
             return false;
         }
         // If 60% of the points are in 20% of the value space, use a logarithmic scale
@@ -754,37 +740,90 @@ public class BenchmarkReport {
         return belowThresholdCount >= (0.6 * xValueSet.size());
     }
 
-    private XYItemRenderer createScalabilityPlotRenderer(NumberFormat numberFormat) {
-        XYItemRenderer renderer = new StandardXYItemRenderer(StandardXYItemRenderer.SHAPES_AND_LINES);
-        // Use dashed line
-        renderer.setSeriesStroke(0, new BasicStroke(
-                1.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1.0f, new float[] { 2.0f, 6.0f }, 0.0f));
-        return renderer;
-    }
-
-    private CategoryPlot createBoxAndWhiskerChartPlot(DefaultBoxAndWhiskerCategoryDataset dataset,
+    private BoxChart createBoxAndWhiskerChart(String title, CategoryDataset<List<Double>> dataset,
             String yAxisLabel, NumberFormat yAxisNumberFormat) {
-        CategoryAxis xAxis = new CategoryAxis("Data");
-        NumberAxis yAxis = new NumberAxis(yAxisLabel);
-        yAxis.setNumberFormatOverride(yAxisNumberFormat);
-        BoxAndWhiskerRenderer renderer = new BoxAndWhiskerRenderer();
-        renderer.setItemMargin(0.10);
-        renderer.setMeanVisible(false);
-        // Improve readability by avoiding low contrast with light colors
-        renderer.setUseOutlinePaintForWhiskers(true);
-        CategoryPlot plot = new CategoryPlot(dataset, xAxis, yAxis, renderer);
-        plot.setOrientation(PlotOrientation.VERTICAL);
-        return plot;
+        BoxChart chart = GraphSupport.createBoxChart(title, "Data", yAxisLabel, yAxisNumberFormat, locale);
+        List<String> labelList = new ArrayList<>();
+        double minValue = Double.POSITIVE_INFINITY;
+        double maxValue = Double.NEGATIVE_INFINITY;
+        // A box chart has no legend and draws 1 box per series, so each box is labeled with its problem and solver
+        for (String columnKey : dataset.getColumnKeyList()) {
+            for (String rowKey : dataset.getRowKeyList()) {
+                List<Double> valueList = dataset.getValue(rowKey, columnKey);
+                double[] boxAndWhisker = valueList == null ? null : calculateBoxAndWhisker(valueList);
+                if (boxAndWhisker != null) {
+                    // The chart calculates the box and the whiskers from these 5 values, which results in the same box
+                    // and whiskers. Outliers are not drawn.
+                    String abbreviated = GraphSupport.abbreviatePairLabel(chart.getStyler(), columnKey, rowKey, ": ");
+                    String label = GraphSupport.createUniqueSeriesName(chart, abbreviated);
+                    chart.addSeries(label, boxAndWhisker);
+                    labelList.add(label);
+                    minValue = Math.min(minValue, boxAndWhisker[0]);
+                    maxValue = Math.max(maxValue, boxAndWhisker[4]);
+                }
+            }
+        }
+        GraphSupport.rotateCrowdedXAxisLabels(chart.getStyler(), labelList);
+        if (minValue == maxValue) {
+            // The chart does not draw boxes if all values are the same, so mention the value below the title
+            chart.getStyler().setAnnotationTextFont(chart.getStyler().getAxisTitleFont());
+            chart.addAnnotation(new AnnotationText("All values are " + yAxisNumberFormat.format(minValue),
+                    GraphSupport.CHART_WIDTH / 2.0, GraphSupport.CHART_HEIGHT - 60.0, true));
+        }
+        return chart;
     }
 
-    private File writeChartToImageFile(JFreeChart chart, String fileNameBase) {
-        BufferedImage chartImage = chart.createBufferedImage(1024, 768);
-        File summaryChartFile = new File(summaryDirectory, fileNameBase + ".png");
-        try (OutputStream out = new FileOutputStream(summaryChartFile)) {
-            ImageIO.write(chartImage, "png", out);
-        } catch (IOException e) {
-            throw new IllegalArgumentException("Failed writing summaryChartFile (" + summaryChartFile + ").", e);
+    /**
+     * The quartiles are Tukey's hinges: the medians of the lower and the upper half of the values,
+     * both halves include the median if the number of values is odd.
+     * The whiskers reach the most extreme values that are within 1.5 times the interquartile range of the box.
+     * Values that are not finite are ignored.
+     *
+     * @param valueList never null
+     * @return {lower whisker, first quartile, median, third quartile, upper whisker} or null if there are no values
+     */
+    static double[] calculateBoxAndWhisker(List<Double> valueList) {
+        double[] values = valueList.stream()
+                .filter(value -> value != null && isFinite(value))
+                .mapToDouble(Double::doubleValue)
+                .sorted()
+                .toArray();
+        int count = values.length;
+        if (count == 0) {
+            return null;
         }
+        double median = calculateMedian(values, 0, count - 1);
+        double firstQuartile = calculateMedian(values, 0, (count % 2 == 1) ? count / 2 : count / 2 - 1);
+        double thirdQuartile = calculateMedian(values, count / 2, count - 1);
+        double interquartileRange = thirdQuartile - firstQuartile;
+        double lowerLimit = firstQuartile - 1.5 * interquartileRange;
+        double upperLimit = thirdQuartile + 1.5 * interquartileRange;
+        double lowerWhisker = Double.POSITIVE_INFINITY;
+        double upperWhisker = Double.NEGATIVE_INFINITY;
+        for (double value : values) {
+            if (value >= lowerLimit && value <= upperLimit) {
+                lowerWhisker = Math.min(lowerWhisker, value);
+                upperWhisker = Math.max(upperWhisker, value);
+            }
+        }
+        return new double[] { lowerWhisker, firstQuartile, median, thirdQuartile, upperWhisker };
+    }
+
+    private static double calculateMedian(double[] sortedValues, int start, int end) {
+        int middle = (start + end) / 2;
+        if ((end - start) % 2 == 0) {
+            return sortedValues[middle];
+        } else {
+            double a = sortedValues[middle];
+            double b = sortedValues[middle + 1];
+            double sum = a + b;
+            return isFinite(sum) ? sum / 2.0 : (a / 2.0) + (b / 2.0);
+        }
+    }
+
+    private File writeChartToImageFile(Chart<?, ?> chart, String fileNameBase) {
+        File summaryChartFile = new File(summaryDirectory, fileNameBase + ".png");
+        GraphSupport.writeChartToImageFile(chart, summaryChartFile);
         return summaryChartFile;
     }
 
@@ -859,6 +898,34 @@ public class BenchmarkReport {
         } else {
             return null;
         }
+    }
+
+    /**
+     * Values by row key (the solver) and column key (the problem), in the order in which the keys were first added.
+     */
+    private static final class CategoryDataset<Value_> {
+
+        private final Map<String, Map<String, Value_>> rowMap = new LinkedHashMap<>();
+        private final Set<String> columnKeySet = new LinkedHashSet<>();
+
+        public void addValue(Value_ value, String rowKey, String columnKey) {
+            rowMap.computeIfAbsent(rowKey, k -> new LinkedHashMap<>()).put(columnKey, value);
+            columnKeySet.add(columnKey);
+        }
+
+        public List<String> getRowKeyList() {
+            return new ArrayList<>(rowMap.keySet());
+        }
+
+        public List<String> getColumnKeyList() {
+            return new ArrayList<>(columnKeySet);
+        }
+
+        public Value_ getValue(String rowKey, String columnKey) {
+            Map<String, Value_> columnMap = rowMap.get(rowKey);
+            return columnMap == null ? null : columnMap.get(columnKey);
+        }
+
     }
 
 }

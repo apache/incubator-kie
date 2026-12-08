@@ -19,21 +19,14 @@
 
 package org.optaplanner.benchmark.impl.statistic.memoryuse;
 
-import java.awt.BasicStroke;
 import java.io.File;
 import java.text.NumberFormat;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
-import org.jfree.chart.JFreeChart;
-import org.jfree.chart.axis.NumberAxis;
-import org.jfree.chart.plot.PlotOrientation;
-import org.jfree.chart.plot.XYPlot;
-import org.jfree.chart.renderer.xy.XYItemRenderer;
-import org.jfree.chart.renderer.xy.XYLineAndShapeRenderer;
-import org.jfree.data.xy.XYSeries;
-import org.jfree.data.xy.XYSeriesCollection;
+import org.knowm.xchart.XYChart;
+import org.knowm.xchart.XYSeries;
 import org.optaplanner.benchmark.config.statistic.ProblemStatisticType;
 import org.optaplanner.benchmark.impl.report.BenchmarkReport;
 import org.optaplanner.benchmark.impl.result.ProblemBenchmarkResult;
@@ -41,7 +34,9 @@ import org.optaplanner.benchmark.impl.result.SingleBenchmarkResult;
 import org.optaplanner.benchmark.impl.result.SubSingleBenchmarkResult;
 import org.optaplanner.benchmark.impl.statistic.ProblemStatistic;
 import org.optaplanner.benchmark.impl.statistic.SubSingleStatistic;
+import org.optaplanner.benchmark.impl.statistic.common.GraphSupport;
 import org.optaplanner.benchmark.impl.statistic.common.MillisecondsSpentNumberFormat;
+import org.optaplanner.benchmark.impl.statistic.common.XYDataSeries;
 
 public class MemoryUseProblemStatistic extends ProblemStatistic {
 
@@ -71,45 +66,38 @@ public class MemoryUseProblemStatistic extends ProblemStatistic {
     @Override
     public void writeGraphFiles(BenchmarkReport benchmarkReport) {
         Locale locale = benchmarkReport.getLocale();
-        NumberAxis xAxis = new NumberAxis("Time spent");
-        xAxis.setNumberFormatOverride(new MillisecondsSpentNumberFormat(locale));
-        NumberAxis yAxis = new NumberAxis("Memory (bytes)");
-        yAxis.setNumberFormatOverride(NumberFormat.getInstance(locale));
-        XYPlot plot = new XYPlot(null, xAxis, yAxis, null);
-        plot.setOrientation(PlotOrientation.VERTICAL);
+        XYChart chart = GraphSupport.createXYChart(problemBenchmarkResult.getName() + " memory use statistic",
+                "Time spent", new MillisecondsSpentNumberFormat(locale),
+                "Memory (bytes)", NumberFormat.getInstance(locale), locale);
         int seriesIndex = 0;
         for (SingleBenchmarkResult singleBenchmarkResult : problemBenchmarkResult.getSingleBenchmarkResultList()) {
-            XYSeries usedSeries = new XYSeries(
+            XYDataSeries usedDataSeries = new XYDataSeries(
                     singleBenchmarkResult.getSolverBenchmarkResult().getNameWithFavoriteSuffix() + " used");
             // TODO enable max memory, but in the same color as used memory, but with a dotted line instead
-            //            XYSeries maxSeries = new XYSeries(
+            //            XYDataSeries maxDataSeries = new XYDataSeries(
             //                    singleBenchmarkResult.getSolverBenchmarkResult().getNameWithFavoriteSuffix() + " max");
-            XYItemRenderer renderer = new XYLineAndShapeRenderer();
             if (singleBenchmarkResult.hasAllSuccess()) {
                 MemoryUseSubSingleStatistic subSingleStatistic = (MemoryUseSubSingleStatistic) singleBenchmarkResult
                         .getSubSingleStatistic(problemStatisticType);
                 List<MemoryUseStatisticPoint> points = subSingleStatistic.getPointList();
                 for (MemoryUseStatisticPoint point : points) {
                     long timeMillisSpent = point.getTimeMillisSpent();
-                    usedSeries.add(timeMillisSpent, point.getUsedMemory());
-                    //                    maxSeries.add(timeMillisSpent, memoryUseMeasurement.getMaxMemory());
+                    usedDataSeries.add(timeMillisSpent, point.getUsedMemory());
+                    //                    maxDataSeries.add(timeMillisSpent, memoryUseMeasurement.getMaxMemory());
                 }
             }
-            XYSeriesCollection seriesCollection = new XYSeriesCollection();
-            seriesCollection.addSeries(usedSeries);
-            //            seriesCollection.addSeries(maxSeries);
-            plot.setDataset(seriesIndex, seriesCollection);
-
-            if (singleBenchmarkResult.getSolverBenchmarkResult().isFavorite()) {
-                // Make the favorite more obvious
-                renderer.setSeriesStroke(0, new BasicStroke(2.0f));
-                //                renderer.setSeriesStroke(1, new BasicStroke(2.0f));
+            XYSeries usedSeries = GraphSupport.addXYSeries(chart, usedDataSeries);
+            if (usedSeries != null) {
+                usedSeries.setLineColor(GraphSupport.getSeriesColor(chart, seriesIndex));
+                usedSeries.setMarkerColor(GraphSupport.getSeriesColor(chart, seriesIndex));
+                if (singleBenchmarkResult.getSolverBenchmarkResult().isFavorite()) {
+                    // Make the favorite more obvious
+                    usedSeries.setLineStyle(GraphSupport.FAVORITE_STROKE);
+                }
             }
-            plot.setRenderer(seriesIndex, renderer);
             seriesIndex++;
         }
-        JFreeChart chart = new JFreeChart(problemBenchmarkResult.getName() + " memory use statistic",
-                JFreeChart.DEFAULT_TITLE_FONT, plot, true);
+        GraphSupport.includeZeroInRange(chart, true, true);
         graphFile = writeChartToImageFile(chart, problemBenchmarkResult.getName() + "MemoryUseStatistic");
     }
 

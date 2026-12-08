@@ -19,21 +19,14 @@
 
 package org.optaplanner.benchmark.impl.statistic.bestsolutionmutation;
 
-import java.awt.BasicStroke;
 import java.io.File;
 import java.text.NumberFormat;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
-import org.jfree.chart.JFreeChart;
-import org.jfree.chart.axis.NumberAxis;
-import org.jfree.chart.plot.PlotOrientation;
-import org.jfree.chart.plot.XYPlot;
-import org.jfree.chart.renderer.xy.XYItemRenderer;
-import org.jfree.chart.renderer.xy.YIntervalRenderer;
-import org.jfree.data.xy.XYIntervalSeries;
-import org.jfree.data.xy.XYIntervalSeriesCollection;
+import org.knowm.xchart.XYChart;
+import org.knowm.xchart.XYSeries;
 import org.optaplanner.benchmark.config.statistic.ProblemStatisticType;
 import org.optaplanner.benchmark.impl.report.BenchmarkReport;
 import org.optaplanner.benchmark.impl.result.ProblemBenchmarkResult;
@@ -41,7 +34,9 @@ import org.optaplanner.benchmark.impl.result.SingleBenchmarkResult;
 import org.optaplanner.benchmark.impl.result.SubSingleBenchmarkResult;
 import org.optaplanner.benchmark.impl.statistic.ProblemStatistic;
 import org.optaplanner.benchmark.impl.statistic.SubSingleStatistic;
+import org.optaplanner.benchmark.impl.statistic.common.GraphSupport;
 import org.optaplanner.benchmark.impl.statistic.common.MillisecondsSpentNumberFormat;
+import org.optaplanner.benchmark.impl.statistic.common.XYDataSeries;
 
 public class BestSolutionMutationProblemStatistic extends ProblemStatistic {
 
@@ -70,12 +65,14 @@ public class BestSolutionMutationProblemStatistic extends ProblemStatistic {
 
     @Override
     public void writeGraphFiles(BenchmarkReport benchmarkReport) {
-        XYPlot plot = createPlot(benchmarkReport);
+        Locale locale = benchmarkReport.getLocale();
+        XYChart chart = GraphSupport.createXYChart(problemBenchmarkResult.getName() + " best solution mutation statistic",
+                "Time spent", new MillisecondsSpentNumberFormat(locale),
+                "Best solution mutation count", NumberFormat.getInstance(locale), locale);
         int seriesIndex = 0;
         for (SingleBenchmarkResult singleBenchmarkResult : problemBenchmarkResult.getSingleBenchmarkResultList()) {
-            XYIntervalSeries series = new XYIntervalSeries(
+            XYDataSeries dataSeries = new XYDataSeries(
                     singleBenchmarkResult.getSolverBenchmarkResult().getNameWithFavoriteSuffix());
-            XYItemRenderer renderer = new YIntervalRenderer();
             if (singleBenchmarkResult.hasAllSuccess()) {
                 BestSolutionMutationSubSingleStatistic subSingleStatistic =
                         (BestSolutionMutationSubSingleStatistic) singleBenchmarkResult
@@ -85,37 +82,24 @@ public class BestSolutionMutationProblemStatistic extends ProblemStatistic {
                     long timeMillisSpent = point.getTimeMillisSpent();
                     long mutationCount = point.getMutationCount();
                     double yValue = mutationCount;
-                    // In an XYInterval the yLow must be lower than yHigh
-                    series.add(timeMillisSpent, timeMillisSpent, timeMillisSpent,
-                            yValue, (yValue > 0.0) ? 0.0 : yValue, (yValue > 0.0) ? yValue : 0.0);
+                    // In an interval the yLow must be lower than yHigh
+                    GraphSupport.addYInterval(dataSeries, timeMillisSpent,
+                            (yValue > 0.0) ? 0.0 : yValue, (yValue > 0.0) ? yValue : 0.0);
                 }
             }
-            XYIntervalSeriesCollection dataset = new XYIntervalSeriesCollection();
-            dataset.addSeries(series);
-            plot.setDataset(seriesIndex, dataset);
-
-            if (singleBenchmarkResult.getSolverBenchmarkResult().isFavorite()) {
-                // Make the favorite more obvious
-                renderer.setSeriesStroke(0, new BasicStroke(2.0f));
+            XYSeries series = GraphSupport.addYIntervalSeries(chart, dataSeries);
+            if (series != null) {
+                series.setLineColor(GraphSupport.getSeriesColor(chart, seriesIndex));
+                series.setMarkerColor(GraphSupport.getSeriesColor(chart, seriesIndex));
+                if (singleBenchmarkResult.getSolverBenchmarkResult().isFavorite()) {
+                    // Make the favorite more obvious
+                    series.setLineStyle(GraphSupport.FAVORITE_STROKE);
+                }
             }
-            plot.setRenderer(seriesIndex, renderer);
             seriesIndex++;
         }
-        JFreeChart chart = new JFreeChart(problemBenchmarkResult.getName() + " best solution mutation statistic",
-                JFreeChart.DEFAULT_TITLE_FONT, plot, true);
+        GraphSupport.includeZeroInRange(chart, true, true);
         graphFile = writeChartToImageFile(chart, problemBenchmarkResult.getName() + "BestSolutionMutationStatistic");
-    }
-
-    private XYPlot createPlot(BenchmarkReport benchmarkReport) {
-        Locale locale = benchmarkReport.getLocale();
-        NumberAxis xAxis = new NumberAxis("Time spent");
-        xAxis.setNumberFormatOverride(new MillisecondsSpentNumberFormat(locale));
-        NumberAxis yAxis = new NumberAxis("Best solution mutation count");
-        yAxis.setNumberFormatOverride(NumberFormat.getInstance(locale));
-        yAxis.setAutoRangeIncludesZero(true);
-        XYPlot plot = new XYPlot(null, xAxis, yAxis, null);
-        plot.setOrientation(PlotOrientation.VERTICAL);
-        return plot;
     }
 
 }

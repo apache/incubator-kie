@@ -19,22 +19,15 @@
 
 package org.optaplanner.benchmark.impl.statistic.stepscore;
 
-import java.awt.BasicStroke;
 import java.io.File;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-import org.jfree.chart.JFreeChart;
-import org.jfree.chart.axis.NumberAxis;
-import org.jfree.chart.plot.PlotOrientation;
-import org.jfree.chart.plot.XYPlot;
-import org.jfree.chart.renderer.xy.StandardXYItemRenderer;
-import org.jfree.chart.renderer.xy.XYItemRenderer;
-import org.jfree.chart.renderer.xy.XYStepRenderer;
-import org.jfree.data.xy.XYSeries;
-import org.jfree.data.xy.XYSeriesCollection;
+import org.knowm.xchart.XYChart;
+import org.knowm.xchart.XYSeries;
+import org.knowm.xchart.style.markers.SeriesMarkers;
 import org.optaplanner.benchmark.config.statistic.ProblemStatisticType;
 import org.optaplanner.benchmark.impl.report.BenchmarkReport;
 import org.optaplanner.benchmark.impl.result.ProblemBenchmarkResult;
@@ -42,7 +35,9 @@ import org.optaplanner.benchmark.impl.result.SingleBenchmarkResult;
 import org.optaplanner.benchmark.impl.result.SubSingleBenchmarkResult;
 import org.optaplanner.benchmark.impl.statistic.ProblemStatistic;
 import org.optaplanner.benchmark.impl.statistic.SubSingleStatistic;
+import org.optaplanner.benchmark.impl.statistic.common.GraphSupport;
 import org.optaplanner.benchmark.impl.statistic.common.MillisecondsSpentNumberFormat;
+import org.optaplanner.benchmark.impl.statistic.common.XYDataSeries;
 
 public class StepScoreProblemStatistic extends ProblemStatistic {
 
@@ -71,12 +66,12 @@ public class StepScoreProblemStatistic extends ProblemStatistic {
 
     @Override
     public void writeGraphFiles(BenchmarkReport benchmarkReport) {
-        List<XYPlot> plotList = new ArrayList<>(BenchmarkReport.CHARTED_SCORE_LEVEL_SIZE);
+        List<XYChart> chartList = new ArrayList<>(BenchmarkReport.CHARTED_SCORE_LEVEL_SIZE);
         int seriesIndex = 0;
         for (SingleBenchmarkResult singleBenchmarkResult : problemBenchmarkResult.getSingleBenchmarkResultList()) {
-            List<XYSeries> seriesList = new ArrayList<>(BenchmarkReport.CHARTED_SCORE_LEVEL_SIZE);
+            List<XYDataSeries> seriesList = new ArrayList<>(BenchmarkReport.CHARTED_SCORE_LEVEL_SIZE);
             // No direct ascending lines between 2 points, but a stepping line instead
-            XYItemRenderer renderer = new XYStepRenderer();
+            boolean stepLine = true;
             if (singleBenchmarkResult.hasAllSuccess()) {
                 StepScoreSubSingleStatistic subSingleStatistic = (StepScoreSubSingleStatistic) singleBenchmarkResult
                         .getSubSingleStatistic(problemStatisticType);
@@ -89,52 +84,56 @@ public class StepScoreProblemStatistic extends ProblemStatistic {
                     double[] levelValues = point.getScore().toLevelDoubles();
                     for (int i = 0; i < levelValues.length && i < BenchmarkReport.CHARTED_SCORE_LEVEL_SIZE; i++) {
                         if (i >= seriesList.size()) {
-                            seriesList.add(new XYSeries(
+                            seriesList.add(new XYDataSeries(
                                     singleBenchmarkResult.getSolverBenchmarkResult().getNameWithFavoriteSuffix()));
                         }
                         seriesList.get(i).add(timeMillisSpent, levelValues[i]);
                     }
                 }
                 if (subSingleStatistic.getPointList().size() <= 1) {
-                    // Workaround for https://sourceforge.net/tracker/?func=detail&aid=3387330&group_id=15494&atid=115494
-                    renderer = new StandardXYItemRenderer(StandardXYItemRenderer.SHAPES_AND_LINES);
+                    // With a single point there is no step to draw, so draw the point with a shape instead
+                    stepLine = false;
                 }
-            }
-            if (singleBenchmarkResult.getSolverBenchmarkResult().isFavorite()) {
-                // Make the favorite more obvious
-                renderer.setSeriesStroke(0, new BasicStroke(2.0f));
             }
             for (int i = 0; i < seriesList.size(); i++) {
-                if (i >= plotList.size()) {
-                    plotList.add(createPlot(benchmarkReport, i));
+                if (i >= chartList.size()) {
+                    chartList.add(createChart(benchmarkReport, i));
                 }
-                plotList.get(i).setDataset(seriesIndex, new XYSeriesCollection(seriesList.get(i)));
-                plotList.get(i).setRenderer(seriesIndex, renderer);
+                XYChart chart = chartList.get(i);
+                XYSeries series = GraphSupport.addXYSeries(chart, seriesList.get(i));
+                if (series != null) {
+                    series.setLineColor(GraphSupport.getSeriesColor(chart, seriesIndex));
+                    series.setMarkerColor(GraphSupport.getSeriesColor(chart, seriesIndex));
+                    if (stepLine && series.getXData().length > 1) {
+                        series.setXYSeriesRenderStyle(XYSeries.XYSeriesRenderStyle.Step);
+                        series.setMarker(SeriesMarkers.NONE);
+                    } else {
+                        series.setXYSeriesRenderStyle(XYSeries.XYSeriesRenderStyle.Line);
+                    }
+                    if (singleBenchmarkResult.getSolverBenchmarkResult().isFavorite()) {
+                        // Make the favorite more obvious
+                        series.setLineStyle(GraphSupport.FAVORITE_STROKE);
+                    }
+                }
             }
             seriesIndex++;
         }
-        graphFileList = new ArrayList<>(plotList.size());
-        for (int scoreLevelIndex = 0; scoreLevelIndex < plotList.size(); scoreLevelIndex++) {
-            String scoreLevelLabel = problemBenchmarkResult.findScoreLevelLabel(scoreLevelIndex);
-            JFreeChart chart = new JFreeChart(
-                    problemBenchmarkResult.getName() + " step " + scoreLevelLabel + " statistic",
-                    JFreeChart.DEFAULT_TITLE_FONT, plotList.get(scoreLevelIndex), true);
+        graphFileList = new ArrayList<>(chartList.size());
+        for (int scoreLevelIndex = 0; scoreLevelIndex < chartList.size(); scoreLevelIndex++) {
+            XYChart chart = chartList.get(scoreLevelIndex);
+            GraphSupport.includeZeroInRange(chart, true, false);
             graphFileList.add(writeChartToImageFile(chart,
                     problemBenchmarkResult.getName() + "StepScoreStatisticLevel" + scoreLevelIndex));
         }
     }
 
-    private XYPlot createPlot(BenchmarkReport benchmarkReport, int scoreLevelIndex) {
+    private XYChart createChart(BenchmarkReport benchmarkReport, int scoreLevelIndex) {
         Locale locale = benchmarkReport.getLocale();
-        NumberAxis xAxis = new NumberAxis("Time spent");
-        xAxis.setNumberFormatOverride(new MillisecondsSpentNumberFormat(locale));
         String scoreLevelLabel = problemBenchmarkResult.findScoreLevelLabel(scoreLevelIndex);
-        NumberAxis yAxis = new NumberAxis("Step " + scoreLevelLabel);
-        yAxis.setNumberFormatOverride(NumberFormat.getInstance(locale));
-        yAxis.setAutoRangeIncludesZero(false);
-        XYPlot plot = new XYPlot(null, xAxis, yAxis, null);
-        plot.setOrientation(PlotOrientation.VERTICAL);
-        return plot;
+        return GraphSupport.createXYChart(
+                problemBenchmarkResult.getName() + " step " + scoreLevelLabel + " statistic",
+                "Time spent", new MillisecondsSpentNumberFormat(locale),
+                "Step " + scoreLevelLabel, NumberFormat.getInstance(locale), locale);
     }
 
 }

@@ -58,7 +58,7 @@
     <version.org.assertj>3.27.7</version.org.assertj>
     <version.org.freemarker>2.3.34</version.org.freemarker>
     <version.org.jdom2>2.0.6.1</version.org.jdom2>
-    <version.org.jfree.jfreechart>1.5.4</version.org.jfree.jfreechart>
+    <version.org.knowm.xchart>4.0.4</version.org.knowm.xchart>
     <version.org.openrewrite.recipe>1.19.3</version.org.openrewrite.recipe>
     <version.org.ow2.asm>9.11.1</version.org.ow2.asm>
     <version.org.slf4j>2.0.17</version.org.slf4j><!-- TODO keep in sync with quarkus-bom -->
@@ -229,9 +229,9 @@
         <version>${version.org.freemarker}</version>
       </dependency>
       <dependency>
-        <groupId>org.jfree</groupId>
-        <artifactId>jfreechart</artifactId>
-        <version>${version.org.jfree.jfreechart}</version>
+        <groupId>org.knowm.xchart</groupId>
+        <artifactId>xchart</artifactId>
+        <version>${version.org.knowm.xchart}</version>
       </dependency>
       <dependency>
         <groupId>org.apache.openjpa</groupId>

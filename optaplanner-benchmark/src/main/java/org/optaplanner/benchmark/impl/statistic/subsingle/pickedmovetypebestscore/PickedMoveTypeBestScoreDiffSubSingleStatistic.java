@@ -29,20 +29,15 @@ import java.util.Map;
 
 import jakarta.xml.bind.annotation.XmlTransient;
 
-import org.jfree.chart.JFreeChart;
-import org.jfree.chart.axis.NumberAxis;
-import org.jfree.chart.plot.PlotOrientation;
-import org.jfree.chart.plot.XYPlot;
-import org.jfree.chart.renderer.xy.XYItemRenderer;
-import org.jfree.chart.renderer.xy.YIntervalRenderer;
-import org.jfree.data.xy.XYIntervalSeries;
-import org.jfree.data.xy.XYIntervalSeriesCollection;
+import org.knowm.xchart.XYChart;
 import org.optaplanner.benchmark.config.statistic.SingleStatisticType;
 import org.optaplanner.benchmark.impl.report.BenchmarkReport;
 import org.optaplanner.benchmark.impl.result.SubSingleBenchmarkResult;
 import org.optaplanner.benchmark.impl.statistic.PureSubSingleStatistic;
 import org.optaplanner.benchmark.impl.statistic.StatisticRegistry;
+import org.optaplanner.benchmark.impl.statistic.common.GraphSupport;
 import org.optaplanner.benchmark.impl.statistic.common.MillisecondsSpentNumberFormat;
+import org.optaplanner.benchmark.impl.statistic.common.XYDataSeries;
 import org.optaplanner.core.api.solver.Solver;
 import org.optaplanner.core.config.solver.monitoring.SolverMetric;
 import org.optaplanner.core.impl.localsearch.scope.LocalSearchStepScope;
@@ -112,7 +107,7 @@ public class PickedMoveTypeBestScoreDiffSubSingleStatistic<Solution_>
 
     @Override
     public void writeGraphFiles(BenchmarkReport benchmarkReport) {
-        List<Map<String, XYIntervalSeries>> moveTypeToSeriesMapList = new ArrayList<>(BenchmarkReport.CHARTED_SCORE_LEVEL_SIZE);
+        List<Map<String, XYDataSeries>> moveTypeToSeriesMapList = new ArrayList<>(BenchmarkReport.CHARTED_SCORE_LEVEL_SIZE);
         for (PickedMoveTypeBestScoreDiffStatisticPoint point : getPointList()) {
             long timeMillisSpent = point.getTimeMillisSpent();
             String moveType = point.getMoveType();
@@ -121,47 +116,34 @@ public class PickedMoveTypeBestScoreDiffSubSingleStatistic<Solution_>
                 if (i >= moveTypeToSeriesMapList.size()) {
                     moveTypeToSeriesMapList.add(new LinkedHashMap<>());
                 }
-                Map<String, XYIntervalSeries> moveTypeToSeriesMap = moveTypeToSeriesMapList.get(i);
-                XYIntervalSeries series = moveTypeToSeriesMap.computeIfAbsent(moveType,
-                        k -> new XYIntervalSeries(moveType));
+                Map<String, XYDataSeries> moveTypeToSeriesMap = moveTypeToSeriesMapList.get(i);
+                XYDataSeries series = moveTypeToSeriesMap.computeIfAbsent(moveType,
+                        k -> new XYDataSeries(moveType));
                 double yValue = levelValues[i];
-                // In an XYInterval the yLow must be lower than yHigh
-                series.add(timeMillisSpent, timeMillisSpent, timeMillisSpent,
-                        yValue, Math.min(yValue, 0.0), Math.max(yValue, 0.0));
+                // In an interval the yLow must be lower than yHigh
+                GraphSupport.addYInterval(series, timeMillisSpent, Math.min(yValue, 0.0), Math.max(yValue, 0.0));
             }
         }
         graphFileList = new ArrayList<>(moveTypeToSeriesMapList.size());
         for (int scoreLevelIndex = 0; scoreLevelIndex < moveTypeToSeriesMapList.size(); scoreLevelIndex++) {
-            XYPlot plot = createPlot(benchmarkReport, scoreLevelIndex);
-            XYItemRenderer renderer = new YIntervalRenderer();
-            plot.setRenderer(renderer);
-            XYIntervalSeriesCollection seriesCollection = new XYIntervalSeriesCollection();
-            for (XYIntervalSeries series : moveTypeToSeriesMapList.get(scoreLevelIndex).values()) {
-                seriesCollection.addSeries(series);
+            XYChart chart = createChart(benchmarkReport, scoreLevelIndex);
+            for (XYDataSeries dataSeries : moveTypeToSeriesMapList.get(scoreLevelIndex).values()) {
+                GraphSupport.addYIntervalSeries(chart, dataSeries);
             }
-            plot.setDataset(seriesCollection);
-            String scoreLevelLabel = subSingleBenchmarkResult.getSingleBenchmarkResult().getProblemBenchmarkResult()
-                    .findScoreLevelLabel(scoreLevelIndex);
-            JFreeChart chart = new JFreeChart(subSingleBenchmarkResult.getName()
-                    + " picked move type best " + scoreLevelLabel + " diff statistic",
-                    JFreeChart.DEFAULT_TITLE_FONT, plot, true);
+            GraphSupport.includeZeroInRange(chart, true, true);
             graphFileList.add(writeChartToImageFile(chart,
                     "PickedMoveTypeBestScoreDiffStatisticLevel" + scoreLevelIndex));
         }
     }
 
-    private XYPlot createPlot(BenchmarkReport benchmarkReport, int scoreLevelIndex) {
+    private XYChart createChart(BenchmarkReport benchmarkReport, int scoreLevelIndex) {
         Locale locale = benchmarkReport.getLocale();
-        NumberAxis xAxis = new NumberAxis("Time spent");
-        xAxis.setNumberFormatOverride(new MillisecondsSpentNumberFormat(locale));
         String scoreLevelLabel = subSingleBenchmarkResult.getSingleBenchmarkResult().getProblemBenchmarkResult()
                 .findScoreLevelLabel(scoreLevelIndex);
-        NumberAxis yAxis = new NumberAxis("Best " + scoreLevelLabel + "  diff");
-        yAxis.setNumberFormatOverride(NumberFormat.getInstance(locale));
-        yAxis.setAutoRangeIncludesZero(true);
-        XYPlot plot = new XYPlot(null, xAxis, yAxis, null);
-        plot.setOrientation(PlotOrientation.VERTICAL);
-        return plot;
+        return GraphSupport.createXYChart(subSingleBenchmarkResult.getName()
+                + " picked move type best " + scoreLevelLabel + " diff statistic",
+                "Time spent", new MillisecondsSpentNumberFormat(locale),
+                "Best " + scoreLevelLabel + "  diff", NumberFormat.getInstance(locale), locale);
     }
 
 }
