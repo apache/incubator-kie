@@ -88,7 +88,18 @@ if ! git rev-parse "${RC_TAG}" &>/dev/null; then
     exit 1
 fi
 
-RC_COMMIT="$(git rev-parse "${RC_TAG}")"
+# Peel the RC tag to the commit it points to. The RC tag is annotated, so rev-parse without ^{commit}
+# would return the tag object, and tagging it would create a nested tag instead of pointing at the commit.
+RC_COMMIT="$(git rev-parse "${RC_TAG}^{commit}")"
+
+# Verify the RC commit really carries the release version (project version in the root pom.xml,
+# i.e. the first <version> after the </parent> block). Refuse to tag a wrong/unprepared commit.
+RC_POM_VERSION="$(git show "${RC_COMMIT}:pom.xml" | awk '/<\/parent>/{p=1} p && /<version>/{gsub(/.*<version>|<\/version>.*/,""); print; exit}')"
+if [[ "${RC_POM_VERSION}" != "${RELEASE_TAG}" ]]; then
+    echo "ERROR: ${RC_TAG} (${RC_COMMIT:0:12}) has pom.xml version '${RC_POM_VERSION}', expected '${RELEASE_TAG}'."
+    echo "       Refusing to create release tag '${RELEASE_TAG}' from a commit that does not carry that version."
+    exit 1
+fi
 
 echo "========================================"
 echo "Apache KIE repo — tag release"
@@ -101,16 +112,47 @@ echo "========================================"
 if [[ "${DRY_RUN}" == "true" ]]; then
     echo ""
     echo "[DRY RUN] Would execute:"
-    echo "  git tag -a ${RELEASE_TAG} ${RC_TAG} -m \"Release ${RELEASE_TAG}\""
+    echo "  git tag -a ${RELEASE_TAG} ${RC_COMMIT} -m \"Release ${RELEASE_TAG}\""
     if [[ "${PUSH}" == "true" ]]; then
         echo "  git push origin ${RELEASE_TAG}"
     fi
     exit 0
 fi
 
+# Make reruns idempotent: if a previous run already pushed the release tag (e.g. it failed in a
+# later pipeline stage), reuse it only if it directly targets the RC commit.
+if [[ "${PUSH}" == "true" ]] && git ls-remote --exit-code --tags origin "refs/tags/${RELEASE_TAG}" >/dev/null 2>&1; then
+    REMOTE_OBJECT="$(git ls-remote origin "refs/tags/${RELEASE_TAG}" | awk '{print $1}')"
+    if [[ "${REMOTE_OBJECT}" != "${RC_COMMIT}" ]]; then
+        # Not a lightweight tag on the RC commit: inspect the annotated tag object's direct target.
+        # (^{} peels recursively, so it would also accept a nested tag pointing at the RC tag object.)
+        git fetch --no-tags origin "refs/tags/${RELEASE_TAG}"
+        if [[ "$(git cat-file -t FETCH_HEAD)" == "tag" ]]; then
+            REMOTE_TARGET_TYPE="$(git cat-file -p FETCH_HEAD | awk '/^type /{print $2; exit}')"
+            REMOTE_TARGET="$(git cat-file -p FETCH_HEAD | awk '/^object /{print $2; exit}')"
+        else
+            # Lightweight tag pointing at a different commit.
+            REMOTE_TARGET_TYPE="commit"
+            REMOTE_TARGET="${REMOTE_OBJECT}"
+        fi
+        if [[ "${REMOTE_TARGET_TYPE}" != "commit" ]]; then
+            echo "ERROR: Tag '${RELEASE_TAG}' already exists on origin but targets a '${REMOTE_TARGET_TYPE}' object (${REMOTE_TARGET:0:12}), not a commit (nested tag)."
+            echo "       Delete and recreate it so it points directly at ${RC_COMMIT:0:12}."
+            exit 1
+        fi
+        if [[ "${REMOTE_TARGET}" != "${RC_COMMIT}" ]]; then
+            echo "ERROR: Tag '${RELEASE_TAG}' already exists on origin at ${REMOTE_TARGET:0:12}, which differs from ${RC_TAG} (${RC_COMMIT:0:12})."
+            exit 1
+        fi
+    fi
+    echo ""
+    echo "Tag ${RELEASE_TAG} already exists on origin at the same commit as ${RC_TAG}, skipping tag creation"
+    exit 0
+fi
+
 echo ""
 echo "--- Creating release tag ${RELEASE_TAG} at ${RC_TAG} ---"
-git tag -a "${RELEASE_TAG}" "${RC_TAG}" -m "Release ${RELEASE_TAG}"
+git tag -a "${RELEASE_TAG}" "${RC_COMMIT}" -m "Release ${RELEASE_TAG}"
 
 if [[ "${PUSH}" == "true" ]]; then
     echo ""
