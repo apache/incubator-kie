@@ -24,6 +24,13 @@ import java.util.HashMap;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.kie.dmn.api.marshalling.DMNMarshaller;
+import org.kie.dmn.model.api.Definitions;
+import org.kie.dmn.model.api.dmndi.AlignmentKind;
+import org.kie.dmn.model.api.dmndi.DMNShape;
+import org.kie.dmn.model.api.dmndi.DMNStyle;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -93,5 +100,40 @@ class XStreamMarshallerTest {
                 });
             }
         });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"start", "center", "end"})
+    void dmnStyleAlignmentKindRoundTrip(String alignmentValue) {
+        String xml = String.format("""
+                <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/"
+                             xmlns:dmndi="https://www.omg.org/spec/DMN/20230324/DMNDI/"
+                             xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/"
+                             id="_test_alignment"
+                             name="test_alignment"
+                             namespace="https://kie.org/dmn/_test_alignment">
+                  <dmndi:DMNDI>
+                    <dmndi:DMNDiagram id="_diagram1">
+                      <dmndi:DMNShape id="_shape1" dmnElementRef="_decision1">
+                        <dc:Bounds x="100" y="100" width="100" height="80"/>
+                        <dmndi:DMNLabel id="_label1">
+                          <dmndi:DMNStyle id="_style1" labelHorizontalAlignement="%s" labelVerticalAlignment="%s"/>
+                        </dmndi:DMNLabel>
+                      </dmndi:DMNShape>
+                    </dmndi:DMNDiagram>
+                  </dmndi:DMNDI>
+                </definitions>
+                """, alignmentValue, alignmentValue);
+        DMNMarshaller marshaller = DMNMarshallerFactory.newDefaultMarshaller();
+        Definitions definitions = marshaller.unmarshal(xml);
+        assertThat(definitions).isNotNull();
+        DMNShape shape = (DMNShape) definitions.getDMNDI().getDMNDiagram().get(0).getDMNDiagramElement().get(0);
+        DMNStyle style = (DMNStyle) shape.getDMNLabel().getStyle();
+        assertThat(style.getLabelHorizontalAlignement()).isEqualTo(AlignmentKind.fromValue(alignmentValue));
+        assertThat(style.getLabelVerticalAlignment()).isEqualTo(AlignmentKind.fromValue(alignmentValue));
+
+        String marshalledXml = marshaller.marshal(definitions);
+        assertThat(marshalledXml).contains(String.format("labelHorizontalAlignement=\"%s\"", alignmentValue));
+        assertThat(marshalledXml).contains(String.format("labelVerticalAlignment=\"%s\"", alignmentValue));
     }
 }
