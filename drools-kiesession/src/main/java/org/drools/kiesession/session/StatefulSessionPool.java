@@ -45,6 +45,10 @@ public class StatefulSessionPool {
         pool.release( session );
     }
 
+    public void discard(StatefulKnowledgeSessionImpl session) {
+        pool.discard( session );
+    }
+
     public void shutdown() {
         pool.shutdown();
     }
