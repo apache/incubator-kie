@@ -21,18 +21,18 @@ package org.optaplanner.examples.projectjobscheduling.swingui;
 
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
-import java.awt.Rectangle;
+import java.awt.Color;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
-import org.jfree.chart.ChartPanel;
-import org.jfree.chart.JFreeChart;
-import org.jfree.chart.axis.NumberAxis;
-import org.jfree.chart.plot.PlotOrientation;
-import org.jfree.chart.plot.XYPlot;
-import org.jfree.chart.renderer.xy.YIntervalRenderer;
-import org.jfree.data.xy.YIntervalSeries;
-import org.jfree.data.xy.YIntervalSeriesCollection;
+import org.knowm.xchart.XChartPanel;
+import org.knowm.xchart.XYChart;
+import org.knowm.xchart.XYSeries;
+import org.knowm.xchart.style.Styler;
+import org.knowm.xchart.style.XYStyler;
+import org.knowm.xchart.style.markers.SeriesMarkers;
 import org.optaplanner.examples.common.swingui.SolutionPanel;
 import org.optaplanner.examples.projectjobscheduling.domain.Allocation;
 import org.optaplanner.examples.projectjobscheduling.domain.Project;
@@ -51,47 +51,71 @@ public class ProjectJobSchedulingPanel extends SolutionPanel<Schedule> {
     @Override
     public void resetPanel(Schedule schedule) {
         removeAll();
-        ChartPanel chartPanel = new ChartPanel(createChart(schedule));
+        XChartPanel<XYChart> chartPanel = new XChartPanel<>(createChart(schedule));
         add(chartPanel, BorderLayout.CENTER);
     }
 
-    private JFreeChart createChart(Schedule schedule) {
-        YIntervalSeriesCollection seriesCollection = new YIntervalSeriesCollection();
-        Map<Project, YIntervalSeries> projectSeriesMap = new LinkedHashMap<>(
+    private XYChart createChart(Schedule schedule) {
+        Map<Project, List<double[]>> projectIntervalListMap = new LinkedHashMap<>(
                 schedule.getProjectList().size());
-        YIntervalRenderer renderer = new YIntervalRenderer();
-        int maximumEndDate = 0;
-        int seriesIndex = 0;
-        TangoColorFactory tangoColorFactory = new TangoColorFactory();
         for (Project project : schedule.getProjectList()) {
-            YIntervalSeries projectSeries = new YIntervalSeries(project.getLabel());
-            seriesCollection.addSeries(projectSeries);
-            projectSeriesMap.put(project, projectSeries);
-            renderer.setSeriesShape(seriesIndex, new Rectangle());
-            renderer.setSeriesStroke(seriesIndex, new BasicStroke(3.0f));
-            renderer.setSeriesPaint(seriesIndex, tangoColorFactory.pickColor(project));
-            seriesIndex++;
+            projectIntervalListMap.put(project, new ArrayList<>());
         }
+        int maximumEndDate = 0;
         for (Allocation allocation : schedule.getAllocationList()) {
             int startDate = allocation.getStartDate();
             int endDate = allocation.getEndDate();
-            YIntervalSeries projectSeries = projectSeriesMap.get(allocation.getProject());
-            projectSeries.add(allocation.getId(), (startDate + endDate) / 2.0,
-                    startDate, endDate);
+            projectIntervalListMap.get(allocation.getProject()).add(
+                    new double[] { allocation.getId(), startDate, endDate });
             maximumEndDate = Math.max(maximumEndDate, endDate);
         }
-        NumberAxis domainAxis = new NumberAxis("Job");
-        domainAxis.setStandardTickUnits(NumberAxis.createIntegerTickUnits());
-        domainAxis.setRange(-0.5, schedule.getAllocationList().size() - 0.5);
-        domainAxis.setInverted(true);
-        NumberAxis rangeAxis = new NumberAxis("Day (start to end date)");
-        rangeAxis.setRange(-0.5, maximumEndDate + 0.5);
-        XYPlot plot = new XYPlot(seriesCollection, domainAxis, rangeAxis, renderer);
-        plot.setOrientation(PlotOrientation.HORIZONTAL);
-        plot.setDomainGridlinePaint(TangoColorFactory.ALUMINIUM_5);
-        plot.setRangeGridlinePaint(TangoColorFactory.ALUMINIUM_5);
-        return new JFreeChart("Project Job Scheduling", JFreeChart.DEFAULT_TITLE_FONT,
-                plot, true);
+        // Each job is a horizontal line from its start date to its end date.
+        // The y-axis cannot be inverted, so the job is negated to show the first job at the top.
+        // Match JFreeChart ChartPanel's default size so SolutionPanel tracks the 800x600 viewport without scrollbars.
+        XYChart chart = new XYChart(680, 420);
+        chart.setTitle("Project Job Scheduling");
+        chart.setXAxisTitle("Day (start to end date)");
+        chart.setYAxisTitle("Job");
+        XYStyler styler = chart.getStyler();
+        styler.setLegendPosition(Styler.LegendPosition.OutsideS);
+        styler.setLegendLayout(Styler.LegendLayout.Horizontal);
+        styler.setXAxisMin(-0.5);
+        styler.setXAxisMax(maximumEndDate + 0.5);
+        styler.setYAxisMin(-(schedule.getAllocationList().size() - 0.5));
+        styler.setYAxisMax(0.5);
+        // Integer job labels, without the minus sign: the negative subpattern must differ from the positive one
+        styler.setYAxisDecimalPattern("#;#' '");
+        styler.setPlotGridLinesColor(TangoColorFactory.ALUMINIUM_5);
+        TangoColorFactory tangoColorFactory = new TangoColorFactory();
+        for (Map.Entry<Project, List<double[]>> entry : projectIntervalListMap.entrySet()) {
+            Project project = entry.getKey();
+            Color color = tangoColorFactory.pickColor(project);
+            List<double[]> intervalList = entry.getValue();
+            if (intervalList.isEmpty()) {
+                // A series cannot be empty
+                continue;
+            }
+            double[] xData = new double[intervalList.size() * 3];
+            double[] yData = new double[intervalList.size() * 3];
+            int i = 0;
+            for (double[] interval : intervalList) {
+                double job = -interval[0];
+                xData[i] = interval[1];
+                yData[i] = job;
+                xData[i + 1] = interval[2];
+                yData[i + 1] = job;
+                // A NaN value breaks the line, so each job is drawn separately
+                xData[i + 2] = interval[2];
+                yData[i + 2] = Double.NaN;
+                i += 3;
+            }
+            XYSeries series = chart.addSeries(project.getLabel(), xData, yData);
+            series.setXYSeriesRenderStyle(XYSeries.XYSeriesRenderStyle.Line);
+            series.setMarker(SeriesMarkers.NONE);
+            series.setLineStyle(new BasicStroke(3.0f));
+            series.setLineColor(color);
+        }
+        return chart;
     }
 
 }

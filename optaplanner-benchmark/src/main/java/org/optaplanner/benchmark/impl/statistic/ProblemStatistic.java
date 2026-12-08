@@ -28,7 +28,7 @@ import jakarta.xml.bind.annotation.XmlAccessorType;
 import jakarta.xml.bind.annotation.XmlSeeAlso;
 import jakarta.xml.bind.annotation.XmlTransient;
 
-import org.jfree.chart.JFreeChart;
+import org.knowm.xchart.internal.chartpart.Chart;
 import org.optaplanner.benchmark.config.statistic.ProblemStatisticType;
 import org.optaplanner.benchmark.impl.report.BenchmarkReport;
 import org.optaplanner.benchmark.impl.report.ReportHelper;
@@ -127,7 +127,7 @@ public abstract class ProblemStatistic {
     protected void fillWarningList() {
     }
 
-    protected File writeChartToImageFile(JFreeChart chart, String fileNameBase) {
+    protected File writeChartToImageFile(Chart<?, ?> chart, String fileNameBase) {
         File chartFile = new File(problemBenchmarkResult.getProblemReportDirectory(), fileNameBase + ".png");
         GraphSupport.writeChartToImageFile(chart, chartFile);
         return chartFile;
