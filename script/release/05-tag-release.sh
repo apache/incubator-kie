@@ -112,7 +112,7 @@ echo "========================================"
 if [[ "${DRY_RUN}" == "true" ]]; then
     echo ""
     echo "[DRY RUN] Would execute:"
-    echo "  git tag -a ${RELEASE_TAG} ${RC_TAG} -m \"Release ${RELEASE_TAG}\""
+    echo "  git tag -a ${RELEASE_TAG} ${RC_COMMIT} -m \"Release ${RELEASE_TAG}\""
     if [[ "${PUSH}" == "true" ]]; then
         echo "  git push origin ${RELEASE_TAG}"
     fi
@@ -120,16 +120,30 @@ if [[ "${DRY_RUN}" == "true" ]]; then
 fi
 
 # Make reruns idempotent: if a previous run already pushed the release tag (e.g. it failed in a
-# later pipeline stage), reuse it as long as it points to the same commit as the RC tag.
+# later pipeline stage), reuse it only if it directly targets the RC commit.
 if [[ "${PUSH}" == "true" ]] && git ls-remote --exit-code --tags origin "refs/tags/${RELEASE_TAG}" >/dev/null 2>&1; then
-    # Annotated tags need the peeled ref (^{}) to get the commit; lightweight tags only have the plain ref.
-    REMOTE_COMMIT="$(git ls-remote origin "refs/tags/${RELEASE_TAG}^{}" | awk '{print $1}')"
-    if [[ -z "${REMOTE_COMMIT}" ]]; then
-        REMOTE_COMMIT="$(git ls-remote origin "refs/tags/${RELEASE_TAG}" | awk '{print $1}')"
-    fi
-    if [[ "${REMOTE_COMMIT}" != "${RC_COMMIT}" ]]; then
-        echo "ERROR: Tag '${RELEASE_TAG}' already exists on origin at ${REMOTE_COMMIT:0:12}, which differs from ${RC_TAG} (${RC_COMMIT:0:12})."
-        exit 1
+    REMOTE_OBJECT="$(git ls-remote origin "refs/tags/${RELEASE_TAG}" | awk '{print $1}')"
+    if [[ "${REMOTE_OBJECT}" != "${RC_COMMIT}" ]]; then
+        # Not a lightweight tag on the RC commit: inspect the annotated tag object's direct target.
+        # (^{} peels recursively, so it would also accept a nested tag pointing at the RC tag object.)
+        git fetch --no-tags origin "refs/tags/${RELEASE_TAG}"
+        if [[ "$(git cat-file -t FETCH_HEAD)" == "tag" ]]; then
+            REMOTE_TARGET_TYPE="$(git cat-file -p FETCH_HEAD | awk '/^type /{print $2; exit}')"
+            REMOTE_TARGET="$(git cat-file -p FETCH_HEAD | awk '/^object /{print $2; exit}')"
+        else
+            # Lightweight tag pointing at a different commit.
+            REMOTE_TARGET_TYPE="commit"
+            REMOTE_TARGET="${REMOTE_OBJECT}"
+        fi
+        if [[ "${REMOTE_TARGET_TYPE}" != "commit" ]]; then
+            echo "ERROR: Tag '${RELEASE_TAG}' already exists on origin but targets a '${REMOTE_TARGET_TYPE}' object (${REMOTE_TARGET:0:12}), not a commit (nested tag)."
+            echo "       Delete and recreate it so it points directly at ${RC_COMMIT:0:12}."
+            exit 1
+        fi
+        if [[ "${REMOTE_TARGET}" != "${RC_COMMIT}" ]]; then
+            echo "ERROR: Tag '${RELEASE_TAG}' already exists on origin at ${REMOTE_TARGET:0:12}, which differs from ${RC_TAG} (${RC_COMMIT:0:12})."
+            exit 1
+        fi
     fi
     echo ""
     echo "Tag ${RELEASE_TAG} already exists on origin at the same commit as ${RC_TAG}, skipping tag creation"
