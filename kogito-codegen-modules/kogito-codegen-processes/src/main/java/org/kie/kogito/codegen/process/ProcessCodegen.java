@@ -425,6 +425,7 @@ public class ProcessCodegen extends AbstractGenerator {
                 processResourceGenerator
                         .withWorkItems(processIdToWorkItemModel.get(workFlowProcess.getId()))
                         .withSignals(metaData.getSignals())
+                        .withStartOnlySignals(metaData.getStartOnlySignals())
                         .withTriggers(metaData.isStartable(), metaData.isDynamic(), metaData.getTriggers());
 
                 rgs.add(processResourceGenerator);

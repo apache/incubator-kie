@@ -89,7 +89,13 @@ public class StartNodeVisitor extends AbstractNodeVisitor<StartNode> {
                 TriggerMetaData triggerMetaData = buildTriggerMetadata(startNode);
                 metadata.addTrigger(triggerMetaData);
                 handleIO(startNode, startNode.getMetaData(), body, variableScope, metadata);
-                metadata.addSignal((String) nodeMetaData.get(TRIGGER_REF), computePayloadType(startNode, variableScope).orElse(null));
+                String payloadType = computePayloadType(startNode, variableScope).orElse(null);
+                if (startNode.getParentContainer() instanceof EventSubProcessNode) {
+                    // event sub-process start events are triggered on existing process instances
+                    metadata.addSignal((String) nodeMetaData.get(TRIGGER_REF), payloadType);
+                } else {
+                    metadata.addStartSignal((String) nodeMetaData.get(TRIGGER_REF), payloadType);
+                }
                 break;
             }
             case Metadata.EVENT_TYPE_CONDITIONAL:
