@@ -88,7 +88,18 @@ if ! git rev-parse "${RC_TAG}" &>/dev/null; then
     exit 1
 fi
 
-RC_COMMIT="$(git rev-parse "${RC_TAG}")"
+# Peel the RC tag to the commit it points to. The RC tag is annotated, so rev-parse without ^{commit}
+# would return the tag object, and tagging it would create a nested tag instead of pointing at the commit.
+RC_COMMIT="$(git rev-parse "${RC_TAG}^{commit}")"
+
+# Verify the RC commit really carries the release version (project version in the root pom.xml,
+# i.e. the first <version> after the </parent> block). Refuse to tag a wrong/unprepared commit.
+RC_POM_VERSION="$(git show "${RC_COMMIT}:pom.xml" | awk '/<\/parent>/{p=1} p && /<version>/{gsub(/.*<version>|<\/version>.*/,""); print; exit}')"
+if [[ "${RC_POM_VERSION}" != "${RELEASE_TAG}" ]]; then
+    echo "ERROR: ${RC_TAG} (${RC_COMMIT:0:12}) has pom.xml version '${RC_POM_VERSION}', expected '${RELEASE_TAG}'."
+    echo "       Refusing to create release tag '${RELEASE_TAG}' from a commit that does not carry that version."
+    exit 1
+fi
 
 echo "========================================"
 echo "Apache KIE repo — tag release"
@@ -108,9 +119,26 @@ if [[ "${DRY_RUN}" == "true" ]]; then
     exit 0
 fi
 
+# Make reruns idempotent: if a previous run already pushed the release tag (e.g. it failed in a
+# later pipeline stage), reuse it as long as it points to the same commit as the RC tag.
+if [[ "${PUSH}" == "true" ]] && git ls-remote --exit-code --tags origin "refs/tags/${RELEASE_TAG}" >/dev/null 2>&1; then
+    # Annotated tags need the peeled ref (^{}) to get the commit; lightweight tags only have the plain ref.
+    REMOTE_COMMIT="$(git ls-remote origin "refs/tags/${RELEASE_TAG}^{}" | awk '{print $1}')"
+    if [[ -z "${REMOTE_COMMIT}" ]]; then
+        REMOTE_COMMIT="$(git ls-remote origin "refs/tags/${RELEASE_TAG}" | awk '{print $1}')"
+    fi
+    if [[ "${REMOTE_COMMIT}" != "${RC_COMMIT}" ]]; then
+        echo "ERROR: Tag '${RELEASE_TAG}' already exists on origin at ${REMOTE_COMMIT:0:12}, which differs from ${RC_TAG} (${RC_COMMIT:0:12})."
+        exit 1
+    fi
+    echo ""
+    echo "Tag ${RELEASE_TAG} already exists on origin at the same commit as ${RC_TAG}, skipping tag creation"
+    exit 0
+fi
+
 echo ""
 echo "--- Creating release tag ${RELEASE_TAG} at ${RC_TAG} ---"
-git tag -a "${RELEASE_TAG}" "${RC_TAG}" -m "Release ${RELEASE_TAG}"
+git tag -a "${RELEASE_TAG}" "${RC_COMMIT}" -m "Release ${RELEASE_TAG}"
 
 if [[ "${PUSH}" == "true" ]]; then
     echo ""
