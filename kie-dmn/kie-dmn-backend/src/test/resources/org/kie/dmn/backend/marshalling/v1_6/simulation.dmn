@@ -17,44 +17,53 @@
   specific language governing permissions and limitations
   under the License.
   -->
-  
-<semantic:definitions xmlns:semantic="https://www.omg.org/spec/DMN/20240513/MODEL/" xmlns:sdmn="https://www.omg.org/spec/SDMN/" xmlns:triso="http://www.trisotech.com/2015/triso/modeling" xmlns:dmndi="https://www.omg.org/spec/DMN/20230324/DMNDI/" xmlns:di="http://www.omg.org/spec/DMN/20180521/DI/" xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/" xmlns:trisodmn="http://www.trisotech.com/2016/triso/dmn" xmlns:feel="https://www.omg.org/spec/DMN/20240513/FEEL/" xmlns:tc="http://www.omg.org/spec/DMN/20160719/testcase" xmlns:drools="http://www.drools.org/kie/dmn/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:rss="http://purl.org/rss/2.0/" xmlns:openapi="https://openapis.org/omg/extension/1.0" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:i18n="http://www.omg.org/spec/BPMN/non-normative/extensions/i18n/1.0" xmlns="http://www.trisotech.com/definitions/_94c5bdbc-3f01-4a3d-99b6-88a65faf73de" id="_94c5bdbc-3f01-4a3d-99b6-88a65faf73de" name="sim" namespace="http://www.trisotech.com/definitions/_94c5bdbc-3f01-4a3d-99b6-88a65faf73de" exporter="Decision Modeler" exporterVersion="13.2.1" triso:modelVersion="6.03" xml:lang="fr" triso:logoChoice="Default" xmlns:kie="https://kie.org/dmn/extensions/1.0">
-  <semantic:extensionElements />
-  <semantic:decision id="_79fbf3a3-7017-4e10-90f0-6742db872969" name="output" triso:readOnly="false">
+
+<semantic:definitions
+        xmlns:semantic="https://www.omg.org/spec/DMN/20240513/MODEL/"
+        xmlns:dmndi="https://www.omg.org/spec/DMN/20230324/DMNDI/"
+        xmlns:di="http://www.omg.org/spec/DMN/20180521/DI/"
+        xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/"
+        xmlns:feel="https://www.omg.org/spec/DMN/20240513/FEEL/"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xmlns="https://kie.org/dmn/_94c5bdbc-3f01-4a3d-99b6-88a65faf73de"
+        id="_94c5bdbc-3f01-4a3d-99b6-88a65faf73de"
+        name="sim"
+        namespace="https://kie.org/dmn/_94c5bdbc-3f01-4a3d-99b6-88a65faf73de">
+  <semantic:decision id="_79fbf3a3-7017-4e10-90f0-6742db872969" name="output">
     <semantic:variable name="output" id="_271d3541-b792-4d85-8761-7797d83e3622" typeRef="boolean" />
-    <semantic:informationRequirement id="_067b7222-d14c-47aa-8edc-3fae08a43d09" triso:readOnly="false">
+    <semantic:informationRequirement id="_067b7222-d14c-47aa-8edc-3fae08a43d09">
       <semantic:requiredInput href="#_d6efdb39-80be-46ed-bea7-c88a1883d723" />
     </semantic:informationRequirement>
-    <semantic:literalExpression id="_a9145855-3abf-4c98-aa1b-a85773644317" triso:descriptionVisible="false" typeRef="boolean" triso:expressionId="_63b7623c-4e53-4e9b-9308-ea77b7f5153a">
+    <semantic:literalExpression id="_a9145855-3abf-4c98-aa1b-a85773644317" typeRef="boolean">
       <semantic:text>input = &quot;A&quot;</semantic:text>
     </semantic:literalExpression>
   </semantic:decision>
-  <semantic:inputData id="_d6efdb39-80be-46ed-bea7-c88a1883d723" name="input" triso:readOnly="false">
+  <semantic:inputData id="_d6efdb39-80be-46ed-bea7-c88a1883d723" name="input">
     <semantic:variable name="input" id="_7c18af75-64bd-4531-893c-2901e83f7a27" typeRef="string" />
   </semantic:inputData>
-  <semantic:decisionService id="_94c5bdbc-3f01-4a3d-99b6-88a65faf73de_DS" name="Whole Model Decision Service" triso:dynamicDecisionService="true" triso:wholeModelService="true">
+  <semantic:decisionService id="_94c5bdbc-3f01-4a3d-99b6-88a65faf73de_DS" name="Whole Model Decision Service">
     <semantic:variable name="Whole Model Decision Service" id="_94c5bdbc-3f01-4a3d-99b6-88a65faf73de_DS_VAR" typeRef="Any" />
     <semantic:outputDecision href="#_79fbf3a3-7017-4e10-90f0-6742db872969" />
     <semantic:inputData href="#_d6efdb39-80be-46ed-bea7-c88a1883d723" />
   </semantic:decisionService>
-  <semantic:decisionService id="_f62e3dea-b1a9-4bcc-8643-cdc29d625d2a_DS" name="Diagram Page 1" triso:dynamicDecisionService="true">
+  <semantic:decisionService id="_f62e3dea-b1a9-4bcc-8643-cdc29d625d2a_DS" name="Diagram Page 1">
     <semantic:variable name="Diagram Page 1" id="_f62e3dea-b1a9-4bcc-8643-cdc29d625d2a_DS_VAR" typeRef="Any" />
     <semantic:outputDecision href="#_79fbf3a3-7017-4e10-90f0-6742db872969" />
     <semantic:inputData href="#_d6efdb39-80be-46ed-bea7-c88a1883d723" />
   </semantic:decisionService>
   <dmndi:DMNDI>
-    <dmndi:DMNDiagram id="_f62e3dea-b1a9-4bcc-8643-cdc29d625d2a" triso:modelElementRef="_10cb8f94-e406-4f0d-951f-40a121683483" name="Page 1">
+    <dmndi:DMNDiagram id="_f62e3dea-b1a9-4bcc-8643-cdc29d625d2a" name="Page 1">
       <di:extension />
       <dmndi:Size height="1050" width="1485" />
       <dmndi:DMNShape id="_c8fc6942-85f2-4c82-96a7-4f1ec6838c43" dmnElementRef="_79fbf3a3-7017-4e10-90f0-6742db872969">
         <dc:Bounds x="665" y="305" width="153" height="60" />
-        <dmndi:DMNLabel sharedStyle="LS_94c5bdbc-3f01-4a3d-99b6-88a65faf73de_0" trisodmn:defaultBounds="true" id="_290BABC5-CB51-4B67-B503-3CBE213816E6">
+        <dmndi:DMNLabel sharedStyle="LS_94c5bdbc-3f01-4a3d-99b6-88a65faf73de_0" id="_290BABC5-CB51-4B67-B503-3CBE213816E6">
           <dmndi:DMNStyle labelHorizontalAlignement="center" labelVerticalAlignment="center" id="_F0BB10A4-BA1F-4F06-A6DA-E33C2286C265" />
         </dmndi:DMNLabel>
       </dmndi:DMNShape>
       <dmndi:DMNShape id="_02c96c00-0d2d-4c6d-9bd8-94b0e3779888" dmnElementRef="_d6efdb39-80be-46ed-bea7-c88a1883d723">
         <dc:Bounds x="351.7588291168213" y="304.99999618530273" width="135.48234176635742" height="60.00000762939453" />
-        <dmndi:DMNLabel sharedStyle="LS_94c5bdbc-3f01-4a3d-99b6-88a65faf73de_0" trisodmn:defaultBounds="true" id="_07DF7BB7-A3CB-4A95-ACD9-0BA7F1FD187A">
+        <dmndi:DMNLabel sharedStyle="LS_94c5bdbc-3f01-4a3d-99b6-88a65faf73de_0" id="_07DF7BB7-A3CB-4A95-ACD9-0BA7F1FD187A">
           <dmndi:DMNStyle labelHorizontalAlignement="center" labelVerticalAlignment="center" id="_D0879E68-A300-4995-A6AF-697A89B4D8C9" />
         </dmndi:DMNLabel>
       </dmndi:DMNShape>

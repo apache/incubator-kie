@@ -102,6 +102,14 @@ class XStreamMarshallerTest {
         });
     }
 
+    /**
+     * The OMG DMN specification defines only the lowercase format ("start", "center", "end") in DC.xsd.
+     * However, since previous versions serialized models using uppercase enum values, we intentionally
+     * use a case-insensitive approach during unmarshalling for backward compatibility, while always
+     * emitting strictly schema-valid lowercase values during marshalling.
+     *
+     * @param alignmentValue the alignment value to test (both schema-valid lowercase and legacy uppercase/mixed-case)
+     */
     @ParameterizedTest
     @ValueSource(strings = {"start", "center", "end", "START", "CENTER", "END", "Center"})
     void dmnStyleAlignmentKindRoundTrip(String alignmentValue) {

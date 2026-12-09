@@ -34,6 +34,14 @@ public enum AlignmentKind {
         return value;
     }
 
+    /**
+     * The OMG DMN specification defines only the lowercase format ("start", "center", "end") in DC.xsd.
+     * However, since previous versions serialized models using uppercase enum values, we intentionally
+     * use a case-insensitive approach during unmarshalling for backward compatibility.
+     *
+     * @param v the string value to convert
+     * @return the corresponding {@link AlignmentKind}
+     */
     public static AlignmentKind fromValue(String v) {
         for (AlignmentKind c: AlignmentKind.values()) {
             if (c.value.equalsIgnoreCase(v)) {
