@@ -139,7 +139,7 @@
     <version.dependency-plugin>3.6.1</version.dependency-plugin>
     <version.domino-slf4j-logger>1.0.1</version.domino-slf4j-logger>
     <!-- download-maven-plugin used to download arbitrary files at compile time -->
-    <version.download-maven-plugin>2.0.0</version.download-maven-plugin>
+    <version.download-maven-plugin>2.2.0</version.download-maven-plugin>
     <version.enforce-managed-deps-rule>1.3</version.enforce-managed-deps-rule>
     <version.enforce-victims-rule>1.3.4</version.enforce-victims-rule>
     <version.exec-maven-plugin>1.5.0</version.exec-maven-plugin>
