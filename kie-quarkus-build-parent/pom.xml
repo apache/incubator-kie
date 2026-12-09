@@ -42,7 +42,7 @@
     <version.com.aayushatharva.brotli4j>1.24.0</version.com.aayushatharva.brotli4j>
     <version.io.opentelemetry.api>1.67.0</version.io.opentelemetry.api>
     <version.io.opentelemetry.instrumentation>2.33.0-alpha</version.io.opentelemetry.instrumentation>
-    <version.io.quarkus>3.33.4.1</version.io.quarkus>
+    <version.io.quarkus>3.33.5</version.io.quarkus>
     <version.io.quarkus.camel>3.33.3</version.io.quarkus.camel>
     <!-- Quarkus-platform-aligned pin. kie-parent keeps the Spring Boot / framework-neutral value;
          this tree needs the platform one (smallrye-reactive-messaging 4.33.0 requires Mutiny 3). -->
