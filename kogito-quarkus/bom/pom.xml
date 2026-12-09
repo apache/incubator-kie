@@ -31,7 +31,6 @@
     <!-- Used to define which poms are allowed to have dependencyManagement sections. This is to enforce the convention that only the root pom should have dependencyManagement, and all other poms should inherit from it. -->
     <allowedPomsList>org.kie.kogito:kogito-quarkus-bom</allowedPomsList>
     <quarkus.logging.manager>org.jboss.logmanager.LogManager</quarkus.logging.manager>
-    <version.com.aayushatharva.brotli4j>1.24.0</version.com.aayushatharva.brotli4j>
     <version.io.opentelemetry.api>1.67.0</version.io.opentelemetry.api>
     <version.io.opentelemetry.instrumentation>2.33.0-alpha</version.io.opentelemetry.instrumentation>
     <version.io.quarkus>3.33.5</version.io.quarkus>
@@ -68,66 +67,6 @@
 </properties>
   <dependencyManagement>
     <dependencies>
-      <dependency>
-        <groupId>com.aayushatharva.brotli4j</groupId>
-        <artifactId>brotli4j</artifactId>
-        <version>${version.com.aayushatharva.brotli4j}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.aayushatharva.brotli4j</groupId>
-        <artifactId>native-linux-aarch64</artifactId>
-        <version>${version.com.aayushatharva.brotli4j}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.aayushatharva.brotli4j</groupId>
-        <artifactId>native-linux-armv7</artifactId>
-        <version>${version.com.aayushatharva.brotli4j}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.aayushatharva.brotli4j</groupId>
-        <artifactId>native-linux-ppc64le</artifactId>
-        <version>${version.com.aayushatharva.brotli4j}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.aayushatharva.brotli4j</groupId>
-        <artifactId>native-linux-riscv64</artifactId>
-        <version>${version.com.aayushatharva.brotli4j}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.aayushatharva.brotli4j</groupId>
-        <artifactId>native-linux-s390x</artifactId>
-        <version>${version.com.aayushatharva.brotli4j}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.aayushatharva.brotli4j</groupId>
-        <artifactId>native-linux-x86_64</artifactId>
-        <version>${version.com.aayushatharva.brotli4j}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.aayushatharva.brotli4j</groupId>
-        <artifactId>native-osx-aarch64</artifactId>
-        <version>${version.com.aayushatharva.brotli4j}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.aayushatharva.brotli4j</groupId>
-        <artifactId>native-osx-x86_64</artifactId>
-        <version>${version.com.aayushatharva.brotli4j}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.aayushatharva.brotli4j</groupId>
-        <artifactId>native-windows-aarch64</artifactId>
-        <version>${version.com.aayushatharva.brotli4j}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.aayushatharva.brotli4j</groupId>
-        <artifactId>native-windows-x86_64</artifactId>
-        <version>${version.com.aayushatharva.brotli4j}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.aayushatharva.brotli4j</groupId>
-        <artifactId>service</artifactId>
-        <version>${version.com.aayushatharva.brotli4j}</version>
-      </dependency>
       <dependency>
         <groupId>com.github.stephenc.jcip</groupId>
         <artifactId>jcip-annotations</artifactId>
