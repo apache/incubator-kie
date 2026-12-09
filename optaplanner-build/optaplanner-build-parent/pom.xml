@@ -43,7 +43,6 @@
 
     <!-- Normal dependency versions -->
     <version.ch.qos.logback>1.6.5</version.ch.qos.logback>
-    <version.com.aayushatharva.brotli4j>1.24.0</version.com.aayushatharva.brotli4j>
     <version.com.fasterxml.jackson>2.22.4</version.com.fasterxml.jackson>
     <!-- CVE-2026-49844: log4j-api versions below 2.25.5 are vulnerable. Upgrade log4j to 2.26.1.
          This covers log4j-to-slf4j (explicitly managed) and log4j-api (promoted by quarkus-bom to 2.25.1).
@@ -195,66 +194,6 @@
         <version>${version.org.junit}</version>
         <type>pom</type>
         <scope>import</scope>
-      </dependency>
-      <dependency>
-        <groupId>com.aayushatharva.brotli4j</groupId>
-        <artifactId>brotli4j</artifactId>
-        <version>${version.com.aayushatharva.brotli4j}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.aayushatharva.brotli4j</groupId>
-        <artifactId>native-linux-aarch64</artifactId>
-        <version>${version.com.aayushatharva.brotli4j}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.aayushatharva.brotli4j</groupId>
-        <artifactId>native-linux-armv7</artifactId>
-        <version>${version.com.aayushatharva.brotli4j}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.aayushatharva.brotli4j</groupId>
-        <artifactId>native-linux-ppc64le</artifactId>
-        <version>${version.com.aayushatharva.brotli4j}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.aayushatharva.brotli4j</groupId>
-        <artifactId>native-linux-riscv64</artifactId>
-        <version>${version.com.aayushatharva.brotli4j}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.aayushatharva.brotli4j</groupId>
-        <artifactId>native-linux-s390x</artifactId>
-        <version>${version.com.aayushatharva.brotli4j}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.aayushatharva.brotli4j</groupId>
-        <artifactId>native-linux-x86_64</artifactId>
-        <version>${version.com.aayushatharva.brotli4j}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.aayushatharva.brotli4j</groupId>
-        <artifactId>native-osx-aarch64</artifactId>
-        <version>${version.com.aayushatharva.brotli4j}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.aayushatharva.brotli4j</groupId>
-        <artifactId>native-osx-x86_64</artifactId>
-        <version>${version.com.aayushatharva.brotli4j}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.aayushatharva.brotli4j</groupId>
-        <artifactId>native-windows-aarch64</artifactId>
-        <version>${version.com.aayushatharva.brotli4j}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.aayushatharva.brotli4j</groupId>
-        <artifactId>native-windows-x86_64</artifactId>
-        <version>${version.com.aayushatharva.brotli4j}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.aayushatharva.brotli4j</groupId>
-        <artifactId>service</artifactId>
-        <version>${version.com.aayushatharva.brotli4j}</version>
       </dependency>
       <dependency>
         <groupId>com.fasterxml.jackson.core</groupId>
