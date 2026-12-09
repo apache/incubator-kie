@@ -32,6 +32,7 @@ import org.kie.dmn.feel.lang.impl.FEELEventListenersManager;
 import org.mockito.ArgumentCaptor;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.fail;
 import static org.kie.dmn.feel.util.EvaluationContextTestUtil.newEmptyEvaluationContext;
 import static org.kie.dmn.feel.lang.ast.forexpressioniterators.ForIterationUtils.getForIteration;
 import static org.kie.dmn.feel.lang.ast.forexpressioniterators.ForIterationUtils.validateValues;
@@ -70,6 +71,7 @@ class ForIterationUtilsTest {
     void getForIterationNotValidTest() {
         try {
             getForIteration(ctx, "iteration", "NOT", "VALID");
+            fail("Expected EndpointOfForIterationNotValidTypeException");
         } catch (Exception e) {
             assertThat(e).isInstanceOf(EndpointOfForIterationNotValidTypeException.class);
             final ArgumentCaptor<FEELEvent> captor = ArgumentCaptor.forClass(FEELEvent.class);
@@ -78,6 +80,7 @@ class ForIterationUtilsTest {
         }
         try {
             getForIteration(ctx, "iteration", BigDecimal.valueOf(1), LocalDate.of(2021, 1, 1));
+            fail("Expected EndpointOfForIterationDifferentTypeException");
         } catch (Exception e) {
             assertThat(e).isInstanceOf(EndpointOfForIterationDifferentTypeException.class);
             final ArgumentCaptor<FEELEvent> captor = ArgumentCaptor.forClass(FEELEvent.class);
@@ -86,6 +89,7 @@ class ForIterationUtilsTest {
         }
         try {
             getForIteration(ctx, "iteration", LocalDate.of(2021, 1, 1), BigDecimal.valueOf(1));
+            fail("Expected EndpointOfForIterationDifferentTypeException");
         } catch (Exception e) {
             assertThat(e).isInstanceOf(EndpointOfForIterationDifferentTypeException.class);
             final ArgumentCaptor<FEELEvent> captor = ArgumentCaptor.forClass(FEELEvent.class);
@@ -106,6 +110,7 @@ class ForIterationUtilsTest {
     void valueMustBeValidFalseTest() {
         try {
             valueMustBeValid(ctx, "INVALID");
+            fail("Expected EndpointOfForIterationNotValidTypeException");
         } catch (Exception e) {
             assertThat(e).isInstanceOf(EndpointOfForIterationNotValidTypeException.class);
             final ArgumentCaptor<FEELEvent> captor = ArgumentCaptor.forClass(FEELEvent.class);
@@ -125,6 +130,7 @@ class ForIterationUtilsTest {
     void validateValuesFalseTest() {
         try {
             validateValues(ctx, "INVALID", "INVALID");
+            fail("Expected EndpointOfForIterationNotValidTypeException");
         } catch (Exception e) {
             assertThat(e).isInstanceOf(EndpointOfForIterationNotValidTypeException.class);
             final ArgumentCaptor<FEELEvent> captor = ArgumentCaptor.forClass(FEELEvent.class);
@@ -133,6 +139,7 @@ class ForIterationUtilsTest {
         }
         try {
             validateValues(ctx, BigDecimal.valueOf(1), LocalDate.of(2021, 1, 1));
+            fail("Expected EndpointOfForIterationDifferentTypeException");
         } catch (Exception e) {
             assertThat(e).isInstanceOf(EndpointOfForIterationDifferentTypeException.class);
             final ArgumentCaptor<FEELEvent> captor = ArgumentCaptor.forClass(FEELEvent.class);
@@ -141,6 +148,7 @@ class ForIterationUtilsTest {
         }
         try {
             validateValues(ctx, LocalDate.of(2021, 1, 1), BigDecimal.valueOf(1));
+            fail("Expected EndpointOfForIterationDifferentTypeException");
         } catch (Exception e) {
             assertThat(e).isInstanceOf(EndpointOfForIterationDifferentTypeException.class);
             final ArgumentCaptor<FEELEvent> captor = ArgumentCaptor.forClass(FEELEvent.class);
