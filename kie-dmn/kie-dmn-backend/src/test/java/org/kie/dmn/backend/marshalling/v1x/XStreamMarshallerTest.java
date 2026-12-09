@@ -103,7 +103,7 @@ class XStreamMarshallerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"start", "center", "end"})
+    @ValueSource(strings = {"start", "center", "end", "START", "CENTER", "END", "Center"})
     void dmnStyleAlignmentKindRoundTrip(String alignmentValue) {
         String xml = String.format("""
                 <definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/"
@@ -133,7 +133,8 @@ class XStreamMarshallerTest {
         assertThat(style.getLabelVerticalAlignment()).isEqualTo(AlignmentKind.fromValue(alignmentValue));
 
         String marshalledXml = marshaller.marshal(definitions);
-        assertThat(marshalledXml).contains(String.format("labelHorizontalAlignement=\"%s\"", alignmentValue));
-        assertThat(marshalledXml).contains(String.format("labelVerticalAlignment=\"%s\"", alignmentValue));
+        String expectedValue = alignmentValue.toLowerCase();
+        assertThat(marshalledXml).contains(String.format("labelHorizontalAlignement=\"%s\"", expectedValue));
+        assertThat(marshalledXml).contains(String.format("labelVerticalAlignment=\"%s\"", expectedValue));
     }
 }

@@ -36,7 +36,7 @@ public enum AlignmentKind {
 
     public static AlignmentKind fromValue(String v) {
         for (AlignmentKind c: AlignmentKind.values()) {
-            if (c.value.equals(v)) {
+            if (c.value.equalsIgnoreCase(v)) {
                 return c;
             }
         }
