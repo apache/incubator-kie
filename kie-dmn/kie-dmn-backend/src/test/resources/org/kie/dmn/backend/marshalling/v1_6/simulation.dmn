@@ -74,6 +74,14 @@
           <dmndi:DMNStyle labelHorizontalAlignement="center" labelVerticalAlignment="start" id="_DDD4E86B-3C76-4E45-88BE-5EAC699EA2B1" />
         </dmndi:DMNLabel>
       </dmndi:DMNEdge>
+      <dmndi:DMNShape id="_shape_94c5bdbc-3f01-4a3d-99b6-88a65faf73de_DS" dmnElementRef="_94c5bdbc-3f01-4a3d-99b6-88a65faf73de_DS">
+        <dc:Bounds x="100" y="100" width="800" height="400" />
+        <dmndi:DMNLabel sharedStyle="LS_94c5bdbc-3f01-4a3d-99b6-88a65faf73de_0" id="_label_ds_1" />
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="_shape_f62e3dea-b1a9-4bcc-8643-cdc29d625d2a_DS" dmnElementRef="_f62e3dea-b1a9-4bcc-8643-cdc29d625d2a_DS">
+        <dc:Bounds x="150" y="150" width="700" height="300" />
+        <dmndi:DMNLabel sharedStyle="LS_94c5bdbc-3f01-4a3d-99b6-88a65faf73de_0" id="_label_ds_2" />
+      </dmndi:DMNShape>
     </dmndi:DMNDiagram>
     <dmndi:DMNStyle id="LS_94c5bdbc-3f01-4a3d-99b6-88a65faf73de_0" fontFamily="arial,helvetica,sans-serif" fontSize="11" fontBold="false" fontItalic="false" fontUnderline="false" fontStrikeThrough="false" />
   </dmndi:DMNDI>
