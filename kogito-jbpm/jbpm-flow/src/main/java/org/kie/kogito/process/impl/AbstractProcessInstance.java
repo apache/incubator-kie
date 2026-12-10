@@ -57,6 +57,7 @@ import org.kie.kogito.internal.process.runtime.KogitoNodeInstance;
 import org.kie.kogito.internal.process.runtime.KogitoProcessInstance;
 import org.kie.kogito.internal.process.workitem.KogitoWorkItem;
 import org.kie.kogito.internal.process.workitem.Policy;
+import org.kie.kogito.internal.process.workitem.WorkItemExecutionException;
 import org.kie.kogito.internal.process.workitem.WorkItemNotFoundException;
 import org.kie.kogito.internal.process.workitem.WorkItemTransition;
 import org.kie.kogito.jobs.TimerDescription;
@@ -750,9 +751,22 @@ public abstract class AbstractProcessInstance<T extends Model> implements Proces
     @Override
     public void completeWorkItem(String workItemId, Map<String, Object> variables, Policy... policies) {
         executeInWorkflowProcessInstanceWrite(pi -> {
+            checkWorkItemTransitionAllowed(pi, workItemId);
             getProcessRuntime().getKogitoProcessRuntime().getKogitoWorkItemManager().completeWorkItem(workItemId, variables, policies);
             return null;
         });
+    }
+
+    /**
+     * A process instance in ERROR state does not continue its flow when a work item terminates (the node instance
+     * would be completed, but the flow stays stopped). Instead of silently ignoring the request, it is rejected, so the
+     * error has to be solved first (retrigger, skip or abort).
+     */
+    private void checkWorkItemTransitionAllowed(WorkflowProcessInstanceImpl pi, String workItemId) {
+        if (pi.getState() == STATE_ERROR) {
+            throw new WorkItemExecutionException("409",
+                    "Work item '" + workItemId + "' cannot be transitioned because process instance '" + id + "' is in ERROR state. Retrigger or skip the failed node, or abort the process instance.");
+        }
     }
 
     @Override
@@ -774,6 +788,7 @@ public abstract class AbstractProcessInstance<T extends Model> implements Proces
     @Override
     public void transitionWorkItem(String workItemId, WorkItemTransition transition) {
         executeInWorkflowProcessInstanceWrite(pi -> {
+            checkWorkItemTransitionAllowed(pi, workItemId);
             getProcessRuntime().getKogitoProcessRuntime().getKogitoWorkItemManager().transitionWorkItem(workItemId, transition);
             return null;
         });
