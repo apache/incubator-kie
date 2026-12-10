@@ -31,6 +31,10 @@ public class DynamicFilter {
     private int                       adapterIndex;
     private final long                activeBit;
 
+    private final boolean                      hasDeclarations;
+    private final BetaConstraint<ContextEntry> betaConstraint;
+    private final ContextEntry                 betaContextEntry;
+
     // The node memory's count, per alpha adapter, of deliveries in progress, and its flag that something is to be
     // unlinked when the last of them ends. Null for a filter that is not owned by a node memory.
     private final int[]               delivering;
@@ -51,6 +55,16 @@ public class DynamicFilter {
         this.delivering     = delivering;
         this.pendingRemoval = pendingRemoval;
         this.activeBit      = activeBit;
+        this.hasDeclarations = constraint.getRequiredDeclarations().length > 0;
+        if (!hasDeclarations) {
+            this.betaConstraint   = null;
+            this.betaContextEntry = null;
+        } else if (constraint instanceof BetaConstraint) {
+            this.betaConstraint   = (BetaConstraint<ContextEntry>) constraint;
+            this.betaContextEntry = betaConstraint.createContext();
+        } else {
+            throw new IllegalStateException("A constraint with required declarations is not a BetaConstraint: " + constraint.getClass());
+        }
     }
 
     public int getAdapterIndex() {
@@ -117,7 +131,7 @@ public class DynamicFilter {
                              final ValueResolver valueResolver,
                              final long deliveryMark) {
 
-        if (constraint.getRequiredDeclarations().length == 0) {
+        if (!hasDeclarations) {
             if (constraint.isAllowed(factHandle, valueResolver)) {
                 for (SignalAdapter current = signalAdapters.getFirst(); current != null; ) {
                     SignalAdapter next = current.getNext();
@@ -130,22 +144,15 @@ public class DynamicFilter {
         } else {
             for (SignalAdapter current = signalAdapters.getFirst(); current != null; ) {
                 SignalAdapter next = current.getNext();
-                if (current.getRegistrationStamp() < deliveryMark
-                        && test(factHandle, current.getAnchorTuple(), valueResolver)) {
-                    current.receive(valueResolver, factHandle);
+                if (current.getRegistrationStamp() < deliveryMark) {
+                    // One context serves every adapter, nested deliveries included: it is refilled immediately before each test.
+                    betaContextEntry.updateFromTuple(valueResolver, current.getAnchorTuple());
+                    if (betaConstraint.isAllowedCachedLeft(betaContextEntry, factHandle)) {
+                        current.receive(valueResolver, factHandle);
+                    }
                 }
                 current = next;
             }
         }
-    }
-
-    private boolean test(final FactHandle factHandle, final BaseTuple anchorTuple, final ValueResolver valueResolver) {
-        if (constraint instanceof BetaConstraint) {
-            BetaConstraint<ContextEntry> betaConstraint = (BetaConstraint<ContextEntry>) constraint;
-            ContextEntry ctx = betaConstraint.createContext();
-            ctx.updateFromTuple(valueResolver, anchorTuple);
-            return betaConstraint.isAllowedCachedLeft(ctx, factHandle);
-        }
-        throw new IllegalStateException("test() called with a non-beta constraint: " + constraint.getClass());
     }
 }

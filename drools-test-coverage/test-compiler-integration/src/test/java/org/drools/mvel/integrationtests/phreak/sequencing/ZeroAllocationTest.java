@@ -18,9 +18,13 @@
  */
 package org.drools.mvel.integrationtests.phreak.sequencing;
 
+import java.io.ObjectInput;
+import java.io.ObjectOutput;
 import java.lang.management.ManagementFactory;
 
 import org.drools.base.base.ClassObjectType;
+import org.drools.base.base.ValueResolver;
+import org.drools.base.reteoo.BaseTuple;
 import org.drools.base.reteoo.sequencing.Sequence;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
@@ -28,8 +32,14 @@ import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
 import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
 import org.drools.base.reteoo.sequencing.steps.Step;
+import org.drools.base.rule.ContextEntry;
+import org.drools.base.rule.Declaration;
 import org.drools.base.rule.EntryPointId;
+import org.drools.base.rule.MutableTypeConstraint;
 import org.drools.base.rule.Pattern;
+import org.drools.base.rule.accessor.PatternExtractor;
+import org.drools.base.rule.constraint.CombinedConstraint;
+import org.drools.base.rule.constraint.NegConstraint;
 import org.drools.core.common.InternalFactHandle;
 import org.drools.core.common.PhreakPropagationContext;
 import org.drools.core.reteoo.ObjectSink;
@@ -112,6 +122,64 @@ public class ZeroAllocationTest extends AbstractPhreakSequencerSubsequenceTest {
     }
 
     @Test
+    public void betaSignalsThroughATwoConstraintStepThatDoNotCompleteItAllocateNothing() {
+        initKBaseWithEmptyRule();
+
+        // 1-step sequence: one AND gate over filter 0 (B, two constraints, so the node wraps them in a CombinedConstraint)
+        // and filter 1 (C), which never arrives. NegConstraint(false) passes every fact handle that is not negated and is
+        // not a BetaConstraint, so it is the alpha child; keyOfAnchor tests each left tuple, so the filter takes the beta path.
+        KeyOfAnchorConstraint keyOfAnchor = new KeyOfAnchorConstraint();
+        Pattern bOfAnchorPattern = new Pattern(0, new ClassObjectType(BEvent.class), "b");
+        bOfAnchorPattern.addConstraint(new NegConstraint(false));
+        bOfAnchorPattern.addConstraint(keyOfAnchor);
+
+        LogicGate bAndCGate = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask), 0,
+                                            new int[] {0, 1},
+                                            new int[] {0, 1},
+                                            0);
+        bAndCGate.setOutput(TerminatingSignalProcessor.get());
+        seq0 = new Sequence(0, Step.of(new LogicCircuit(bAndCGate)));
+        seq0.setFilters(new Pattern[] {bOfAnchorPattern, cpattern});
+        rule.addSequence(seq0);
+        kbase.addPackage(pkg);
+        createSession();
+
+        assertThat(snode.getDynamicFilters()[0].getConstraint()).isInstanceOf(CombinedConstraint.class);
+        SequenceMemory sequenceMemory = sequencerMemory.getSequenceMemory(seq0);
+
+        session.insert(new BEvent(1, "b"));
+        assertThat(keyOfAnchor.evaluations).as("the tuple's A(0) was tested against key 1").isEqualTo(1);
+        assertThat(sequenceMemory.getLogicGateMemory()[0]).as("key 1 is not the tuple's key").isEqualTo(0L);
+
+        InternalFactHandle bHandle = (InternalFactHandle) session.insert(new BEvent(0, "b"));
+        AlphaAdapter bAdapter = alphaAdapterOf(BEvent.class);
+        CountingPropagationContext pctx = new CountingPropagationContext();
+
+        assertThat(keyOfAnchor.evaluations).isEqualTo(2);
+        assertThat(sequenceMemory.getStep()).isEqualTo(0);
+        assertThat(sequenceMemory.getLogicGateMemory()[0]).as("key 0 is the tuple's key").isEqualTo(0b01L);
+
+        for (int i = 0; i < WARM_UP_SIGNALS; i++) {
+            bAdapter.assertObject(bHandle, pctx, session);
+        }
+        System.gc();
+
+        long before = THREADS.getCurrentThreadAllocatedBytes();
+        for (int i = 0; i < MEASURED_SIGNALS; i++) {
+            bAdapter.assertObject(bHandle, pctx, session);
+        }
+        long after = THREADS.getCurrentThreadAllocatedBytes();
+
+        assertThat(after - before).as("bytes allocated by %d beta signals", MEASURED_SIGNALS).isZero();
+
+        assertThat(pctx.propagationNumber).isEqualTo(WARM_UP_SIGNALS + MEASURED_SIGNALS);
+        // The beta child runs after the alpha child passes, so every signal went through both, with the cached context.
+        assertThat(keyOfAnchor.evaluations).isEqualTo(2 + WARM_UP_SIGNALS + MEASURED_SIGNALS);
+        assertThat(sequenceMemory.getStep()).isEqualTo(0);
+        assertThat(sequenceMemory.getLogicGateMemory()[0]).isEqualTo(0b01L);
+    }
+
+    @Test
     public void insertThatCompletesAOneStepSequenceAllocatesNoMoreThanOnThePrBase() {
         initKBaseWithEmptyRule();
 
@@ -160,6 +228,93 @@ public class ZeroAllocationTest extends AbstractPhreakSequencerSubsequenceTest {
         session.delete(bHandle);
         session.update(fhA0, a);
         session.fireAllRules();
+    }
+
+    private static final class KeyOfAnchorConstraint extends MutableTypeConstraint<ContextEntry> {
+        // CombinedConstraint hashes its children's declarations, so this one has the pattern and accessor hashCode() reads.
+        private final Declaration[] requiredDeclarations = {
+                new Declaration("a", new PatternExtractor(new ClassObjectType(A.class)), new Pattern(0, new ClassObjectType(A.class)))};
+        private int evaluations;
+
+        @Override
+        public Declaration[] getRequiredDeclarations() {
+            return requiredDeclarations;
+        }
+
+        @Override
+        public void replaceDeclaration(Declaration oldDecl, Declaration newDecl) {
+        }
+
+        @Override
+        public MutableTypeConstraint clone() {
+            return new KeyOfAnchorConstraint();
+        }
+
+        @Override
+        public boolean isTemporal() {
+            return false;
+        }
+
+        @Override
+        public boolean isAllowed(FactHandle handle, ValueResolver valueResolver) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public boolean isAllowedCachedLeft(ContextEntry context, FactHandle handle) {
+            evaluations++;
+            A anchor = (A) ((AnchorContext) context).tuple.getFactHandle().getObject();
+            return anchor.getObject().equals(((BEvent) handle.getObject()).getObject());
+        }
+
+        @Override
+        public boolean isAllowedCachedRight(BaseTuple tuple, ContextEntry context) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public ContextEntry createContext() {
+            return new AnchorContext();
+        }
+    }
+
+    private static final class AnchorContext implements ContextEntry {
+        private BaseTuple tuple;
+
+        @Override
+        public void updateFromTuple(ValueResolver valueResolver, BaseTuple tuple) {
+            this.tuple = tuple;
+        }
+
+        @Override
+        public void resetTuple() {
+            tuple = null;
+        }
+
+        @Override
+        public void updateFromFactHandle(ValueResolver valueResolver, FactHandle handle) {
+        }
+
+        @Override
+        public void resetFactHandle() {
+        }
+
+        @Override
+        public ContextEntry getNext() {
+            return null;
+        }
+
+        @Override
+        public void setNext(ContextEntry entry) {
+        }
+
+        @Override
+        public void writeExternal(ObjectOutput out) {
+        }
+
+        @Override
+        public void readExternal(ObjectInput in) {
+        }
     }
 
     private AlphaAdapter alphaAdapterOf(Class<?> eventClass) {
