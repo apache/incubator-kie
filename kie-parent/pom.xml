@@ -3078,6 +3078,11 @@
           <groupId>io.github.download-maven-plugin</groupId>
           <artifactId>download-maven-plugin</artifactId>
           <version>${version.download-maven-plugin}</version>
+          <configuration>
+            <!-- Per-module cache: the default cache (and its index.ser lock) is shared across the whole local repo,
+                 so parallel builds (-T) of modules using this plugin fail with OverlappingFileLockException -->
+            <cacheDirectory>${settings.localRepository}/.cache/download-maven-plugin/${project.artifactId}</cacheDirectory>
+          </configuration>
         </plugin>
         <plugin>
           <groupId>org.codehaus.mojo</groupId>
