@@ -70,6 +70,8 @@ import org.drools.serialization.protobuf.marshalling.ProcessMarshaller;
 import org.drools.serialization.protobuf.marshalling.ProcessMarshallerFactory;
 import org.drools.tms.TruthMaintenanceSystemEqualityKey;
 import org.drools.tms.TruthMaintenanceSystemImpl;
+import org.drools.tms.beliefsystem.jtms.JTMSBeliefSetImpl;
+import org.drools.tms.beliefsystem.jtms.JTMSBeliefSystem;
 import org.kie.api.marshalling.ObjectMarshallingStrategy;
 import org.kie.api.runtime.Environment;
 import org.kie.api.runtime.EnvironmentName;
@@ -434,6 +436,75 @@ public class ProtobufInputMarshaller {
     }
 
     /**
+     * Returns the ids of the handles whose JTMS belief set is negated. With the other belief systems the set is empty.
+     * The negated flag of a handle is not marshalled, and the object store and the network need it before they see
+     * the handle, so it is worked out from the belief set.
+     */
+    private static Set<Long> readNegatedHandles( ProtobufMarshallerReaderContext context,
+                                                 ProtobufMessages.TruthMaintenanceSystem _tms,
+                                                 TruthMaintenanceSystem tms ) throws IOException,
+                                                 ClassNotFoundException {
+        Set<Long> negatedHandles = new HashSet<>();
+        if ( !(((TruthMaintenanceSystemImpl) tms).getBeliefSystem() instanceof JTMSBeliefSystem) ) {
+            checkWasNotMarshalledWithJtms( context, _tms );
+            return negatedHandles;
+        }
+        for ( ProtobufMessages.EqualityKey _key : _tms.getKeyList() ) {
+            if ( _key.hasBeliefSet() && isNegated( context, _key.getBeliefSet() ) ) {
+                negatedHandles.add( _key.getBeliefSet().getHandleId() );
+            }
+        }
+        return negatedHandles;
+    }
+
+    // The stream does not record the belief system it was marshalled with. A JTMS mode value
+    // can only come from a session that used the JTMS belief system, and another belief system
+    // would restore it wrongly: the simple one ignores the mode, so a negated fact would come
+    // back as a positive one, without anything reporting it.
+    private static void checkWasNotMarshalledWithJtms( ProtobufMarshallerReaderContext context,
+                                                       ProtobufMessages.TruthMaintenanceSystem _tms ) throws IOException,
+                                                                                                       ClassNotFoundException {
+        for ( ProtobufMessages.EqualityKey _key : _tms.getKeyList() ) {
+            if ( !_key.hasBeliefSet() ) {
+                continue;
+            }
+            for ( ProtobufMessages.LogicalDependency _dependency : _key.getBeliefSet().getLogicalDependencyList() ) {
+                Object mode = readModeValue( context, _dependency );
+                if ( JTMSBeliefSetImpl.MODE.POSITIVE.getId().equals( mode )
+                     || JTMSBeliefSetImpl.MODE.NEGATIVE.getId().equals( mode ) ) {
+                    throw new UnsupportedOperationException( "A session marshalled with the JTMS belief system"
+                                                                     + " cannot be restored into a session with another belief system." );
+                }
+            }
+        }
+    }
+
+    // A belief set is negated when it has justifications and all of them are negative.
+    private static boolean isNegated( ProtobufMarshallerReaderContext context,
+                                      ProtobufMessages.BeliefSet _beliefSet ) throws IOException,
+                                                                          ClassNotFoundException {
+        for ( ProtobufMessages.LogicalDependency _dependency : _beliefSet.getLogicalDependencyList() ) {
+            if ( !JTMSBeliefSetImpl.MODE.NEGATIVE.getId().equals( readModeValue( context, _dependency ) ) ) {
+                return false;
+            }
+        }
+        return _beliefSet.getLogicalDependencyCount() > 0;
+    }
+
+    private static Object readModeValue( ProtobufMarshallerReaderContext context,
+                                         ProtobufMessages.LogicalDependency _dependency ) throws IOException,
+                                         ClassNotFoundException {
+        if ( !_dependency.hasValueStrategyIndex() ) {
+            return null;
+        }
+        ObjectMarshallingStrategy strategy = context.getUsedStrategies().get( _dependency.getValueStrategyIndex() );
+        return strategy.unmarshal( context.getStrategyContexts().get( strategy ),
+                                   ( ObjectInputStream ) context,
+                                   _dependency.getValue().toByteArray(),
+                                   (context.getKnowledgeBase() == null) ? null : context.getKnowledgeBase().getRootClassLoader() );
+    }
+
+    /**
      * Restores the listener for types declared with {@code @propertyChangeSupport}.
      * JavaBeans PropertyChangeSupport drops the non-serializable entry point listener
      * during marshalling, so it must be registered again on read.
@@ -548,6 +619,9 @@ public class ProtobufInputMarshaller {
 
         ProtobufMessages.TruthMaintenanceSystem _tms = _ep.getTms();
 
+        // the negated flag of a justified handle comes from its JTMS belief set, it is not marshalled
+        Set<Long> negatedHandles = readNegatedHandles( context, _tms, tms );
+
         for ( ProtobufMessages.EqualityKey _key : _tms.getKeyList() ) {
             InternalFactHandle handle = context.getHandles().get( _key.getHandleId() );
 
@@ -562,6 +636,9 @@ public class ProtobufInputMarshaller {
             handle.setEqualityKey( key );
 
             if ( key.getStatus() == EqualityKey.JUSTIFIED ) {
+                if ( negatedHandles.contains( handle.getId() ) ) {
+                    handle.setNegated( true );
+                }
                 // not yet added to the object stores
                 handle.getEntryPoint((( NamedEntryPoint ) wmep).getReteEvaluator()).getObjectStore()
                         .addHandle( handle, handle.getObject() );

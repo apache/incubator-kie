@@ -57,6 +57,12 @@ public class DefeasibleBeliefSystem<M extends DefeasibleMode<M>> extends JTMSBel
         return dep;
     }
 
+    @Override
+    public void read(LogicalDependency<M> node, BeliefSet<M> beliefSet, PropagationContext context, ObjectTypeConf typeConf) {
+        // the defeat links between the dependencies are not marshalled, so the set cannot be rebuilt
+        throw new UnsupportedOperationException( "A session that uses the defeasible belief system cannot be unmarshalled." );
+    }
+
     public M asMode(Object value) {
         DefeasibleMode<M> mode;
         if ( value == null ) {
