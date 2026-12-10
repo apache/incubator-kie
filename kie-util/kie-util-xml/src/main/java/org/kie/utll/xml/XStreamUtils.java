@@ -36,17 +36,11 @@ import static com.thoughtworks.xstream.XStream.setupDefaultSecurity;
 public class XStreamUtils {
 
     private static final String[] ALLOWLISTED_PACKAGES = new String[] {
-        "org.kie.soup.project.datamodel.imports.Import",
-        "org.drools.workbench.models.datamodel.imports.Import",
-        "org.drools.core.command.**",
-        "org.drools.core.runtime.impl.ExecutionResultImpl",
-        "org.drools.core.runtime.rule.impl.FlatQueryResults",
         "org.drools.traits.core.factmodel.Fact",
         "org.drools.traits.core.factmodel.Field",
         "org.drools.core.common.DefaultFactHandle",
         "org.drools.base.rule.KieModuleMetaInfo",
         "org.drools.base.rule.TypeMetaInfo",
-        "org.drools.core.runtime.help.impl.XStreamXMLTest$Message"
     };
 
     /**
