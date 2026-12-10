@@ -22,17 +22,48 @@ import org.drools.base.base.ValueResolver;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 
 public class LogicGateOutputSignalProcessor extends SignalProcessor {
-    private final LogicGate gate;
-    private final int       index;
+    private final int           count;
+    private final LogicGate     gate1;
+    private final int           index1;
+    private final LogicGate     gate2;
+    private final int           index2;
+    private final LogicGate     gate3;
+    private final int           index3;
+    private final LogicGate     gate4;
+    private final int           index4;
+    private final SignalIndex[] signalIndexes;
 
-    public LogicGateOutputSignalProcessor(SignalIndex signalIndex) {
-        this.gate  = signalIndex.getGate();
-        this.index = signalIndex.getBitIndex();
+    public LogicGateOutputSignalProcessor(SignalIndex... signalIndexes) {
+        this.signalIndexes = signalIndexes;
+        this.count         = signalIndexes.length;
+        this.gate1  = count > 0 ? signalIndexes[0].getGate()     : null;
+        this.index1 = count > 0 ? signalIndexes[0].getBitIndex() : 0;
+        this.gate2  = count > 1 ? signalIndexes[1].getGate()     : null;
+        this.index2 = count > 1 ? signalIndexes[1].getBitIndex() : 0;
+        this.gate3  = count > 2 ? signalIndexes[2].getGate()     : null;
+        this.index3 = count > 2 ? signalIndexes[2].getBitIndex() : 0;
+        this.gate4  = count > 3 ? signalIndexes[3].getGate()     : null;
+        this.index4 = count > 3 ? signalIndexes[3].getBitIndex() : 0;
     }
 
     @Override
     public void consume(SequenceMemory memory, ValueResolver valueResolver) {
-        gate.consume(index, memory, valueResolver);
+        // last target first for every count: a parent can match and propagate before the next is reached
+        switch (count) {
+            case 4:
+                gate4.consume(index4, memory, valueResolver);
+            case 3:
+                gate3.consume(index3, memory, valueResolver);
+            case 2:
+                gate2.consume(index2, memory, valueResolver);
+            case 1:
+                gate1.consume(index1, memory, valueResolver);
+                break;
+            default:
+                for (int i = signalIndexes.length - 1; i >= 0; i--) {
+                    signalIndexes[i].getGate().consume(signalIndexes[i].getBitIndex(), memory, valueResolver);
+                }
+        }
     }
 
     @Override
@@ -48,6 +79,20 @@ public class LogicGateOutputSignalProcessor extends SignalProcessor {
     }
 
     public void clearParentBit(SequenceMemory memory, ValueResolver valueResolver) {
-        gate.clearInputBit(index, memory, valueResolver);
+        switch (count) {
+            case 4:
+                gate4.clearInputBit(index4, memory, valueResolver);
+            case 3:
+                gate3.clearInputBit(index3, memory, valueResolver);
+            case 2:
+                gate2.clearInputBit(index2, memory, valueResolver);
+            case 1:
+                gate1.clearInputBit(index1, memory, valueResolver);
+                break;
+            default:
+                for (int i = signalIndexes.length - 1; i >= 0; i--) {
+                    signalIndexes[i].getGate().clearInputBit(signalIndexes[i].getBitIndex(), memory, valueResolver);
+                }
+        }
     }
 }
