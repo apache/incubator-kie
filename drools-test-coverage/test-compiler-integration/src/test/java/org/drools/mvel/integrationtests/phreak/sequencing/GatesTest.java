@@ -18,9 +18,14 @@
  */
 package org.drools.mvel.integrationtests.phreak.sequencing;
 
+import java.util.stream.Stream;
+
 import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -109,5 +114,32 @@ public class GatesTest {
         assertThat(Gates.xnor(0b100L, 0b111L)).isFalse(); // exactly one
         assertThat(Gates.xnor(0b011L, 0b111L)).isFalse(); // exactly two
         assertThat(Gates.xnor(0b111L, 0b111L)).isTrue();  // all
+    }
+
+    // Plan 1.3 truth table; nand's (a & b) != b assumes allMatched is non-zero, i.e. the gate has an input
+    static Stream<Arguments> norNandTruthTable() {
+        return Stream.of(
+                Arguments.of("1 input, none matched",      0b0L,           0b1L,  true,  true),
+                Arguments.of("1 input, matched",           0b1L,           0b1L,  false, false),
+                Arguments.of("2 inputs, none matched",     0b00L,          0b11L, true,  true),
+                Arguments.of("2 inputs, low matched",      0b01L,          0b11L, false, true),
+                Arguments.of("2 inputs, high matched",     0b10L,          0b11L, false, true),
+                Arguments.of("2 inputs, both matched",     0b11L,          0b11L, false, false),
+                Arguments.of("64 inputs, none matched",    0L,             -1L,   true,  true),
+                Arguments.of("64 inputs, bit 0 only",      1L,             -1L,   false, true),
+                Arguments.of("64 inputs, bit 63 only",     Long.MIN_VALUE, -1L,   false, true),
+                Arguments.of("64 inputs, all matched",     -1L,            -1L,   false, false));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("norNandTruthTable")
+    public void norIsTrueOnlyWhenNoInputMatched(String inputs, long matched, long allMatched, boolean nor, boolean nand) {
+        assertThat(Gates.nor(matched, allMatched)).isEqualTo(nor);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("norNandTruthTable")
+    public void nandIsTrueUnlessEveryInputMatched(String inputs, long matched, long allMatched, boolean nor, boolean nand) {
+        assertThat(Gates.nand(matched, allMatched)).isEqualTo(nand);
     }
 }
