@@ -20,7 +20,7 @@ mkdir -p "$OUT"
 (cd "$REPO" && mvn -q -pl drools-model/drools-model-compiler dependency:build-classpath -Dmdep.outputFile="$OUT/session.cp")
 CP="$CP:$REPO/drools-model/drools-model-compiler/target/classes"
 for artifact in $(tr ':' '\n' < "$OUT/session.cp" | sed -n 's#.*/\([^/]*\)/999-SNAPSHOT/[^/]*\.jar$#\1#p'); do
-    dir=$(find "$REPO" -maxdepth 3 -type d -path "*/$artifact/target/classes" | head -1)
+    dir=$(find "$REPO" -maxdepth 4 -type d -path "*/$artifact/target/classes" | head -1)
     [ -n "$dir" ] && CP="$CP:$dir"
 done
 CP="$CP:$(cat "$OUT/session.cp")"
