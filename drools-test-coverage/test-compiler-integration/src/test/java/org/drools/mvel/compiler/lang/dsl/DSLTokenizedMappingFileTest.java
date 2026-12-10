@@ -56,8 +56,7 @@ public class DSLTokenizedMappingFileTest {
 
             assertThat(this.file.getMapping().getEntries().size()).isEqualTo(31);
         } catch ( final IOException e ) {
-            e.printStackTrace();
-            fail( "Should not raise exception " );
+            fail( "Should not raise exception ", e );
         }
 
     }
@@ -86,8 +85,7 @@ public class DSLTokenizedMappingFileTest {
             assertThat(entry.getValuePattern()).isEqualTo("Attribute( {attr} in ({list}) )");
 
         } catch ( final IOException e ) {
-            e.printStackTrace();
-            fail( "Should not raise exception " );
+            fail( "Should not raise exception ", e );
         }
     }
 
@@ -116,8 +114,7 @@ public class DSLTokenizedMappingFileTest {
             assertThat(entry.getValuePattern()).isEqualTo("Attribute( {attr} in ({list}) )");
 
         } catch ( final IOException e ) {
-            e.printStackTrace();
-            fail( "Should not raise exception " );
+            fail( "Should not raise exception ", e );
         }
 
     }
@@ -150,8 +147,7 @@ public class DSLTokenizedMappingFileTest {
             assertThat(ruleAfterExpansion).isEqualTo(expected);
             
         } catch ( final IOException e ) {
-            e.printStackTrace();
-            fail( "Should not raise exception " );
+            fail( "Should not raise exception ", e );
         }
 
     }
@@ -179,8 +175,7 @@ public class DSLTokenizedMappingFileTest {
             assertThat(entry.getValuePattern()).isEqualTo("Attribute( something == \"{value}\" )");
 
         } catch ( final IOException e ) {
-            e.printStackTrace();
-            fail( "Should not raise exception " );
+            fail( "Should not raise exception ", e );
         }
 
     }

@@ -19,13 +19,11 @@
 package org.kie.kogito.testcontainers;
 
 import java.text.MessageFormat;
-import java.util.function.Consumer;
 
 import org.kie.kogito.test.resources.TestResource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.containers.output.OutputFrame;
 import org.testcontainers.containers.output.Slf4jLogConsumer;
 import org.testcontainers.containers.wait.strategy.HostPortWaitStrategy;
 import org.testcontainers.containers.wait.strategy.WaitAllStrategy;
@@ -44,7 +42,6 @@ public class KogitoPostgreSqlContainer extends PostgreSQLContainer<KogitoPostgre
 
     public KogitoPostgreSqlContainer() {
         super(DockerImageName.parse(getImageName(NAME)).asCompatibleSubstituteFor("postgres"));
-        withLogConsumer(getLogger());
         withLogConsumer(new Slf4jLogConsumer(LOGGER));
         withStartupTimeout(Constants.CONTAINER_START_TIMEOUT);
         withUrlParam("stringtype", "unspecified"); // temporary workaround to overcome problems with JPA and JsonB columns
@@ -57,10 +54,6 @@ public class KogitoPostgreSqlContainer extends PostgreSQLContainer<KogitoPostgre
         this.waitStrategy = new WaitAllStrategy()
                 .withStrategy(this.waitStrategy)
                 .withStrategy(new HostPortWaitStrategy());
-    }
-
-    private Consumer<OutputFrame> getLogger() {
-        return f -> System.out.print(f.getUtf8String());
     }
 
     @Override

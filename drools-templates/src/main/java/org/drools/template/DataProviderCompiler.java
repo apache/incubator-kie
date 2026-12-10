@@ -26,12 +26,17 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 /**
  * An object of this class acts as a template compiler, inserting spreadsheet
  * data into templates. Template data may come from a resource or an
  * InputStream, or you may provide a TemplateDataListener.
  */
 public class DataProviderCompiler {
+
+    private static final Logger LOG = LoggerFactory.getLogger(DataProviderCompiler.class);
 
     /**
      * Generates DRL from a data provider for the spreadsheet data and templates.
@@ -171,7 +176,7 @@ public class DataProviderCompiler {
         try {
             stream.close();
         } catch (final Exception e) {
-            System.err.print("WARNING: Wasn't able to correctly close stream for rule template. " + e.getMessage());
+            LOG.warn("Wasn't able to correctly close stream for rule template.", e);
         }
     }
 

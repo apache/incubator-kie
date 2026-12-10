@@ -280,7 +280,7 @@ public class SegmentMemory extends LinkedList<SegmentMemory>
 
     public void addPathMemory(PathMemory pathMemory) {
         if (pathMemories.contains(pathMemory)) {
-            System.out.println("!!!");
+            log.warn("PathMemory {} is already registered in this SegmentMemory", pathMemory);
         }
 
         pathMemories.add(pathMemory);

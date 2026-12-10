@@ -141,7 +141,6 @@ public class RemoveRuleTest {
         int count = 0;
         for ( int i = 0; i < nms.length(); i++ ) {
             if ( nms.peekNodeMemory(i) != null ) {
-                System.out.println(nms.peekNodeMemory(i) );
                 count++;
             }
         }
@@ -444,7 +443,6 @@ public class RemoveRuleTest {
 
         pmem1 = wm.getNodeMemory(rtn1);
         kbase1.removeRule("org.kie", "r2");
-        System.out.println( "---" );
         assertThat(countNodeMemories(wm.getNodeMemories())).isEqualTo(6);
         assertThat(sm.getFirst()).isNull();
 

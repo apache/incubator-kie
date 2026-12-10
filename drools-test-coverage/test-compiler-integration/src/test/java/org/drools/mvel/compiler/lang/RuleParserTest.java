@@ -3459,8 +3459,7 @@ public class RuleParserTest {
 
             return ruleReturn;
         } catch ( Exception e ) {
-            e.printStackTrace();
-            fail( e.getMessage() );
+            fail( e.getMessage(), e );
         }
         return null;
     }

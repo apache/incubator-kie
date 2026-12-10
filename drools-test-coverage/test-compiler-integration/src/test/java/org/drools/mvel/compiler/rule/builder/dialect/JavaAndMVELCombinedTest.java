@@ -26,8 +26,12 @@ import org.drools.testcoverage.common.util.TestParametersUtil2;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.kie.api.KieBase;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class JavaAndMVELCombinedTest {
+
+    private static final Logger LOG = LoggerFactory.getLogger(JavaAndMVELCombinedTest.class);
 
     public static Stream<KieBaseTestConfiguration> parameters() {
         return TestParametersUtil2.getKieBaseCloudConfigurations(true).stream();
@@ -82,7 +86,7 @@ public class JavaAndMVELCombinedTest {
         long start = System.currentTimeMillis();
         readDRL(kieBaseTestConfiguration, name);
         long time = System.currentTimeMillis()-start;
-        System.out.println(msg+time/1000.);
+        LOG.info("{}{}", msg, time/1000.);
     }
 
     private void readDRL(KieBaseTestConfiguration kieBaseTestConfiguration, String fn) {

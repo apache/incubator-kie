@@ -35,11 +35,15 @@ import org.kie.api.io.Resource;
 import org.kie.kogito.codegen.api.context.KogitoBuildContext;
 import org.kie.kogito.codegen.api.io.CollectedResource;
 import org.kie.kogito.codegen.core.io.CollectedResourceProducer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import static org.kie.kogito.codegen.core.DashboardGeneratedFileUtils.DOMAIN_DASHBOARD_PREFIX;
 import static org.kie.kogito.codegen.core.DashboardGeneratedFileUtils.OPERATIONAL_DASHBOARD_PREFIX;
 
 public class CustomDashboardGeneratedUtils {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(CustomDashboardGeneratedUtils.class);
 
     private CustomDashboardGeneratedUtils() {
     }
@@ -94,7 +98,7 @@ public class CustomDashboardGeneratedUtils {
                 String dashboardName = resource.getSourcePath().substring(resource.getSourcePath().lastIndexOf('/') + 1).substring(dashboardPrefix.length());
                 target.addAll(generator.apply(dashboard, dashboardName));
             } catch (IOException e) {
-                e.printStackTrace();
+                LOGGER.error("Unable to read dashboard resource {}", resource.getSourcePath(), e);
             }
         });
     }

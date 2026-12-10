@@ -132,7 +132,6 @@ public class TransactionRollbackMessageTest {
     @Order(2)
     void testNoMessageSentWhenTransactionRollsBack() throws Exception {
         kafkaClient.consume(TX_TEST_END_TOPIC, s -> {
-            System.out.println("Received end message: " + s);
             messageCount.incrementAndGet();
             messageLatch.countDown();
         });

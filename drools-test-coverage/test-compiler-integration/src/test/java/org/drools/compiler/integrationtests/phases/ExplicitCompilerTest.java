@@ -138,8 +138,7 @@ public class ExplicitCompilerTest {
             phase.process();
             phase.getResults().forEach(results::addBuilderResult);
             if (results.hasErrors()) {
-                results.getErrors().forEach(System.out::println);
-                fail("Found compilation errors at Phase " + phase.getClass().getSimpleName());
+                fail("Found compilation errors at Phase " + phase.getClass().getSimpleName() + ": " + results.getErrors());
             }
         }
 

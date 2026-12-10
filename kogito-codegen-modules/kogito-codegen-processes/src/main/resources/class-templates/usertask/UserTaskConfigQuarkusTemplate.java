@@ -26,6 +26,7 @@ import org.kie.kogito.jobs.JobsService;
 import org.kie.kogito.process.ProcessEventListenerConfig;
 import org.kie.kogito.process.ProcessVersionResolver;
 import org.kie.kogito.process.WorkItemHandlerConfig;
+import org.kie.kogito.uow.UnitOfWorkExecutor;
 import org.kie.kogito.uow.UnitOfWorkManager;
 import org.kie.kogito.uow.events.UnitOfWorkEventListener;
 import org.kie.kogito.usertask.impl.DefaultUserTaskConfig;
@@ -43,6 +44,7 @@ public class UserTaskConfig extends DefaultUserTaskConfig {
     public UserTaskConfig(
             Instance<UserTaskEventListenerConfig> workItemHandlerConfig,
             Instance<UnitOfWorkManager> unitOfWorkManager,
+            Instance<UnitOfWorkExecutor> unitOfWorkExecutor,
             Instance<JobsService> jobsService,
             Instance<IdentityProvider> identityProvider,
             Instance<UserTaskLifeCycles> userTaskLifeCycles,
@@ -50,6 +52,7 @@ public class UserTaskConfig extends DefaultUserTaskConfig {
             Instance<UserTaskInstances> userTaskInstances) {
         super(workItemHandlerConfig,
                 unitOfWorkManager,
+                unitOfWorkExecutor,
                 jobsService,
                 identityProvider,
                 userTaskLifeCycles,

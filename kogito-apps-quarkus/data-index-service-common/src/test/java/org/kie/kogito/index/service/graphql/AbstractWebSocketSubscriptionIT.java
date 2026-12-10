@@ -34,6 +34,8 @@ import org.kie.kogito.index.model.ProcessInstanceState;
 import org.kie.kogito.index.storage.DataIndexStorageService;
 import org.kie.kogito.index.test.TestUtils;
 import org.kie.kogito.persistence.protobuf.ProtobufService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import io.restassured.http.ContentType;
 import io.vertx.core.Vertx;
@@ -62,6 +64,8 @@ import static org.kie.kogito.index.test.TestUtils.getProcessCloudEvent;
 import static org.kie.kogito.index.test.TestUtils.getUserTaskCloudEvent;
 
 public abstract class AbstractWebSocketSubscriptionIT {
+
+    private static final Logger LOG = LoggerFactory.getLogger(AbstractWebSocketSubscriptionIT.class);
 
     @Inject
     public ProtobufService protobufService;
@@ -257,7 +261,7 @@ public abstract class AbstractWebSocketSubscriptionIT {
                 JsonObject init = new JsonObject().put("type", CONNECTION_INIT.getText());
                 webSocket.write(init.toBuffer());
             } else {
-                websocketRes.cause().printStackTrace();
+                LOG.error("WebSocket connection failed", websocketRes.cause());
                 wsFuture.completeExceptionally(websocketRes.cause());
             }
         });

@@ -405,7 +405,7 @@ public class MemoryFileSystem
         try {
             java.io.File jarFile = new java.io.File( folder,
                                                      jarName + ".jar" );
-            System.out.println( jarFile );
+            log.debug( "Writing jar {}", jarFile );
             zip( new FileOutputStream( jarFile ) );
             return jarFile;
         } catch ( IOException e ) {

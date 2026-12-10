@@ -25,14 +25,6 @@ import java.io.ObjectOutput;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlAttribute;
-import jakarta.xml.bind.annotation.XmlElement;
-import jakarta.xml.bind.annotation.XmlRootElement;
-import jakarta.xml.bind.annotation.XmlSchemaType;
-import jakarta.xml.bind.annotation.XmlSeeAlso;
-
 import org.drools.base.factmodel.traits.TraitTypeEnum;
 import org.drools.base.rule.EntryPointId;
 import org.drools.core.WorkingMemoryEntryPoint;
@@ -42,44 +34,22 @@ import org.drools.core.reteoo.LeftTuple;
 import org.drools.core.reteoo.RightTuple;
 import org.drools.core.reteoo.TupleImpl;
 import org.kie.api.runtime.rule.FactHandle;
-
-@XmlRootElement(name="disconnected-fact-handle")
-@XmlAccessorType(XmlAccessType.NONE)
-@XmlSeeAlso({ArrayElements.class})
 public class DisconnectedFactHandle
         implements
         InternalFactHandle,
         Externalizable {
 
     private static final String UNSUPPORTED_OPERATION_ERROR_MESSAGE = "DisconnectedFactHandle does not support this method";;
-
-    @XmlElement
-    @XmlSchemaType(name="long")
     private long    id;
-
-    @XmlElement
-    @XmlSchemaType(name="int")
     private int    identityHashCode;
-
-    @XmlElement
-    @XmlSchemaType(name="int")
     private int    objectHashCode;
-
-    @XmlElement
-    @XmlSchemaType(name="long")
     private long   recency;
 
     /**
      *  This could be a {@link DroolsQueryImpl} object or other almost-impossible-to-serialize class
      */
-    @XmlElement
     private Object object;
-
-    @XmlElement
-    @XmlSchemaType(name="string")
     private String entryPointId;
-
-    @XmlElement
     private TraitTypeEnum traitType;
 
     private boolean                 negated;
@@ -309,8 +279,6 @@ public class DisconnectedFactHandle
                ":" +
                getObjectClassName();
     }
-
-    @XmlAttribute(name = "external-form")
     public String getExternalForm() {
         return toExternalForm();
     }

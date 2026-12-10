@@ -18,17 +18,24 @@
  */
 package org.jbpm.flow.migration;
 
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 
+import org.jbpm.flow.migration.impl.JsonMigrationPlanFileReader;
 import org.jbpm.flow.migration.model.MigrationPlan;
 import org.jbpm.flow.migration.model.NodeInstanceMigrationPlan;
 import org.jbpm.flow.migration.model.ProcessDefinitionMigrationPlan;
 import org.jbpm.flow.migration.model.ProcessInstanceMigrationPlan;
+import org.jbpm.flow.migration.model.VariableMigrationAction;
+import org.jbpm.flow.migration.model.VariableMigrationPlan;
+import org.jbpm.flow.migration.model.VariableMigrationType;
 import org.jbpm.ruleflow.core.WorkflowElementIdentifierFactory;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 public class MigrationPlanProviderTest {
 
@@ -55,9 +62,100 @@ public class MigrationPlanProviderTest {
         plan.setProcessMigrationPlan(pdmp);
 
         assertThat(plans)
-                .hasSize(2)
+                .hasSize(3)
                 .contains(plan);
 
+    }
+
+    @Test
+    public void testReadingVariableMigrationPlan() {
+        MigrationPlanProvider provider = MigrationPlanProvider.newMigrationPlanProviderBuilder().withEnvironmentDefaults().build();
+        List<MigrationPlan> plans = provider.findMigrationPlans();
+
+        MigrationPlan plan = plans.stream()
+                .filter(p -> "my variable migration".equals(p.getName()))
+                .findFirst()
+                .orElseThrow();
+
+        assertThat(plan.getProcessMigrationPlan().getVariableMigrationPlan()).containsExactly(
+                new VariableMigrationPlan(VariableMigrationAction.RENAME, null, "custName", "customerName", null),
+                new VariableMigrationPlan(VariableMigrationAction.DEFAULT, "riskLevel", null, null, "LOW"),
+                new VariableMigrationPlan(VariableMigrationAction.DEFAULT, "approvedBy", null, null, "SYSTEM"),
+                new VariableMigrationPlan(VariableMigrationAction.REMOVE, "tempFlag", null, null, null),
+                new VariableMigrationPlan(VariableMigrationAction.CONVERT, "loanAmount", null, null, null, VariableMigrationType.BIGDECIMAL));
+    }
+
+    @Test
+    public void testReadingVariableMigrationPlanConvertWithoutType() {
+        String json = "{ \"processMigrationPlan\" : { \"variableMigrationPlan\" : [ { \"action\" : \"convert\", \"name\" : \"loanAmount\" } ] } }";
+
+        assertThatThrownBy(() -> new JsonMigrationPlanFileReader().read(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8))))
+                .isInstanceOf(MigrationPlanFileFormatException.class)
+                .hasMessageContaining("requires field toType");
+    }
+
+    @Test
+    public void testReadingVariableMigrationPlanRejectsNumbersForNames() {
+        String[] rules = {
+                "{ \"action\" : \"convert\", \"name\" : \"loanAmount\", \"toType\" : 1 }",
+                "{ \"action\" : \"convert\", \"name\" : \"loanAmount\", \"toType\" : \"1\" }",
+                "{ \"action\" : 3, \"name\" : \"loanAmount\", \"toType\" : \"integer\" }",
+                "{ \"action\" : \"convert\", \"name\" : \"loanAmount\", \"toType\" : \"\" }",
+                "{ \"action\" : \"convert\", \"name\" : \"loanAmount\", \"toType\" : \"Integer\" }",
+                "{ \"action\" : \"convert\", \"name\" : \"loanAmount\", \"toType\" : \"Float\" }"
+        };
+        for (String rule : rules) {
+            String json = "{ \"processMigrationPlan\" : { \"variableMigrationPlan\" : [ " + rule + " ] } }";
+
+            assertThatThrownBy(() -> new JsonMigrationPlanFileReader().read(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8))))
+                    .as(rule)
+                    .isInstanceOf(MigrationPlanFileFormatException.class);
+        }
+    }
+
+    @Test
+    public void testReadingVariableMigrationPlanConvertToFloat() throws Exception {
+        String json = "{ \"processMigrationPlan\" : { \"variableMigrationPlan\" : [ { \"action\" : \"convert\", \"name\" : \"rate\", \"toType\" : \"float\" } ] } }";
+
+        MigrationPlan plan = new JsonMigrationPlanFileReader().read(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)));
+
+        assertThat(plan.getProcessMigrationPlan().getVariableMigrationPlan()).containsExactly(
+                new VariableMigrationPlan(VariableMigrationAction.CONVERT, "rate", null, null, null, VariableMigrationType.FLOAT));
+    }
+
+    @Test
+    public void testReadingVariableMigrationPlanConvertWithUnknownType() {
+        String json = "{ \"processMigrationPlan\" : { \"variableMigrationPlan\" : [ { \"action\" : \"convert\", \"name\" : \"loanAmount\", \"toType\" : \"date\" } ] } }";
+
+        assertThatThrownBy(() -> new JsonMigrationPlanFileReader().read(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8))))
+                .isInstanceOf(MigrationPlanFileFormatException.class);
+    }
+
+    @Test
+    public void testReadingVariableMigrationPlanWithoutRequiredField() {
+        String json = "{ \"processMigrationPlan\" : { \"variableMigrationPlan\" : [ { \"action\" : \"rename\", \"from\" : \"custName\" } ] } }";
+
+        assertThatThrownBy(() -> new JsonMigrationPlanFileReader().read(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8))))
+                .isInstanceOf(MigrationPlanFileFormatException.class)
+                .hasMessageContaining("requires field to");
+    }
+
+    @Test
+    public void testReadingVariableMigrationPlanRenamingToItself() {
+        String json = "{ \"processMigrationPlan\" : { \"variableMigrationPlan\" : [ { \"action\" : \"rename\", \"from\" : \"custName\", \"to\" : \"custName\" } ] } }";
+
+        assertThatThrownBy(() -> new JsonMigrationPlanFileReader().read(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8))))
+                .isInstanceOf(MigrationPlanFileFormatException.class)
+                .hasMessageContaining("renames a variable to itself")
+                .hasCauseInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    public void testReadingVariableMigrationPlanWithUnknownAction() {
+        String json = "{ \"processMigrationPlan\" : { \"variableMigrationPlan\" : [ { \"action\" : \"copy\", \"name\" : \"custName\" } ] } }";
+
+        assertThatThrownBy(() -> new JsonMigrationPlanFileReader().read(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8))))
+                .isInstanceOf(MigrationPlanFileFormatException.class);
     }
 
 }

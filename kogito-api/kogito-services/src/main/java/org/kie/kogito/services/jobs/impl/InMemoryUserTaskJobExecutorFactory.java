@@ -29,8 +29,6 @@ import org.kie.kogito.usertask.UserTaskInstance;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import static org.kie.kogito.services.uow.UnitOfWorkExecutor.executeInUnitOfWork;
-
 public class InMemoryUserTaskJobExecutorFactory implements JobExecutorFactory {
 
     private InMemoryJobContext jobsConfiguration;
@@ -102,7 +100,7 @@ class SignalUserTaskInstanceOnExpiredTimer implements Runnable {
                 return;
             }
             limit--;
-            executeInUnitOfWork(jobsConfiguration.unitOfWorkManager(), () -> {
+            jobsConfiguration.unitOfWorkExecutor().execute(() -> {
                 userTaskInstance.get().trigger(userTaskInstanceJobDescription);
                 return null;
             });

@@ -485,9 +485,7 @@ public class PatternDSLTest {
                         .expr("$expr$3$",
                                 var_$a,
                                 not(after(5, java.util.concurrent.TimeUnit.SECONDS, 8, java.util.concurrent.TimeUnit.SECONDS))),
-                execute(() -> {
-                    System.out.println("fired");
-                }));
+                execute(() -> {}));
 
         Model model = new ModelImpl().addRule(rule);
         KieBase kieBase = KieBaseBuilder.createKieBaseFromModel(model, EventProcessingOption.STREAM);
@@ -835,9 +833,7 @@ public class PatternDSLTest {
                                 var_$a,
                                 $a -> $a.getTimeFieldAsLong(),
                                 after(5, java.util.concurrent.TimeUnit.MILLISECONDS, 8, java.util.concurrent.TimeUnit.MILLISECONDS)),
-                execute(() -> {
-                    System.out.println("fired");
-                }));
+                execute(() -> {}));
 
         Model model = new ModelImpl().addRule(rule);
         KieBase kieBase = KieBaseBuilder.createKieBaseFromModel(model, EventProcessingOption.STREAM);
@@ -888,9 +884,7 @@ public class PatternDSLTest {
                                         java.util.concurrent.TimeUnit.SECONDS,
                                         8L,
                                         java.util.concurrent.TimeUnit.SECONDS)).endAnd(),
-                execute(() -> {
-                    System.out.println("fired");
-                }));
+                execute(() -> {}));
 
 
         Model model = new ModelImpl().addRule(rule);
@@ -1102,6 +1096,8 @@ public class PatternDSLTest {
         Variable<Integer> var_$sumOfAges = D.declarationOf( Integer.class );
         Variable<Long> var_$countOfPersons = D.declarationOf( Long.class, D.from(var_$p) );
 
+        List<Object> objectsDeep = new ArrayList<>();
+
         Rule rule1 = D.rule( "R1" ).build(
                 D.accumulate(
                         D.pattern( var_$p ).bind( var_$age, person -> person.getAge(), D.reactOn( "age" ) ),
@@ -1113,9 +1109,8 @@ public class PatternDSLTest {
                 // Consequence
                 D.on( var_$countOfPersons )
                         .execute( (drools, i) -> {
-                            System.out.println(i);
                             InternalMatch internalMatch = ((org.drools.modelcompiler.consequence.DroolsImpl) drools).asKnowledgeHelper().getMatch();
-                            System.out.println(internalMatch.getObjectsDeep());
+                            objectsDeep.addAll(internalMatch.getObjectsDeep());
                         } ) );
 
         Model model = new ModelImpl().addRule( rule1 ).addGlobal( var_results );
@@ -1127,6 +1122,7 @@ public class PatternDSLTest {
         ksession.insert( new Person( "Mark", 42 ) );
 
         assertThat(ksession.fireAllRules()).isEqualTo(1);
+        assertThat(objectsDeep).isNotEmpty();
     }
 
     public static <T> List<T> getObjectsIntoList(KieSession ksession, Class<T> clazz) {

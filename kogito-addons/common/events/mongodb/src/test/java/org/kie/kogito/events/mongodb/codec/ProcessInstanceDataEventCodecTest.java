@@ -37,6 +37,8 @@ import org.kie.kogito.event.process.ProcessInstanceStateDataEvent;
 import org.kie.kogito.event.process.ProcessInstanceStateEventBody;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -51,6 +53,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 class ProcessInstanceDataEventCodecTest {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ProcessInstanceDataEventCodecTest.class);
 
     private ProcessInstanceDataEventCodec codec;
 
@@ -157,7 +161,7 @@ class ProcessInstanceDataEventCodecTest {
                     .containsEntry("businessKey", event.getData().getBusinessKey());
 
         } catch (JsonProcessingException e) {
-            e.printStackTrace();
+            LOG.error("Unable to serialize the event", e);
         }
     }
 

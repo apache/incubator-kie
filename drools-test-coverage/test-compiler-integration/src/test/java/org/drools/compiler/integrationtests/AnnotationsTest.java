@@ -242,8 +242,7 @@ public class AnnotationsTest {
             assertThat(a.typeProp()).isEqualTo(String.class);
             assertThat(a.typeArrProp().length).isEqualTo(0);
         } catch (final Exception e) {
-            e.printStackTrace();
-            fail(e.getMessage());
+            fail(e.getMessage(), e);
         }
     }
 

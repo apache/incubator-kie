@@ -26,7 +26,6 @@ import java.util.function.Supplier;
 
 import org.kie.kogito.auth.IdentityProvider;
 import org.kie.kogito.process.ProcessConfig;
-import org.kie.kogito.services.uow.UnitOfWorkExecutor;
 import org.kie.kogito.usertask.*;
 import org.kie.kogito.usertask.impl.DefaultUserTaskInstance;
 import org.slf4j.Logger;
@@ -50,7 +49,7 @@ public class TaskManagementService implements TaskManagementOperations {
 
     @Override
     public TaskInfo updateTask(String taskId, TaskInfo taskInfo, boolean shouldReplace, IdentityProvider identity) {
-        UserTaskInstance updatedUserTaskInstance = UnitOfWorkExecutor.executeInUnitOfWork(processesConfig.unitOfWorkManager(), () -> {
+        UserTaskInstance updatedUserTaskInstance = processesConfig.unitOfWorkExecutor().execute(() -> {
             DefaultUserTaskInstance ut = (DefaultUserTaskInstance) getUserTaskInstance(taskId);
             enforceAdminOrOwner(ut, identity);
             setField(ut::setTaskDescription, taskInfo::getDescription, shouldReplace);

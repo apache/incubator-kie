@@ -29,19 +29,22 @@ import java.util.stream.Stream;
 import org.drools.mvel.integrationtests.facts.BeanA;
 import org.drools.testcoverage.common.util.KieBaseTestConfiguration;
 import org.drools.testcoverage.common.util.TestParametersUtil2;
-import org.junit.experimental.categories.Category;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.kie.api.runtime.KieSession;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 @EnabledIfSystemProperty(named = "runTurtleTests", matches = "true")
 public class SharedSessionParallelTest extends AbstractConcurrentTest {
+
+    private static final Logger LOG = LoggerFactory.getLogger(SharedSessionParallelTest.class);
 
     public static Stream<Arguments> parameters() {
         List<Boolean> baseParams = List.of(false, true);
@@ -121,7 +124,7 @@ public class SharedSessionParallelTest extends AbstractConcurrentTest {
                 try {
                     latch.await();
                 } catch (final InterruptedException e) {
-                    e.printStackTrace();
+                    LOG.error("Interrupted while waiting", e);
                     return false;
                 }
                 return kieSession.fireAllRules() == threadCount;

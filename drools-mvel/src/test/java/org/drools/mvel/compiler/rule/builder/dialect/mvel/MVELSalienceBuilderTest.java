@@ -58,10 +58,14 @@ import org.drools.mvel.expr.MVELSalienceExpression;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.kie.api.definition.rule.Rule;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 public class MVELSalienceBuilderTest {
+
+    private static final Logger LOG = LoggerFactory.getLogger(MVELSalienceBuilderTest.class);
     private RuleBuildContext context;
     private InternalKnowledgeBase kBase ;
     private BuildContext buildContext;
@@ -162,7 +166,7 @@ public class MVELSalienceBuilderTest {
             try {
                 threads[i].join();
             } catch ( InterruptedException e ) {
-                e.printStackTrace();
+                LOG.error("Interrupted while joining the thread", e);
             }
         }
         int errors = 0;
@@ -230,7 +234,7 @@ public class MVELSalienceBuilderTest {
                     Thread.currentThread().yield();
                 }
             } catch ( Throwable e ) {
-                e.printStackTrace();
+                LOG.error("Salience evaluation failed", e);
                 this.error = true;
             }
         }

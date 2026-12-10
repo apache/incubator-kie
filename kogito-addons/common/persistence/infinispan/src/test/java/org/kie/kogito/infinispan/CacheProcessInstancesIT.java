@@ -104,7 +104,6 @@ class CacheProcessInstancesIT {
             if (node instanceof ActionNode) {
                 DroolsAction a = ((ActionNode) node).getAction();
                 a.setMetaData("Action", (Action) kcontext -> {
-                    System.out.println("The variable value is " + kcontext.getVariable("s") + " about to call toString on it");
                     kcontext.getVariable("s").toString();
                 });
             }

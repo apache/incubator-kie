@@ -26,7 +26,6 @@ import java.util.Optional;
 
 import org.kie.kogito.Application;
 import org.kie.kogito.auth.IdentityProvider;
-import org.kie.kogito.services.uow.UnitOfWorkExecutor;
 import org.kie.kogito.usertask.UserTaskFilter;
 import org.kie.kogito.usertask.UserTaskInstance;
 import org.kie.kogito.usertask.UserTaskService;
@@ -98,7 +97,7 @@ public class UserTaskServiceImpl implements UserTaskService {
 
     @Override
     public Optional<UserTaskView> transition(String taskId, String transitionId, Map<String, Object> data, IdentityProvider identity) {
-        return UnitOfWorkExecutor.executeInUnitOfWork(application.unitOfWorkManager(), () -> {
+        return application.unitOfWorkExecutor().execute(() -> {
             Optional<UserTaskInstance> userTaskInstance = application.get(UserTasks.class).instances().findById(taskId);
             if (userTaskInstance.isEmpty()) {
                 return Optional.empty();
@@ -135,7 +134,7 @@ public class UserTaskServiceImpl implements UserTaskService {
 
     @Override
     public Optional<UserTaskOutputsView> setOutputs(String taskId, Map<String, Object> data, IdentityProvider identity) {
-        return UnitOfWorkExecutor.executeInUnitOfWork(application.unitOfWorkManager(), () -> {
+        return application.unitOfWorkExecutor().execute(() -> {
             Optional<UserTaskInstance> userTaskInstance = application.get(UserTasks.class).instances().findById(taskId);
             if (userTaskInstance.isEmpty()) {
                 return Optional.empty();
@@ -148,7 +147,7 @@ public class UserTaskServiceImpl implements UserTaskService {
 
     @Override
     public Optional<UserTaskInputsView> setInputs(String taskId, Map<String, Object> data, IdentityProvider identity) {
-        return UnitOfWorkExecutor.executeInUnitOfWork(application.unitOfWorkManager(), () -> {
+        return application.unitOfWorkExecutor().execute(() -> {
             Optional<UserTaskInstance> userTaskInstance = application.get(UserTasks.class).instances().findById(taskId);
             if (userTaskInstance.isEmpty()) {
                 return Optional.empty();
@@ -181,7 +180,7 @@ public class UserTaskServiceImpl implements UserTaskService {
 
     @Override
     public Optional<Comment> addComment(String taskId, Comment comment, IdentityProvider identity) {
-        return UnitOfWorkExecutor.executeInUnitOfWork(application.unitOfWorkManager(), () -> {
+        return application.unitOfWorkExecutor().execute(() -> {
             Optional<UserTaskInstance> userTaskInstance = application.get(UserTasks.class).instances().findById(taskId);
             if (userTaskInstance.isEmpty()) {
                 return Optional.empty();
@@ -195,7 +194,7 @@ public class UserTaskServiceImpl implements UserTaskService {
 
     @Override
     public Optional<Comment> updateComment(String taskId, Comment comment, IdentityProvider identity) {
-        return UnitOfWorkExecutor.executeInUnitOfWork(application.unitOfWorkManager(), () -> {
+        return application.unitOfWorkExecutor().execute(() -> {
             Optional<UserTaskInstance> userTaskInstance = application.get(UserTasks.class).instances().findById(taskId);
             if (userTaskInstance.isEmpty()) {
                 return Optional.empty();
@@ -209,7 +208,7 @@ public class UserTaskServiceImpl implements UserTaskService {
 
     @Override
     public Optional<Comment> removeComment(String taskId, String commentId, IdentityProvider identity) {
-        return UnitOfWorkExecutor.executeInUnitOfWork(application.unitOfWorkManager(), () -> {
+        return application.unitOfWorkExecutor().execute(() -> {
             Optional<UserTaskInstance> userTaskInstance = application.get(UserTasks.class).instances().findById(taskId);
             if (userTaskInstance.isEmpty()) {
                 return Optional.empty();
@@ -241,7 +240,7 @@ public class UserTaskServiceImpl implements UserTaskService {
 
     @Override
     public Optional<Attachment> addAttachment(String taskId, Attachment attachment, IdentityProvider identity) {
-        return UnitOfWorkExecutor.executeInUnitOfWork(application.unitOfWorkManager(), () -> {
+        return application.unitOfWorkExecutor().execute(() -> {
             Optional<UserTaskInstance> userTaskInstance = application.get(UserTasks.class).instances().findById(taskId);
             if (userTaskInstance.isEmpty()) {
                 return Optional.empty();
@@ -256,7 +255,7 @@ public class UserTaskServiceImpl implements UserTaskService {
 
     @Override
     public Optional<Attachment> updateAttachment(String taskId, Attachment attachment, IdentityProvider identity) {
-        return UnitOfWorkExecutor.executeInUnitOfWork(application.unitOfWorkManager(), () -> {
+        return application.unitOfWorkExecutor().execute(() -> {
             Optional<UserTaskInstance> userTaskInstance = application.get(UserTasks.class).instances().findById(taskId);
             if (userTaskInstance.isEmpty()) {
                 return Optional.empty();
@@ -271,7 +270,7 @@ public class UserTaskServiceImpl implements UserTaskService {
 
     @Override
     public Optional<Attachment> removeAttachment(String taskId, String attachmentId, IdentityProvider identity) {
-        return UnitOfWorkExecutor.executeInUnitOfWork(application.unitOfWorkManager(), () -> {
+        return application.unitOfWorkExecutor().execute(() -> {
             Optional<UserTaskInstance> userTaskInstance = application.get(UserTasks.class).instances().findById(taskId);
             if (userTaskInstance.isEmpty()) {
                 return Optional.empty();

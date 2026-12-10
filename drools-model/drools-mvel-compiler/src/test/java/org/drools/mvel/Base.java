@@ -108,7 +108,6 @@ public class Base {
   }
 
   public boolean ord(boolean val, int num) {
-    System.out.println("num: " + num);
     return val;
   }
 

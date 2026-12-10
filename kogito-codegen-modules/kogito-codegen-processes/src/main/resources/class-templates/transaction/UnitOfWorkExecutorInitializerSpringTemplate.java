@@ -19,14 +19,22 @@
 
 import jakarta.annotation.PostConstruct;
 import org.springframework.stereotype.Component;
-import org.kie.kogito.services.uow.UnitOfWorkExecutor;
-import org.kie.kogito.services.uow.TransactionAwareUnitOfWorkExecutor;
 
+/**
+ * Registers the application's unit of work executor in the deprecated static facade, for callers still using it.
+ */
 @Component
 public class UnitOfWorkExecutorInitializer {
 
+    private final org.kie.kogito.uow.UnitOfWorkExecutor unitOfWorkExecutor;
+
+    public UnitOfWorkExecutorInitializer(org.kie.kogito.uow.UnitOfWorkExecutor unitOfWorkExecutor) {
+        this.unitOfWorkExecutor = unitOfWorkExecutor;
+    }
+
     @PostConstruct
+    @SuppressWarnings("removal")
     void init() {
-        UnitOfWorkExecutor.set(new TransactionAwareUnitOfWorkExecutor());
+        org.kie.kogito.services.uow.UnitOfWorkExecutor.set(unitOfWorkExecutor);
     }
 }

@@ -21,15 +21,8 @@ package org.drools.commands.runtime.process;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlAttribute;
-import jakarta.xml.bind.annotation.XmlElement;
-import jakarta.xml.bind.annotation.XmlElementWrapper;
-import jakarta.xml.bind.annotation.adapters.XmlJavaTypeAdapter;
 
 import org.drools.commands.IdentifiableResult;
-import org.drools.commands.jaxb.JaxbMapAdapter;
 import org.kie.api.command.ExecutableCommand;
 import org.kie.api.runtime.Context;
 import org.kie.api.runtime.ExecutionResults;
@@ -37,30 +30,16 @@ import org.kie.api.runtime.KieSession;
 import org.kie.api.runtime.process.ProcessInstance;
 import org.kie.internal.command.CorrelationKeyCommand;
 import org.kie.internal.command.RegistryContext;
-import org.kie.internal.jaxb.CorrelationKeyXmlAdapter;
 import org.kie.internal.process.CorrelationAwareProcessRuntime;
 import org.kie.internal.process.CorrelationKey;
-
-@XmlAccessorType(XmlAccessType.NONE)
 public class CreateCorrelatedProcessInstanceCommand implements ExecutableCommand<ProcessInstance>, IdentifiableResult, CorrelationKeyCommand {
 
     /** Generated serial version UID */
     private static final long serialVersionUID = -7810538827527530319L;
-
-    @XmlAttribute(required = true)
     private String processId;
-    
-    @XmlElement(name = "correlation-key", required = true)
-    @XmlJavaTypeAdapter(value = CorrelationKeyXmlAdapter.class)
     private CorrelationKey correlationKey;
-
-    @XmlJavaTypeAdapter(JaxbMapAdapter.class)
-    @XmlElement(name="parameter")
     private Map<String, Object> parameters = new HashMap<>();
-
-    @XmlElementWrapper(name="data")
     private List<Object> data = null;
-    @XmlAttribute(name="out-identifier")
     private String outIdentifier;
 
     public CreateCorrelatedProcessInstanceCommand() {

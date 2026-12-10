@@ -20,10 +20,6 @@ package org.drools.commands.runtime.process;
 
 import java.util.ArrayList;
 import java.util.List;
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlAttribute;
-import jakarta.xml.bind.annotation.XmlRootElement;
 
 import org.kie.api.command.ExecutableCommand;
 import org.kie.api.definition.process.Process;
@@ -31,14 +27,9 @@ import org.kie.api.runtime.Context;
 import org.kie.api.runtime.ExecutionResults;
 import org.kie.api.runtime.KieSession;
 import org.kie.internal.command.RegistryContext;
-
-@XmlRootElement
-@XmlAccessorType(XmlAccessType.NONE)
 public class GetProcessIdsCommand
     implements
     ExecutableCommand<List<String>> {
-
-    @XmlAttribute(name="out-identifier")
     private String outIdentifier;
 
     public String getOutIdentifier() {

@@ -21,7 +21,9 @@ package org.kie.kogito.jobs.embedded;
 import org.kie.kogito.Application;
 import org.kie.kogito.Config;
 import org.kie.kogito.KogitoEngine;
+import org.kie.kogito.services.uow.DefaultUnitOfWorkExecutor;
 import org.kie.kogito.uow.UnitOfWork;
+import org.kie.kogito.uow.UnitOfWorkExecutor;
 import org.kie.kogito.uow.UnitOfWorkManager;
 import org.mockito.Mockito;
 
@@ -45,6 +47,11 @@ public class TestApplication implements Application {
         UnitOfWorkManager uowm = Mockito.mock(UnitOfWorkManager.class);
         Mockito.when(uowm.newUnitOfWork()).thenReturn(Mockito.mock(UnitOfWork.class));
         return uowm;
+    }
+
+    @Override
+    public UnitOfWorkExecutor unitOfWorkExecutor() {
+        return new DefaultUnitOfWorkExecutor(unitOfWorkManager());
     }
 
 }

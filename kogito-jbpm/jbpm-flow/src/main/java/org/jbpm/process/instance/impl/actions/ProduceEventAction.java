@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 import org.drools.core.common.InternalKnowledgeRuntime;
+import org.jbpm.process.core.datatype.impl.coverter.CloneHelper;
 import org.jbpm.process.instance.InternalProcessRuntime;
 import org.jbpm.process.instance.impl.Action;
 import org.jbpm.workflow.core.impl.NodeIoHelper;
@@ -32,8 +33,13 @@ import org.kie.kogito.event.impl.MessageProducer;
 import org.kie.kogito.event.impl.MessageProducerWithContext;
 import org.kie.kogito.internal.process.runtime.KogitoProcessContext;
 import org.kie.kogito.internal.process.runtime.KogitoProcessInstance;
+import org.kie.kogito.jackson.utils.ObjectMapperFactory;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class ProduceEventAction<T> implements Action, Serializable {
+
+    private static final Logger logger = LoggerFactory.getLogger(ProduceEventAction.class);
 
     private static final long serialVersionUID = 1L;
 
@@ -56,7 +62,7 @@ public class ProduceEventAction<T> implements Action, Serializable {
         InternalProcessRuntime process = (InternalProcessRuntime) runtime.getProcessRuntime();
         process.getProcessEventSupport().fireOnMessage(pi, context.getNodeInstance(), runtime, triggerName, object);
         final MessageProducer<T> producer = supplier.get();
-        final T obj = getObject(object, context);
+        final T obj = getObject(copy(object), context);
         if (producer instanceof MessageProducerWithContext) {
             ((MessageProducerWithContext<T>) producer).produce(pi, obj, getContextAttrs(object, context));
         } else {
@@ -70,5 +76,26 @@ public class ProduceEventAction<T> implements Action, Serializable {
 
     protected T getObject(Object object, KogitoProcessContext context) {
         return (T) object;
+    }
+
+    /**
+     * The message is emitted asynchronously (for example after the transaction commits), so it must not hold
+     * a reference to the process variable, which might be modified by subsequent nodes. A copy is produced
+     * using the registered cloners and, if the type is not cloneable, a Jackson round trip.
+     */
+    static Object copy(Object object) {
+        if (object == null || object instanceof CharSequence || object instanceof Number || object instanceof Boolean || object instanceof Enum) {
+            return object;
+        }
+        Object copy = CloneHelper.get().clone(object);
+        if (copy != object) {
+            return copy;
+        }
+        try {
+            return ObjectMapperFactory.get().convertValue(object, object.getClass());
+        } catch (IllegalArgumentException e) {
+            logger.warn("Cannot copy message payload of type {}, the original instance will be used. {}", object.getClass(), e.getMessage());
+            return object;
+        }
     }
 }

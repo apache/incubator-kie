@@ -73,7 +73,6 @@ public class AnnotatedClassPostProcessor {
     public List<Resource> generate() {
         return annotatedUnits.stream().map(UnitGenerator::new).map(g -> {
             String source = g.generate();
-            System.out.println(source);
             ByteArrayResource r = new ByteArrayResource(source.getBytes(StandardCharsets.UTF_8));
             r.setSourcePath(g.unitClass.getPackageDeclaration().get().getNameAsString().replace('.', '/') + '/' + g.fileName());
             r.setResourceType(ResourceType.DRL);

@@ -18,35 +18,17 @@
  */
 package org.drools.commands.runtime;
 
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlAttribute;
-import jakarta.xml.bind.annotation.XmlElement;
-import jakarta.xml.bind.annotation.XmlRootElement;
-import jakarta.xml.bind.annotation.adapters.XmlJavaTypeAdapter;
-
 import org.drools.commands.IdentifiableResult;
-import org.drools.commands.jaxb.JaxbUnknownAdapter;
 import org.kie.api.command.ExecutableCommand;
 import org.kie.api.runtime.Context;
 import org.kie.api.runtime.ExecutionResults;
 import org.kie.api.runtime.KieSession;
 import org.kie.internal.command.RegistryContext;
-
-@XmlRootElement
-@XmlAccessorType(XmlAccessType.NONE)
 public class SetGlobalCommand
     implements
     ExecutableCommand<Object>, IdentifiableResult {
-
-    @XmlAttribute(required=true)
     private String  identifier;
-
-    @XmlElement
-    @XmlJavaTypeAdapter(JaxbUnknownAdapter.class)
     private Object  object;
-
-    @XmlAttribute(name="out-identifier")
     private String  outIdentifier;
 
     public SetGlobalCommand() {

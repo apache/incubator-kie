@@ -35,6 +35,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.jbpm.bpmn2.activity.BoundarySignalEventOnTaskWithTransformationModel;
 import org.jbpm.bpmn2.activity.BoundarySignalEventOnTaskWithTransformationProcess;
+import org.jbpm.bpmn2.event.BoundarySignalAndTimerOnUserTaskModel;
+import org.jbpm.bpmn2.event.BoundarySignalAndTimerOnUserTaskProcess;
 import org.jbpm.bpmn2.event.BoundarySignalWithNameEventOnTaskModel;
 import org.jbpm.bpmn2.event.BoundarySignalWithNameEventOnTaskProcess;
 import org.jbpm.bpmn2.event.BoundaryTimerCycleCronModel;
@@ -112,7 +114,6 @@ import org.jbpm.test.utils.EventTrackerProcessListener;
 import org.jbpm.test.utils.ProcessTestHelper;
 import org.jbpm.workflow.instance.WorkflowProcessInstance;
 import org.jbpm.workflow.instance.impl.WorkflowProcessInstanceImpl;
-import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -136,10 +137,8 @@ import org.kie.kogito.process.WorkItem;
 import org.kie.kogito.process.impl.AbstractProcessInstance;
 import org.kie.kogito.process.workitems.impl.DefaultKogitoWorkItemHandler;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatIterable;
+import static org.assertj.core.api.Assertions.*;
 import static org.jbpm.workflow.instance.node.TimerNodeInstance.TIMER_TRIGGERED_EVENT;
-import static org.junit.jupiter.api.Assertions.*;
 
 public class IntermediateEventTest extends JbpmBpmn2TestCase {
 
@@ -645,7 +644,7 @@ public class IntermediateEventTest extends JbpmBpmn2TestCase {
         org.kie.kogito.process.ProcessInstance<EventBasedSplit5Model> instance = processDefinition.createInstance(model);
         instance.start();
         assertThat(instance.status()).isEqualTo(org.kie.kogito.process.ProcessInstance.STATE_ACTIVE);
-        Assertions.assertNull(instance.variables().getX());
+        assertThat(instance.variables().getX()).isNull();
 
         receiveTaskHandler.getWorkItemId().stream().findFirst().ifPresent(id -> instance.completeWorkItem(id, Map.of("Message", "YesValue")));
         assertThat(instance.status()).isEqualTo(ProcessInstance.STATE_COMPLETED);
@@ -656,7 +655,7 @@ public class IntermediateEventTest extends JbpmBpmn2TestCase {
         org.kie.kogito.process.ProcessInstance<EventBasedSplit5Model> instance2 = processDefinition.createInstance(model);
         instance2.start();
         assertThat(instance2.status()).isEqualTo(org.kie.kogito.process.ProcessInstance.STATE_ACTIVE);
-        Assertions.assertNull(instance2.variables().getX());
+        assertThat(instance2.variables().getX()).isNull();
 
         receiveTaskHandler.getWorkItemId().stream().findFirst().ifPresent(id -> instance2.completeWorkItem(id, Map.of("Message", "NoValue")));
         assertThat(instance2.status()).isEqualTo(ProcessInstance.STATE_COMPLETED);
@@ -1013,8 +1012,8 @@ public class IntermediateEventTest extends JbpmBpmn2TestCase {
         assertThat(instance.status()).isEqualTo(org.kie.kogito.process.ProcessInstance.STATE_COMPLETED);
         List<String> trackedNodes = nodeTriggeredProcessEventListener.tracked().stream()
                 .map(node -> node.getNodeInstance().getNodeName()).toList();
-        assertTrue(trackedNodes.containsAll(List.of("start", "User Task 1", "end", "Sub Process 1", "start-sub",
-                "Script Task 1", "end-sub")));
+        assertThat(trackedNodes.containsAll(List.of("start", "User Task 1", "end", "Sub Process 1", "start-sub",
+                "Script Task 1", "end-sub"))).isTrue();
     }
 
     @Test
@@ -1050,8 +1049,8 @@ public class IntermediateEventTest extends JbpmBpmn2TestCase {
         assertThat(instance.status()).isEqualTo(org.kie.kogito.process.ProcessInstance.STATE_COMPLETED);
         List<String> trackedNodes = nodeTriggeredProcessEventListener.tracked().stream()
                 .map(node -> node.getNodeInstance().getNodeName()).toList();
-        assertTrue(trackedNodes.containsAll(List.of("start", "User Task 1", "end", "Sub Process 1", "start-sub",
-                "Script Task 1", "end-sub")));
+        assertThat(trackedNodes.containsAll(List.of("start", "User Task 1", "end", "Sub Process 1", "start-sub",
+                "Script Task 1", "end-sub"))).isTrue();
     }
 
     @Test
@@ -3043,6 +3042,83 @@ public class IntermediateEventTest extends JbpmBpmn2TestCase {
         assertThat(instance.status())
                 .as("Process must complete after the matching correlation key")
                 .isEqualTo(ProcessInstance.STATE_COMPLETED);
+    }
+
+    @Test
+    public void testSignalAndTimerBoundaryEventsOnUserTaskEvents() {
+        Application app = ProcessTestHelper.newApplication();
+        ProcessTestHelper.registerHandler(app, "Human Task", new TestWorkItemHandler());
+
+        org.kie.kogito.process.Process<BoundarySignalAndTimerOnUserTaskModel> definition = BoundarySignalAndTimerOnUserTaskProcess
+                .newProcess(app);
+        ProcessInstance<BoundarySignalAndTimerOnUserTaskModel> instance = definition
+                .createInstance(definition.createModel());
+        instance.start();
+
+        Set<EventDescription<?>> eventDescriptions = instance.events();
+        assertThat(eventDescriptions).filteredOn("eventType", "signal").hasSize(1).extracting("event")
+                .containsExactly("MySignal");
+        assertThat(eventDescriptions).filteredOn("eventType", "timer").hasSize(1).extracting("event")
+                .containsExactly(TIMER_TRIGGERED_EVENT);
+        assertThat(eventDescriptions).filteredOn("eventType", "timer").extracting("properties", Map.class)
+                .anyMatch(m -> m.containsKey("TimerID") && m.containsKey("Delay"));
+        assertThat(eventDescriptions).filteredOn("eventType", "signal").extracting("properties", Map.class)
+                .noneMatch(m -> m.containsKey("TimerID"));
+    }
+
+    @Test
+    public void testSignalBoundaryEventOnUserTaskWithTimerBoundaryEvent() {
+        Application app = ProcessTestHelper.newApplication();
+        NodeLeftCountDownProcessEventListener signalListener = new NodeLeftCountDownProcessEventListener(
+                "Signal received", 1);
+        ProcessTestHelper.registerProcessEventListener(app, signalListener);
+        ProcessTestHelper.registerHandler(app, "Human Task", new TestWorkItemHandler());
+
+        org.kie.kogito.process.Process<BoundarySignalAndTimerOnUserTaskModel> definition = BoundarySignalAndTimerOnUserTaskProcess
+                .newProcess(app);
+        ProcessInstance<BoundarySignalAndTimerOnUserTaskModel> instance = definition
+                .createInstance(definition.createModel());
+        instance.start();
+
+        instance.send(SignalFactory.of("MySignal", "value"));
+        signalListener.waitTillCompleted();
+        assertThat(instance.status()).isEqualTo(ProcessInstance.STATE_COMPLETED);
+    }
+
+    @Test
+    public void testTimerBoundaryEventOnUserTaskWithSignalBoundaryEventStillFires() {
+        Application app = ProcessTestHelper.newApplication();
+        ProcessCompletedCountDownProcessEventListener countDownListener = new ProcessCompletedCountDownProcessEventListener(
+                1);
+        ProcessTestHelper.registerProcessEventListener(app, countDownListener);
+        ProcessTestHelper.registerHandler(app, "Human Task", new TestWorkItemHandler());
+
+        org.kie.kogito.process.Process<BoundarySignalAndTimerOnUserTaskModel> definition = BoundarySignalAndTimerOnUserTaskProcess
+                .newProcess(app);
+        ProcessInstance<BoundarySignalAndTimerOnUserTaskModel> instance = definition
+                .createInstance(definition.createModel());
+        instance.start();
+
+        countDownListener.waitTillCompleted();
+        assertThat(ProcessTestHelper.findRemovedInstance(app, instance.id()))
+                .isPresent().get().extracting(WorkflowProcessInstance::getState)
+                .isEqualTo(ProcessInstance.STATE_COMPLETED);
+    }
+
+    @Test
+    public void testUserTaskWithSignalAndTimerBoundaryEventsCanBeCompleted() {
+        Application app = ProcessTestHelper.newApplication();
+        TestWorkItemHandler handler = new TestWorkItemHandler();
+        ProcessTestHelper.registerHandler(app, "Human Task", handler);
+
+        org.kie.kogito.process.Process<BoundarySignalAndTimerOnUserTaskModel> definition = BoundarySignalAndTimerOnUserTaskProcess
+                .newProcess(app);
+        ProcessInstance<BoundarySignalAndTimerOnUserTaskModel> instance = definition
+                .createInstance(definition.createModel());
+        instance.start();
+
+        instance.completeWorkItem(handler.getWorkItem().getStringId(), null);
+        assertThat(instance.status()).isEqualTo(ProcessInstance.STATE_COMPLETED);
     }
 
 }

@@ -34,8 +34,12 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.kie.api.runtime.KieSession;
 import org.kie.api.runtime.rule.FactHandle;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class ConcurrentInsertionsToSubnetworksTest extends AbstractConcurrentInsertionsTest {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ConcurrentInsertionsToSubnetworksTest.class);
 
     public static Stream<Arguments> parameters() {
         List<String[]> drlParams = Arrays.asList(
@@ -203,7 +207,7 @@ public class ConcurrentInsertionsToSubnetworksTest extends AbstractConcurrentIns
                 }
                 return true;
             } catch (final Exception e) {
-                e.printStackTrace();
+                LOG.error("Concurrent insertion failed", e);
                 return false;
             } finally {
                 if (disposeSession) {

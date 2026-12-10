@@ -173,8 +173,7 @@ public class JtaTransactionManagerTest {
             tx.commit();
         }
         catch( Exception e ) { 
-            e.printStackTrace();
-            fail( "No exception should have been thrown: " + e.getMessage() );
+            fail( "No exception should have been thrown: " + e.getMessage(), e );
         }           
     }
 

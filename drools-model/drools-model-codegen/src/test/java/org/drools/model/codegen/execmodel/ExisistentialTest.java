@@ -361,13 +361,11 @@ public class ExisistentialTest extends BaseModelTest {
         ((RuleEventManager) ksession).addEventListener(new RuleEventListener() {
             @Override
             public void onAfterMatchFire(Match match) {
-                System.out.println("Fired " + match.getObjects());
                 matchCount.incrementAndGet();
             }
 
             @Override
             public void onDeleteMatch(Match match) {
-                System.out.println("Deleted " + match.getObjects());
                 matchCount.decrementAndGet();
             }
 

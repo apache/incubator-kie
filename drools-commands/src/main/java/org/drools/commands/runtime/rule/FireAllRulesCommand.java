@@ -18,34 +18,16 @@
  */
 package org.drools.commands.runtime.rule;
 
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlAnyElement;
-import jakarta.xml.bind.annotation.XmlAttribute;
-import jakarta.xml.bind.annotation.XmlRootElement;
-import jakarta.xml.bind.annotation.adapters.XmlJavaTypeAdapter;
-
 import org.drools.commands.IdentifiableResult;
-import org.drools.commands.jaxb.JaxbUnknownAdapter;
 import org.kie.api.command.ExecutableCommand;
 import org.kie.api.runtime.Context;
 import org.kie.api.runtime.ExecutionResults;
 import org.kie.api.runtime.KieSession;
 import org.kie.api.runtime.rule.AgendaFilter;
 import org.kie.internal.command.RegistryContext;
-
-@XmlRootElement
-@XmlAccessorType(XmlAccessType.NONE)
 public class FireAllRulesCommand implements ExecutableCommand<Integer>, IdentifiableResult {
-
-    @XmlAttribute
     private int          max          = -1;
-
-    @XmlJavaTypeAdapter(JaxbUnknownAdapter.class)
-    @XmlAnyElement(lax = true)
     private AgendaFilter agendaFilter = null;
-
-    @XmlAttribute(name="out-identifier")
     private String       outIdentifier;
 
     public FireAllRulesCommand() {

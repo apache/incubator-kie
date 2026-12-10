@@ -323,8 +323,6 @@ public class MVELConsequenceBuilderTest {
 
         String s = DebugTools.decompile( compiledExpression );
 
-        System.out.println( "s " + s );
-
         int fromIndex = 0;
         int count = 0;
         while ( (fromIndex = s.indexOf( "DEBUG_SYMBOL",

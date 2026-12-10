@@ -22,29 +22,18 @@ import java.io.Serializable;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlAttribute;
-import jakarta.xml.bind.annotation.XmlRootElement;
-
 import org.kie.api.runtime.rule.AgendaFilter;
 import org.kie.api.runtime.rule.Match;
 
 /**
  * Filters activations based on a specified regular expression.
  */
-@XmlRootElement(name="rule-name-matches-agenda-filter")
-@XmlAccessorType(XmlAccessType.NONE)
 public class RuleNameMatchesAgendaFilter
     implements
     AgendaFilter, Serializable {
-
-    @XmlAttribute
     private String regexp;
 
     private Pattern pattern;
-
-    @XmlAttribute
     private boolean accept;
 
     public RuleNameMatchesAgendaFilter() {

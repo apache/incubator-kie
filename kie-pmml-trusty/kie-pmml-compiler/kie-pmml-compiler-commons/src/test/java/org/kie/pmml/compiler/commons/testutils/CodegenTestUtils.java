@@ -179,7 +179,7 @@ public class CodegenTestUtils {
                                                                                                                 if (e.getMessage() != null && !e.getMessage().isEmpty()) {
                                                                                                                     LOGGER.error(e.getMessage());
                                                                                                                 } else {
-                                                                                                                    e.printStackTrace();
+                                                                                                                    LOGGER.error("Assertion failed", e);
                                                                                                                 }
                                                                                                                 errors.add(e);
                                                                                                             }
@@ -199,7 +199,7 @@ public class CodegenTestUtils {
                 if (e.getMessage() != null && !e.getMessage().isEmpty()) {
                     LOGGER.error(e.getMessage());
                 } else {
-                    e.printStackTrace();
+                    LOGGER.error("Assertion failed", e);
                 }
                 errors.add(e);
             }

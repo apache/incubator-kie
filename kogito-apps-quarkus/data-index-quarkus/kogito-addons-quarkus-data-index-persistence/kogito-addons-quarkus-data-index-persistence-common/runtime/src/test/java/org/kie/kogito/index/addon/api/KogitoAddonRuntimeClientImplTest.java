@@ -67,7 +67,7 @@ import io.vertx.ext.web.client.WebClientOptions;
 import static java.lang.String.format;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.AssertionsForClassTypes.assertThatExceptionOfType;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -139,7 +139,9 @@ public class KogitoAddonRuntimeClientImplTest {
         lenient().when(processInstance.updateVariables(any())).then(AdditionalAnswers.returnsFirstArg());
         lenient().when(error.failedNodeId()).thenReturn(NODE_ID_ERROR);
         lenient().when(error.errorMessage()).thenReturn("Test error message");
-        lenient().when(application.unitOfWorkManager()).thenReturn(new DefaultUnitOfWorkManager(new CollectingUnitOfWorkFactory()));
+        DefaultUnitOfWorkManager unitOfWorkManager = new DefaultUnitOfWorkManager(new CollectingUnitOfWorkFactory());
+        lenient().when(application.unitOfWorkManager()).thenReturn(unitOfWorkManager);
+        lenient().when(application.unitOfWorkExecutor()).thenReturn(new org.kie.kogito.services.uow.DefaultUnitOfWorkExecutor(unitOfWorkManager));
 
         client = spy(new KogitoAddonRuntimeClient(Optional.empty(), authTokenReader, Vertx.vertx(), List.of(processSvgService), List.of(sourceFilesProvider), List.of(processes), List.of(application),
                 ManagedExecutor.builder().build()));
@@ -272,8 +274,7 @@ public class KogitoAddonRuntimeClientImplTest {
     void testAbortProcessInstanceError() {
         ProcessInstance pI = createProcessInstance(PROCESS_INSTANCE_ID, ACTIVE);
         mockProcessInstanceStatusError().abort();
-        assertThrows(ProcessInstanceExecutionException.class,
-                () -> client.abortProcessInstance(SERVICE_URL, pI));
+        assertThatExceptionOfType(ProcessInstanceExecutionException.class).isThrownBy(() -> client.abortProcessInstance(SERVICE_URL, pI));
         verify(processInstance, times(1)).error();
         verify(processInstance, times(1)).abort();
     }
@@ -381,7 +382,7 @@ public class KogitoAddonRuntimeClientImplTest {
         WebClientOptions webClientOptions = client.getWebClientToURLOptions(dataIndexUrl);
         assertThat(webClientOptions.getDefaultPort()).isEqualTo(80);
         assertThat(webClientOptions.getDefaultHost()).isEqualTo("service.com");
-        assertFalse(webClientOptions.isSsl());
+        assertThat(webClientOptions.isSsl()).isFalse();
     }
 
     @Test
@@ -390,7 +391,7 @@ public class KogitoAddonRuntimeClientImplTest {
         WebClientOptions webClientOptions = client.getWebClientToURLOptions(dataIndexurl);
         assertThat(webClientOptions.getDefaultPort()).isEqualTo(443);
         assertThat(webClientOptions.getDefaultHost()).isEqualTo("service.com");
-        assertTrue(webClientOptions.isSsl());
+        assertThat(webClientOptions.isSsl()).isTrue();
     }
 
     @Test
@@ -428,9 +429,8 @@ public class KogitoAddonRuntimeClientImplTest {
 
         ProcessInstance pI = createProcessInstance(PROCESS_INSTANCE_ID, ACTIVE);
 
-        assertThatThrownBy(() -> {
-            client.updateProcessInstanceVariables("http://example.com", pI, mapper.writeValueAsString(originalVariables));
-        }).isInstanceOf(DataIndexServiceException.class).hasMessageContaining("Failure to update the variables");
+        assertThatThrownBy(() -> client.updateProcessInstanceVariables("http://example.com", pI, mapper.writeValueAsString(originalVariables))).isInstanceOf(DataIndexServiceException.class)
+                .hasMessageContaining("Failure to update the variables");
     }
 
     @Test
@@ -445,7 +445,7 @@ public class KogitoAddonRuntimeClientImplTest {
 
         CompletableFuture<String> result = client.updateProcessInstanceVariables("http://service.url", pI, mapper.writeValueAsString(originalVariables));
 
-        assertNotNull(result);
+        assertThat(result).isNotNull();
         verify(processInstance).updateVariables(any());
 
         String updatedVariablesString = result.get();

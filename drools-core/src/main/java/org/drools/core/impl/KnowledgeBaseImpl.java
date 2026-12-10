@@ -140,9 +140,6 @@ public class KnowledgeBaseImpl implements InternalRuleBase {
     private ReteooBuilder reteooBuilder;
 
     private SegmentPrototypeRegistry segmentPrototypeRegistry;
-    
-    // This is just a hack, so spring can find the list of generated classes
-    public List<List<String>> jaxbClasses;
 
     private ReleaseId resolvedReleaseId;
     private String containerId;

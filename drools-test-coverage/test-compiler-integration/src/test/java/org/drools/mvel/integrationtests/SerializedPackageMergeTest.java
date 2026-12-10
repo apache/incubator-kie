@@ -61,8 +61,7 @@ public class SerializedPackageMergeTest {
             // without serialization, it works.
             testRuleExecution( getSession( false ) );
         } catch ( Exception e ) {
-            e.printStackTrace();
-            fail( "Should not have raised any exception. Message: " + e.getMessage() );
+            fail( "Should not have raised any exception. Message: " + e.getMessage(), e );
         }
     }
 
@@ -72,8 +71,7 @@ public class SerializedPackageMergeTest {
             // with serialized packages, NullPointerException
             testRuleExecution( getSession( true ) );
         } catch ( Exception e ) {
-            e.printStackTrace();
-            fail( "Should not have raised any exception. Message: " + e.getMessage() );
+            fail( "Should not have raised any exception. Message: " + e.getMessage(), e );
         }
     }
 

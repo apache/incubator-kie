@@ -18,8 +18,6 @@
  */
 package org.drools.commands.runtime.rule;
 
-import jakarta.xml.bind.annotation.XmlAttribute;
-
 import org.drools.core.common.InternalFactHandle;
 import org.kie.api.command.ExecutableCommand;
 import org.kie.api.runtime.Context;
@@ -34,8 +32,6 @@ public class GetFactHandleCommand
 
     private Object object;
     private boolean disconnected;
-
-    @XmlAttribute(name="out-identifier")
     private String outIdentifier;
     
     public GetFactHandleCommand() {

@@ -63,11 +63,11 @@ public class Quartz601Test {
     }
     @Test
     public void testAmbiguous() {
-          System.err.println( assertParsesForField("0 0 14-6 ? * FRI-MON", 2) );
-          System.err.println( assertParsesForField("0 0 14-6 ? * FRI-MON", 5) );
+          assertParsesForField("0 0 14-6 ? * FRI-MON", 2);
+          assertParsesForField("0 0 14-6 ? * FRI-MON", 5);
 
-          System.err.println( assertParsesForField("55-3 56-2 6 ? * FRI", 0) );
-          System.err.println( assertParsesForField("55-3 56-2 6 ? * FRI", 1) );
+          assertParsesForField("55-3 56-2 6 ? * FRI", 0);
+          assertParsesForField("55-3 56-2 6 ? * FRI", 1);
     }
 
     private Set assertParsesForField(String expression, int constant) {

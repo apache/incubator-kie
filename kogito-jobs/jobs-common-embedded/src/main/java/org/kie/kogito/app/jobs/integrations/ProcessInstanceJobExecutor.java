@@ -24,20 +24,19 @@ import org.kie.kogito.jobs.descriptors.ProcessInstanceJobDescription;
 import org.kie.kogito.jobs.service.model.JobDetails;
 import org.kie.kogito.process.Processes;
 import org.kie.kogito.process.SignalFactory;
-import org.kie.kogito.services.uow.UnitOfWorkExecutor;
 import org.kie.kogito.timer.TimerInstance;
 import org.kie.kogito.timer.impl.SimpleTimerTrigger;
-import org.kie.kogito.uow.UnitOfWorkManager;
+import org.kie.kogito.uow.UnitOfWorkExecutor;
 
 public class ProcessInstanceJobExecutor implements JobExecutor {
     public static final String SIGNAL = "timerTriggered";
 
     private final Processes processes;
-    private final UnitOfWorkManager uom;
+    private final UnitOfWorkExecutor executor;
 
-    public ProcessInstanceJobExecutor(Processes processes, UnitOfWorkManager unitOfWorkManager) {
+    public ProcessInstanceJobExecutor(Processes processes, UnitOfWorkExecutor executor) {
         this.processes = processes;
-        this.uom = unitOfWorkManager;
+        this.executor = executor;
     }
 
     @Override
@@ -50,7 +49,7 @@ public class ProcessInstanceJobExecutor implements JobExecutor {
     public void execute(JobDetails jobDetails) {
         ProcessInstanceJobDescription processJobDescription = (ProcessInstanceJobDescription) JobDetailsHelper.extractJobDescription(jobDetails);
 
-        UnitOfWorkExecutor.executeInUnitOfWork(uom, () -> {
+        executor.execute(() -> {
             processes.processByProcessInstanceId(processJobDescription.processInstanceId()).ifPresent(processes -> {
                 processes.instances().findById(processJobDescription.processInstanceId()).ifPresent(pi -> {
                     SimpleTimerTrigger timerTrigger = (SimpleTimerTrigger) jobDetails.getTrigger();

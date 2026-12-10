@@ -18,29 +18,16 @@
  */
 package org.drools.commands.runtime.rule;
 
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlAttribute;
-import jakarta.xml.bind.annotation.adapters.XmlJavaTypeAdapter;
-
 import org.drools.util.StringUtils;
-import org.drools.commands.jaxb.JaxbUnknownAdapter;
 import org.kie.api.command.ExecutableCommand;
 import org.kie.api.runtime.Context;
 import org.kie.api.runtime.KieSession;
 import org.kie.api.runtime.rule.EntryPoint;
 import org.kie.api.runtime.rule.FactHandle;
 import org.kie.internal.command.RegistryContext;
-
-@XmlAccessorType(XmlAccessType.NONE)
 public class DeleteObjectCommand
         implements ExecutableCommand<Void> {
-
-    @XmlAttribute(name="object")
-    @XmlJavaTypeAdapter(JaxbUnknownAdapter.class)
     private Object object;
-
-    @XmlAttribute(name="entry-point")
     private String entryPoint = "DEFAULT";
 
     public DeleteObjectCommand() {

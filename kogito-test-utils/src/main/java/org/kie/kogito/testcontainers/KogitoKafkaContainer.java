@@ -48,7 +48,8 @@ public class KogitoKafkaContainer extends KogitoGenericContainer<KogitoKafkaCont
         withCreateContainerCmdModifier(cmd -> cmd.withEntrypoint("sh"));
         withCommand("-c", "while [ ! -f " + STARTER_SCRIPT + " ]; do sleep 0.1; done; " + STARTER_SCRIPT);
         withNetworkAliases("kafka");
-        waitingFor(Wait.forLogMessage(".*Started Kafka API server.*", 1).withStartupTimeout(Constants.CONTAINER_START_TIMEOUT));
+        // Redpanda only logs "Started Kafka API server" at INFO, which is turned off below, so wait for the port
+        waitingFor(Wait.forListeningPorts(KAFKA_PORT).withStartupTimeout(Constants.CONTAINER_START_TIMEOUT));
     }
 
     @Override
@@ -63,6 +64,8 @@ public class KogitoKafkaContainer extends KogitoGenericContainer<KogitoKafkaCont
         command += "--advertise-kafka-addr PLAINTEXT://kafka:29092,OUTSIDE://" + getHost() + ":" + getMappedPort(KAFKA_PORT) + " ";
         command += "--set redpanda.enable_idempotence=true ";
         command += "--set redpanda.enable_transactions=true ";
+        // Without this Redpanda logs about 250 lines of configuration and many INFO lines on every start
+        command += "--default-log-level=warn ";
 
         copyFileToContainer(Transferable.of(command.getBytes(StandardCharsets.UTF_8), 0777), STARTER_SCRIPT);
     }

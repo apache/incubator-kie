@@ -19,16 +19,22 @@
 
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import io.quarkus.runtime.Startup;
-import org.kie.kogito.services.uow.UnitOfWorkExecutor;
-import org.kie.kogito.services.uow.TransactionAwareUnitOfWorkExecutor;
 
+/**
+ * Registers the application's unit of work executor in the deprecated static facade, for callers still using it.
+ */
 @Startup
 @ApplicationScoped
 public class UnitOfWorkExecutorInitializer {
 
+    @Inject
+    org.kie.kogito.uow.UnitOfWorkExecutor unitOfWorkExecutor;
+
     @PostConstruct
+    @SuppressWarnings("removal")
     void init() {
-        UnitOfWorkExecutor.set(new TransactionAwareUnitOfWorkExecutor());
+        org.kie.kogito.services.uow.UnitOfWorkExecutor.set(unitOfWorkExecutor);
     }
 }

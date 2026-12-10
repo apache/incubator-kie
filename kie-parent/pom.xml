@@ -56,6 +56,9 @@
     <java.module.name/>
     <latestReleasedVersionFromThisBranch>notYetReleased</latestReleasedVersionFromThisBranch>
     <maven.build.timestamp.format>yyyyMMddHHmm</maven.build.timestamp.format>
+    <maven.compiler.release>17</maven.compiler.release>
+    <!-- Javadoc is disabled by default; modules that publish a javadoc jar must set this property to false. -->
+    <maven.javadoc.skip>true</maven.javadoc.skip>
     <maven.compiler.source>17</maven.compiler.source>
     <maven.compiler.target>17</maven.compiler.target>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -79,7 +82,7 @@
     <version.apache.commons.commons-compress>1.28.0</version.apache.commons.commons-compress>
     <version.archunit.junit5>1.4.0</version.archunit.junit5>
     <!-- plugin used to enforce architectural constraints -->
-    <version.archunit.maven.plugin>4.0.2</version.archunit.maven.plugin>
+    <version.archunit.maven.plugin>5.0.0</version.archunit.maven.plugin>
     <version.artifact.transfer>0.9.1</version.artifact.transfer>
     <version.asciidoctor-maven-plugin>2.0.0-RC.1</version.asciidoctor-maven-plugin>
     <version.at.yawk.lz4.java>1.11.4</version.at.yawk.lz4.java>
@@ -107,7 +110,7 @@
     <version.com.github.victools>4.37.0</version.com.github.victools>
     <version.com.google.collections>1.0</version.com.google.collections>
     <version.com.google.gson>2.13.2</version.com.google.gson>
-    <version.com.google.guava>33.7.2-jre</version.com.google.guava>
+    <version.com.google.guava>33.8.0-jre</version.com.google.guava>
     <version.com.google.protobuf>3.25.5</version.com.google.protobuf>
     <version.com.graphql-java>25.0</version.com.graphql-java>
     <version.com.graphql-java-extended-scalars>24.0</version.com.graphql-java-extended-scalars>
@@ -136,12 +139,12 @@
     <version.dependency-plugin>3.6.1</version.dependency-plugin>
     <version.domino-slf4j-logger>1.0.1</version.domino-slf4j-logger>
     <!-- download-maven-plugin used to download arbitrary files at compile time -->
-    <version.download-maven-plugin>2.0.0</version.download-maven-plugin>
+    <version.download-maven-plugin>2.2.0</version.download-maven-plugin>
     <version.enforce-managed-deps-rule>1.3</version.enforce-managed-deps-rule>
     <version.enforce-victims-rule>1.3.4</version.enforce-victims-rule>
     <version.exec-maven-plugin>1.5.0</version.exec-maven-plugin>
     <version.extra-enforcer-rules>1.0</version.extra-enforcer-rules>
-    <version.graalvm>22.0.0.2</version.graalvm>
+    <version.graalvm>25.0.3</version.graalvm>
     <version.gradle>8.11.1</version.gradle>
     <version.guru.nidi>0.18.0</version.guru.nidi>
     <version.illegal-transitive-dependency-check>1.7.4</version.illegal-transitive-dependency-check>
@@ -189,8 +192,8 @@
     <version.jdepend.maven.plugin>2.0</version.jdepend.maven.plugin>
     <!-- DROOLS-7140 Drools 8 enforce JDK and Maven versions as a rule -->
     <version.jdk>${maven.compiler.release}</version.jdk>
-    <!-- JUnit 4 API for legacy test classes that still use org.junit.* annotations.
-         junit-vintage-engine (part of JUnit 6) runs them on the JUnit Platform. -->
+    <!-- JUnit 4 API kept only for fixtures / transitive exclusions that still reference junit:junit.
+         Prefer org.junit.jupiter / version.org.junit for new code. -->
     <version.junit>4.13.2</version.junit>
     <version.lifecycle-mapping>1.0.0</version.lifecycle-mapping>
     <version.maven>${version.org.apache.maven}</version.maven>
@@ -200,7 +203,7 @@
     <version.maven-javadoc-plugin>3.12.0</version.maven-javadoc-plugin>
     <!-- Note: following ones are two different plugins -->
     <version.maven.invoker>3.2.0</version.maven.invoker>
-    <version.maven-invoker-plugin>3.6.1</version.maven-invoker-plugin>
+    <version.maven-invoker-plugin>3.10.1</version.maven-invoker-plugin>
     <version.maven.min>3.8.1</version.maven.min>
     <version.maven.plugin>3.15.1</version.maven.plugin>
     <version.maven.project>2.2.1</version.maven.project>
@@ -261,7 +264,6 @@
     <version.org.glassfish.jaxb>4.0.6</version.org.glassfish.jaxb>
     <!--This needs to be in sync with JUnit-->
     <version.org.hamcrest>3.0</version.org.hamcrest>
-    <version.org.hamcrest.hamcrest-all>1.3</version.org.hamcrest.hamcrest-all>
     <version.org.hibernate>7.1.18.Final</version.org.hibernate>
     <version.org.hsqldb>2.7.1</version.org.hsqldb>
     <version.org.infinispan>16.0.13</version.org.infinispan>
@@ -273,29 +275,28 @@
     <version.org.jboss.logmanager.embedded>1.2.0.Final</version.org.jboss.logmanager.embedded>
     <version.org.jboss.narayana.tomcat>7.2.2.Final</version.org.jboss.narayana.tomcat>
     <version.org.jboss.resteasy>6.2.12.Final</version.org.jboss.resteasy>
-    <version.org.jboss.transaction.spi>8.0.0.Final</version.org.jboss.transaction.spi>
+    <version.org.jboss.transaction.spi>9.0.0.Final</version.org.jboss.transaction.spi>
     <version.org.jboss.weld.weld>3.1.6.Final</version.org.jboss.weld.weld>
     <version.org.jpmml.model>1.6.4</version.org.jpmml.model>
     <version.org.json-unit-assertj>2.9.0</version.org.json-unit-assertj>
     <!-- JUnit 6: single version property for jupiter + platform + vintage artifacts. See version.junit above for the legacy JUnit 4 API. -->
-    <version.org.junit>6.0.3</version.org.junit>
+    <version.org.junit>6.1.3</version.org.junit>
     <version.org.keycloak>26.1.5</version.org.keycloak>
     <version.org.mapstruct>1.5.5.Final</version.org.mapstruct>
-    <version.org.mockito>5.18.0</version.org.mockito>
+    <version.org.mockito>5.25.0</version.org.mockito>
     <version.org.mongo>5.3.1</version.org.mongo>
     <version.org.mozilla.rhino>1.8.1</version.org.mozilla.rhino>
-    <version.org.mvel>2.5.4.Final</version.org.mvel>
+    <version.org.mvel>2.6.0.Final</version.org.mvel>
     <!-- Version of JMH -->
     <version.org.openjdk.jmh>1.21</version.org.openjdk.jmh>
     <version.org.ow2.asm>9.11.1</version.org.ow2.asm>
     <version.org.postgresql>42.7.14</version.org.postgresql>
-    <version.org.powermock>2.0.9</version.org.powermock>
     <version.org.reactivestreams>1.0.4</version.org.reactivestreams>
     <version.org.reflections>0.10.2</version.org.reflections>
     <version.org.rocksdb>7.10.2</version.org.rocksdb>
     <version.org.skyscreamer>1.5.1</version.org.skyscreamer>
     <version.org.slf4j>2.0.17</version.org.slf4j>
-    <version.org.testcontainers>2.0.4</version.org.testcontainers>
+    <version.org.testcontainers>2.0.5</version.org.testcontainers>
     <version.org.testcontainers.junit-jupiter>1.21.4</version.org.testcontainers.junit-jupiter>
     <version.org.testcontainers.postgresql>1.21.4</version.org.testcontainers.postgresql>
     <version.org.w3c.dom>2.3.0-jaxb-1.0.6</version.org.w3c.dom>
@@ -1811,6 +1812,7 @@
         <groupId>org.graalvm.js</groupId>
         <artifactId>js</artifactId>
         <version>${version.graalvm}</version>
+        <type>pom</type>
         <scope>test</scope>
       </dependency>
       <dependency>
@@ -1823,12 +1825,6 @@
         <groupId>org.hamcrest</groupId>
         <artifactId>hamcrest</artifactId>
         <version>${version.org.hamcrest}</version>
-        <scope>test</scope>
-      </dependency>
-      <dependency>
-        <groupId>org.hamcrest</groupId>
-        <artifactId>hamcrest-all</artifactId>
-        <version>${version.org.hamcrest.hamcrest-all}</version>
         <scope>test</scope>
       </dependency>
       <dependency>
@@ -2047,6 +2043,16 @@
         <version>${version.org.junit}</version>
       </dependency>
       <dependency>
+        <groupId>org.junit.platform</groupId>
+        <artifactId>junit-platform-suite-api</artifactId>
+        <version>${version.org.junit}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.junit.platform</groupId>
+        <artifactId>junit-platform-suite-engine</artifactId>
+        <version>${version.org.junit}</version>
+      </dependency>
+      <dependency>
         <groupId>org.junit.vintage</groupId>
         <artifactId>junit-vintage-engine</artifactId>
         <version>${version.org.junit}</version>
@@ -2163,25 +2169,6 @@
         <artifactId>postgresql</artifactId>
         <version>${version.org.postgresql}</version>
         <scope>runtime</scope>
-      </dependency>
-      <dependency>
-        <groupId>org.powermock</groupId>
-        <artifactId>powermock-api-mockito2</artifactId>
-        <version>${version.org.powermock}</version>
-        <exclusions>
-          <!-- mockito-all is ugly uberjar. Users of powermock need to depend on on mockito-core explicitly.
-     Once we upgrade powermock to version that contains https://github.com/jayway/powermock/pull/596, this
-     exclude can be removed, as wel as explit dependencies on mockito-core. -->
-          <exclusion>
-            <groupId>org.mockito</groupId>
-            <artifactId>mockito-all</artifactId>
-          </exclusion>
-        </exclusions>
-      </dependency>
-      <dependency>
-        <groupId>org.powermock</groupId>
-        <artifactId>powermock-module-junit4</artifactId>
-        <version>${version.org.powermock}</version>
       </dependency>
       <dependency>
         <groupId>org.reactivestreams</groupId>
@@ -2428,6 +2415,9 @@
           <version>${version.compiler.plugin}</version>
           <configuration>
             <encoding>UTF-8</encoding>
+            <!-- JDK 23+ no longer runs annotation processors found on the classpath unless asked to.
+                 Required by: drools-reliability-tests (ProtoStream schema), drools-model-codegen (JMH BenchmarkList) -->
+            <proc>full</proc>
           </configuration>
         </plugin>
         <plugin>
@@ -2745,9 +2735,6 @@
             <argLine>-Xmx1024m -Dfile.encoding=UTF-8</argLine>
             <systemPropertyVariables>
               <apple.awt.UIElement>true</apple.awt.UIElement>
-              <org.uberfire.nio.git.daemon.enabled>false</org.uberfire.nio.git.daemon.enabled>
-              <org.uberfire.nio.git.ssh.enabled>false</org.uberfire.nio.git.ssh.enabled>
-              <org.uberfire.sys.repo.monitor.disabled>true</org.uberfire.sys.repo.monitor.disabled>
             </systemPropertyVariables>
           </configuration>
         </plugin>
@@ -3538,6 +3525,16 @@
       <properties>
         <version.archunit.junit5>1.2.0</version.archunit.junit5>
         <version.archunit.maven.plugin>2.9.1</version.archunit.maven.plugin>
+      </properties>
+    </profile>
+    <profile>
+      <!-- arch-unit-maven-plugin 5.x requires Java 25 to run; 4.x bundles an ArchUnit that cannot read the JDK 25 classes -->
+      <id>archunit-java21</id>
+      <activation>
+        <jdk>[21,25)</jdk>
+      </activation>
+      <properties>
+        <version.archunit.maven.plugin>4.0.2</version.archunit.maven.plugin>
       </properties>
     </profile>
   </profiles>

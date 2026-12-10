@@ -35,7 +35,6 @@ import org.kie.kogito.process.ProcessConfig;
 import org.kie.kogito.process.ProcessInstance;
 import org.kie.kogito.process.ProcessInstanceReadMode;
 import org.kie.kogito.process.Processes;
-import org.kie.kogito.services.uow.UnitOfWorkExecutor;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.kie.kogito.test.utils.ProcessInstancesTestUtils.abort;
@@ -260,7 +259,7 @@ public class TimerEventIT extends AbstractCodegenIT {
     }
 
     private static void activate(Application app, Process<? extends Model> p) {
-        UnitOfWorkExecutor.executeInUnitOfWork(app.unitOfWorkManager(), () -> {
+        app.unitOfWorkExecutor().execute(() -> {
             p.activate();
             return null;
         });

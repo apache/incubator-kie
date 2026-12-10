@@ -208,9 +208,6 @@ public class DefeasibilityTest {
             }
         }
 
-        for ( Object o : kSession.getObjects() ) {
-            System.out.println( o );
-        }
         assertThat(list.size()).isEqualTo(0);
         assertThat(kSession.getFactCount()).isEqualTo(1);
     }
@@ -235,9 +232,6 @@ public class DefeasibilityTest {
             }
         }
 
-        for ( Object o : kSession.getObjects() ) {
-            System.out.println( o );
-        }
         assertThat(kSession.getObjects().size()).isEqualTo(2);
 
 
@@ -350,10 +344,6 @@ public class DefeasibilityTest {
         assertThat(list.contains("Stage1")).isTrue();
         assertThat(kSession.getObjects().size()).isEqualTo(3);
 
-        for ( Object o : kSession.getObjects() ) {
-            System.out.println( o );
-        }
-
         FactHandle h = kSession.insert( "go" );
         kSession.fireAllRules();
 
@@ -366,10 +356,6 @@ public class DefeasibilityTest {
             }
         }
 
-        for ( Object o : kSession.getObjects() ) {
-            System.out.println( o );
-        }
-
         assertThat(kSession.getObjects().size()).isEqualTo(5); // A, A, B, X, GO
         assertThat(list.size()).isEqualTo(3);
         assertThat(list.contains("Stage1")).isTrue();
@@ -377,10 +363,6 @@ public class DefeasibilityTest {
 
         kSession.retract( h );
         kSession.fireAllRules();
-
-        for ( Object o : kSession.getObjects() ) {
-            System.out.println( o );
-        }
 
         assertThat(kSession.getObjects().size()).isEqualTo(3); // A, A, B, X, GO
 

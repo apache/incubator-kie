@@ -58,8 +58,7 @@ abstract class ReportVisitor {
         } catch (IOException e) {
             LOG.error("Exception", e);
         } catch (NullPointerException e) {
-            System.err.println("File " + fileName + " was not found.");
-            LOG.error("Exception", e);
+            LOG.error("File {} was not found.", fileName, e);
         }
         return str.toString();
     }

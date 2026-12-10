@@ -20,7 +20,6 @@ package org.drools.commands.runtime.rule;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import jakarta.xml.bind.annotation.XmlAttribute;
 
 import org.drools.commands.EntryPointCreator;
 import org.kie.api.command.ExecutableCommand;
@@ -33,8 +32,6 @@ import org.kie.internal.command.RegistryContext;
 public class GetEntryPointsCommand
     implements
     ExecutableCommand<Collection< ? extends EntryPoint>> {
-
-    @XmlAttribute(name="out-identifier")
     private String outIdentifier;
 
     public GetEntryPointsCommand() {

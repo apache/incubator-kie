@@ -228,18 +228,12 @@ public class FromTest extends BaseModelTest {
         ksession.insert("Trigger R2");
         ksession.fireAllRules();
 
-        System.out.println("-- 1st fire done");
-
         ksession.insert("Trigger R1");
         ksession.fireAllRules();
-
-        System.out.println("-- 2nd fire done");
 
         alice.setAge(39);
         ksession.update(aliceHandle, alice);
         ksession.fireAllRules();
-
-        System.out.println("-- 3rd fire done");
 
         assertThat(results).containsExactly("executed"); // R1 should not be executed twice because age is modified to 13
     }
@@ -326,10 +320,6 @@ public class FromTest extends BaseModelTest {
 
         ksession.fireAllRules();
 
-        System.out.println("---- init done");
-        System.out.println(c1);
-        System.out.println(c2);
-        System.out.println(c3);
         assertThat(c1.getValue()).isEqualTo(1);
         assertThat(c2.getValue()).isNull();
         assertThat(c3.getValue()).isNull();
@@ -339,10 +329,6 @@ public class FromTest extends BaseModelTest {
 
         ksession.fireUntilHalt();
 
-        System.out.println("---- 1st step done");
-        System.out.println(c1);
-        System.out.println(c2);
-        System.out.println(c3);
         assertThat(c1.getValue()).isEqualTo(1);
         assertThat(c2.getValue()).isEqualTo(2);
         assertThat(c3.getValue()).isNull();
@@ -352,10 +338,6 @@ public class FromTest extends BaseModelTest {
 
         ksession.fireUntilHalt();
 
-        System.out.println("---- 2nd step done");
-        System.out.println(c1);
-        System.out.println(c2);
-        System.out.println(c3);
         assertThat(c1.getValue()).isEqualTo(1);
         assertThat(c2.getValue()).isEqualTo(2);
         assertThat(c3.getValue()).isEqualTo(3);

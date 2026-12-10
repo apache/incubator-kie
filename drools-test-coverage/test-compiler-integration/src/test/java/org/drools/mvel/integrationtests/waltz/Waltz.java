@@ -31,6 +31,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.kie.api.KieBase;
 import org.kie.api.runtime.KieSession;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import static org.assertj.core.api.Assertions.fail;
 
@@ -38,6 +40,8 @@ import static org.assertj.core.api.Assertions.fail;
  * This is a sample file to launch a rule package from a rule source file.
  */
 public abstract class Waltz {
+
+    private static final Logger LOG = LoggerFactory.getLogger(Waltz.class);
 
     @ParameterizedTest(name = "KieBase type={0}")
     @MethodSource("parameters")
@@ -70,12 +74,10 @@ public abstract class Waltz {
                 kSession.insert( stage );
                 kSession.fireAllRules();
                 kSession.dispose();
-                final long end = System.currentTimeMillis();
-                System.out.println( end - start );
+                LOG.info( "Waltz iteration {} took {} ms", i + 1, System.currentTimeMillis() - start );
             }
         } catch ( final Throwable t ) {
-            t.printStackTrace();
-            fail( t.getMessage() );
+            fail( t.getMessage(), t );
         }
     }
 

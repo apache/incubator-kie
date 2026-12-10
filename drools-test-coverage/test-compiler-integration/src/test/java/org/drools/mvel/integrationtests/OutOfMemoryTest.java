@@ -72,8 +72,7 @@ public class OutOfMemoryTest {
             }
         } catch ( Throwable e ) {
             logger.info( "Error at: " + i );
-            e.printStackTrace();
-            fail( "Should not raise any error or exception." );
+            fail( "Should not raise any error or exception.", e );
         }
 
     }
@@ -144,7 +143,7 @@ public class OutOfMemoryTest {
             out.close();
             logger.info( report );
         } catch ( Exception e ) {
-            e.printStackTrace();
+            logger.error( "Unable to write the tuple dump", e );
         }
         //        logicals = getLogicallyInserted( ksession );
         //        assertEquals( pcount, logicals.size() );

@@ -219,7 +219,6 @@ public class PhreakConcurrencyTest extends CommonTestMethodBase {
             assertThat(success).isTrue();
 
             ksession.fireAllRules();
-            System.out.println(results);
             assertThat(results.size()).isEqualTo(3);
             for (String s : results) {
                 assertThat(s).isEqualTo("2");
@@ -572,7 +571,6 @@ public class PhreakConcurrencyTest extends CommonTestMethodBase {
 
         @Override
         public void run() {
-            System.out.println("Sync point");
             if (pathMemories == null) {
                 initPathMemories();
             }
@@ -585,7 +583,6 @@ public class PhreakConcurrencyTest extends CommonTestMethodBase {
                     s = "0" + s;
                 }
             }
-            System.out.println("Inserted facts mask = " + s);
 
             // P0 = s0 + s1
             SegmentMemory s0 = pathMemories[0].getSegmentMemories()[0];

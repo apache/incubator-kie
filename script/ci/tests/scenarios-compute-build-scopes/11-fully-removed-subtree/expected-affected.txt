@@ -232,7 +232,12 @@ org.kie.kogito:integration-tests-data-index-service-common
 org.kie.kogito:integration-tests-data-index-service-quarkus
 org.kie.kogito:integration-tests-data-index-service-quarkus-parent
 org.kie.kogito:integration-tests-data-index-service-springboot
-org.kie.kogito:integration-tests-jobs
+org.kie.kogito:integration-tests-jobs-addon-quarkus
+org.kie.kogito:integration-tests-jobs-addon-quarkus-no-transactions
+org.kie.kogito:integration-tests-jobs-addon-quarkus-transactions
+org.kie.kogito:integration-tests-jobs-addon-springboot
+org.kie.kogito:integration-tests-jobs-addon-springboot-no-transactions
+org.kie.kogito:integration-tests-jobs-addon-springboot-transactions
 org.kie.kogito:integration-tests-jobs-service
 org.kie.kogito:integration-tests-jobs-service-common
 org.kie.kogito:integration-tests-jobs-service-common-quarkus
@@ -261,6 +266,7 @@ org.kie.kogito:integration-tests-quarkus-resteasy-reactive
 org.kie.kogito:integration-tests-quarkus-rules
 org.kie.kogito:integration-tests-quarkus-source-files
 org.kie.kogito:integration-tests-quarkus-transactions
+org.kie.kogito:integration-tests-quarkus-transactions-no-fault-tolerance
 org.kie.kogito:integration-tests-quarkus-usertask-listeners-rollback
 org.kie.kogito:integration-tests-quarkus-usertasks
 org.kie.kogito:integration-tests-quarkus-wshumantasks
@@ -275,6 +281,7 @@ org.kie.kogito:integration-tests-springboot-processes-persistence-common
 org.kie.kogito:integration-tests-springboot-processes-persistence-it
 org.kie.kogito:integration-tests-springboot-processes-postgresql
 org.kie.kogito:integration-tests-springboot-transactions-it
+org.kie.kogito:integration-tests-springboot-transactions-no-fault-tolerance-it
 org.kie.kogito:integration-tests-springboot-usertask-listeners-rollback-it
 org.kie.kogito:integration-tests-springboot-usertasks-it
 org.kie.kogito:integration-tests-springboot-wshumantasks-it

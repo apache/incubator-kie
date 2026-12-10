@@ -459,8 +459,7 @@ public class DynamicRulesTest {
             wm.insert(cheeseClass.newInstance());
             wm.fireAllRules();
         } catch ( ClassCastException cce ) {
-            cce.printStackTrace();
-            fail( "No ClassCastException should be raised." );
+            fail( "No ClassCastException should be raised.", cce );
         }
 
     }
@@ -497,8 +496,7 @@ public class DynamicRulesTest {
 
             Thread.currentThread().setContextClassLoader(original);
         } catch ( ClassCastException cce ) {
-            cce.printStackTrace();
-            fail( "No ClassCastException should be raised." );
+            fail( "No ClassCastException should be raised.", cce );
         }
     }
 
@@ -664,8 +662,7 @@ public class DynamicRulesTest {
             assertThat(results.size()).isEqualTo(1);
             assertThat(results.contains(h3.getObject())).isTrue();
         } catch ( Exception e ) {
-            e.printStackTrace();
-            fail( "Should not raise any exception: " + e.getMessage() );
+            fail( "Should not raise any exception: " + e.getMessage(), e );
         }
     }
 
@@ -889,8 +886,7 @@ public class DynamicRulesTest {
             kbase.addPackages(kpkgs);
             kbase.removeKiePackage(kpkg.getName());
         } catch ( Exception e ) {
-            e.printStackTrace();
-            fail( "Should not raise any exception" );
+            fail( "Should not raise any exception", e );
         }
     }
 

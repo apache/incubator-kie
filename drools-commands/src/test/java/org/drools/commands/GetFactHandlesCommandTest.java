@@ -115,7 +115,6 @@ public class GetFactHandlesCommandTest {
 
     @Test
     public void getOneDisconnectedFactHandleTest() { 
-        System.out.println( Thread.currentThread().getStackTrace()[1].getMethodName() );
         String randomFact = "" + random.nextLong();
         ksession.insert(randomFact);
         
@@ -142,7 +141,6 @@ public class GetFactHandlesCommandTest {
 
     @Test
     public void getMultipleDisconnectedFactHandleTest() { 
-        System.out.println( "\nTest: " + Thread.currentThread().getStackTrace()[1].getMethodName() );
         HashSet<String> factSet = new HashSet<String>();
         int numFacts = 4;
         for( int i = 0; i < numFacts; ++i ) { 

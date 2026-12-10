@@ -149,7 +149,6 @@ public class ExecutionFlowControlTest {
         ksession.insert( fact3 );
         
         ksession.fireAllRules();
-        System.out.println( list );
 
         assertThat(list.size()).isEqualTo(3);
         assertThat(list.get(0)).isEqualTo(fact2);
@@ -601,7 +600,6 @@ public class ExecutionFlowControlTest {
         assertEqualsMatrix( size, cells, expected );
         assertThat(((InternalAgenda) ksession.getAgenda()).getFocusName()).isEqualTo("MAIN");
 
-        System.out.println( "--------" );
         ksession.getAgenda().getAgendaGroup("calculate").setFocus();
         ksession.fireAllRules( 100 );
         // logger.writeToDisk();
@@ -610,7 +608,6 @@ public class ExecutionFlowControlTest {
         expected = new int[][]{{3, 3, 2}, {3, 3, 2}, {2, 2, 1}};
         assertEqualsMatrix( size, cells, expected );
         assertThat(((InternalAgenda) ksession.getAgenda()).getFocusName()).isEqualTo("MAIN");
-        System.out.println( "--------" );
 
         // on the seventh day, while God rested, man start killing them all
         cells[0][0].setState( Cell.DEAD );
@@ -764,7 +761,6 @@ public class ExecutionFlowControlTest {
         KieSession ksession = kbase.newKieSession();
 
         Holder inrec = new Holder( 1 );
-        System.out.println( "Holds: " + inrec.getValue() );
         ksession.insert( inrec );
         ksession.fireAllRules();
         assertThat(ksession.getFactHandles().size()).isEqualTo(1);
@@ -773,7 +769,6 @@ public class ExecutionFlowControlTest {
         ksession.dispose();
         ksession = kbase.newKieSession();
         inrec = new Holder( null );
-        System.out.println( "Holds: " + inrec.getValue() );
         ksession.insert( inrec );
         ksession.fireAllRules();
         assertThat(ksession.getFactHandles().size()).isEqualTo(1);
@@ -782,7 +777,6 @@ public class ExecutionFlowControlTest {
         ksession.dispose();
         ksession = kbase.newKieSession();
         inrec = new Holder( 0 );
-        System.out.println( "Holds: " + inrec.getValue() );
         ksession.insert( inrec );
         ksession.fireAllRules(); // appropriate rule is not fired!
         assertThat(ksession.getFactHandles().size()).isEqualTo(1);

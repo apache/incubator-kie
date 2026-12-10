@@ -649,7 +649,6 @@ public class IncrementalCompilationTest extends BaseModelTest {
         createAndDeployJar(runType, ks, model2, releaseId2, drl1b);
 
         // try to update the container to version 1.1.0
-        System.out.println("=== updateToVersion ===");
         kc.updateToVersion(releaseId2);
 
         ksession.insert(new Person("Paul"));
@@ -718,7 +717,6 @@ public class IncrementalCompilationTest extends BaseModelTest {
         createAndDeployJar(runType, ks, model2, releaseId2, drl1b);
 
         // try to update the container to version 1.1.0
-        System.out.println("=== updateToVersion ===");
         kc.updateToVersion(releaseId2);
 
         ksession.insert(new Person("Paul"));
@@ -797,7 +795,6 @@ public class IncrementalCompilationTest extends BaseModelTest {
                            new KieFile("src/main/resources/org/drools/incremental/r1.drl", drl));
 
         // try to update the container to version 1.1.0
-        System.out.println("=== updateToVersion ===");
         kc.updateToVersion(releaseId2);
 
         ksession.insert(new Person("Paul"));
@@ -876,7 +873,6 @@ public class IncrementalCompilationTest extends BaseModelTest {
                            new KieFile("src/main/resources/org/drools/incremental/r1.drl", drl));
 
         // try to update the container to version 1.1.0
-        System.out.println("=== updateToVersion ===");
         kc.updateToVersion(releaseId2);
 
         ksession.insert(new Person("Paul"));

@@ -1133,8 +1133,7 @@ public class TypeDeclarationTest {
             assertThat(sub.getFactClass().getDeclaredFields().length).isEqualTo(0);
             assertThat(sup.getFactClass().getDeclaredFields().length).isEqualTo(1);
         } catch ( Exception e ) {
-            e.printStackTrace();
-            fail( e.getMessage() );
+            fail( e.getMessage(), e );
         }
 
     }

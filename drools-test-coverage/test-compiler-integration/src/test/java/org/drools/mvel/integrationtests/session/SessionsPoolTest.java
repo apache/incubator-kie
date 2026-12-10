@@ -18,7 +18,9 @@
  */
 package org.drools.mvel.integrationtests.session;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.CompletionService;
 import java.util.concurrent.ExecutionException;
@@ -26,6 +28,7 @@ import java.util.concurrent.ExecutorCompletionService;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiConsumer;
 import java.util.stream.Stream;
 
 import org.drools.core.common.EventSupport;
@@ -36,6 +39,7 @@ import org.drools.mvel.compiler.FactB;
 import org.drools.mvel.compiler.FactC;
 import org.drools.testcoverage.common.util.KieBaseTestConfiguration;
 import org.drools.testcoverage.common.util.KieBaseUtil;
+import org.drools.testcoverage.common.util.KieSessionTestConfiguration;
 import org.drools.testcoverage.common.util.KieUtil;
 import org.drools.testcoverage.common.util.TestParametersUtil2;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -52,11 +56,13 @@ import org.kie.api.runtime.KieContainerSessionsPool;
 import org.kie.api.runtime.KieSession;
 import org.kie.api.runtime.KieSessionsPool;
 import org.kie.api.runtime.StatelessKieSession;
+import org.kie.api.runtime.rule.FactHandle;
 import org.kie.internal.command.CommandFactory;
 import org.kie.internal.event.rule.RuleEventListener;
 import org.kie.internal.event.rule.RuleEventManager;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.fail;
 
 public class SessionsPoolTest {
@@ -206,6 +212,25 @@ public class SessionsPoolTest {
         list.clear();
         session.execute( "test" );
         assertThat(list.size()).isEqualTo(1);
+    }
+
+    @ParameterizedTest(name = "KieBase type={0}")
+    @MethodSource("parameters")
+    public void testKieSessionsPoolWithStatelessKieSessionModel(KieBaseTestConfiguration kieBaseTestConfiguration) {
+        // incubator-kie#6938: a pool only holds stateful sessions, so a stateless model gets a clear error
+        final KieModule kieModule = KieUtil.getKieModuleFromDrls(KieUtil.generateReleaseId("test"), kieBaseTestConfiguration,
+                                                                 KieSessionTestConfiguration.STATELESS_REALTIME, new HashMap<>(),
+                                                                 "rule R1 when then end\n");
+        KieContainerSessionsPool pool = KieServices.get().newKieContainer(kieModule.getReleaseId()).newKieSessionsPool( 1 );
+        try {
+            String name = KieSessionTestConfiguration.KIE_SESSION_MODEL_NAME;
+            String expected = "KieSessionModel " + name + " is stateless, but a KieContainerSessionsPool only pools sessions of a stateful KieSessionModel. " +
+                              "Use KieContainer.newStatelessKieSession(\"" + name + "\") for a stateless session.";
+            assertThatThrownBy(() -> pool.newStatelessKieSession( name )).hasMessage(expected);
+            assertThatThrownBy(() -> pool.newKieSession( name )).hasMessage(expected);
+        } finally {
+            pool.shutdown();
+        }
     }
 
     private KieContainer getKieContainer(KieBaseTestConfiguration kieBaseTestConfiguration) {
@@ -470,5 +495,164 @@ public class SessionsPoolTest {
         } finally {
             ksession.dispose();
         }
+    }
+
+    @ParameterizedTest(name = "KieBase type={0}")
+    @MethodSource("parameters")
+    public void testPooledSessionDoesNotRetainTuplesAfterRightDeleteOnExists(KieBaseTestConfiguration kieBaseTestConfiguration) throws InterruptedException {
+        String drl =
+                "rule R1 when\n" +
+                "  $s : String()\n" +
+                "  exists Number( intValue == $s.length() )\n" +
+                "then\n" +
+                "end\n";
+
+        final KieModule kieModule = KieUtil.getKieModuleFromDrls("test", kieBaseTestConfiguration, drl);
+        final KieContainerSessionsPool pool = KieServices.get().newKieContainer(kieModule.getReleaseId()).newKieSessionsPool( 1 );
+
+        try {
+            WeakReference<Object> leftFact = useAndReleasePooledSession(pool, (ksession, blocker) -> ksession.delete(blocker));
+
+            for (int i = 0; i < 20 && leftFact.get() != null; i++) {
+                System.gc();
+                Thread.sleep(50);
+            }
+
+            assertThat(leftFact.get())
+                    .as("a session returned to the pool must not keep the left tuple (and its fact) reachable through a BetaMemory context")
+                    .isNull();
+        } finally {
+            pool.shutdown();
+        }
+    }
+
+    @ParameterizedTest(name = "KieBase type={0}")
+    @MethodSource("parameters")
+    public void testPooledSessionDoesNotRetainTuplesAfterRightUpdateOnExists(KieBaseTestConfiguration kieBaseTestConfiguration) throws InterruptedException {
+        String drl =
+                "rule R1 when\n" +
+                "  $s : String()\n" +
+                "  exists Number( intValue == $s.length() )\n" +
+                "then\n" +
+                "end\n";
+
+        final KieModule kieModule = KieUtil.getKieModuleFromDrls("test", kieBaseTestConfiguration, drl);
+        final KieContainerSessionsPool pool = KieServices.get().newKieContainer(kieModule.getReleaseId()).newKieSessionsPool( 1 );
+
+        try {
+            WeakReference<Object> leftFact = useAndReleasePooledSession(pool, (ksession, blocker) -> ksession.update(blocker, ksession.getObject(blocker)));
+
+            for (int i = 0; i < 20 && leftFact.get() != null; i++) {
+                System.gc();
+                Thread.sleep(50);
+            }
+
+            assertThat(leftFact.get())
+                    .as("a session returned to the pool must not keep the left tuple (and its fact) reachable through a BetaMemory context")
+                    .isNull();
+        } finally {
+            pool.shutdown();
+        }
+    }
+
+    @ParameterizedTest(name = "KieBase type={0}")
+    @MethodSource("parameters")
+    public void testPooledSessionDoesNotRetainTuplesAfterRightUpdateRemovesLastMatchOnExists(KieBaseTestConfiguration kieBaseTestConfiguration) throws InterruptedException {
+        String drl =
+                "rule R1 when\n" +
+                "  $s : String()\n" +
+                "  exists Number( intValue == $s.length() )\n" +
+                "then\n" +
+                "end\n";
+
+        final KieModule kieModule = KieUtil.getKieModuleFromDrls("test", kieBaseTestConfiguration, drl);
+        final KieContainerSessionsPool pool = KieServices.get().newKieContainer(kieModule.getReleaseId()).newKieSessionsPool( 1 );
+
+        try {
+            WeakReference<Object> leftFact = useAndReleasePooledSession(pool, (ksession, blocker) -> {
+                // the Long is the only other match: deleting it and changing the Integer leaves the String without any match
+                ksession.getFactHandles(o -> o instanceof Long).forEach(ksession::delete);
+                ksession.update(blocker, Integer.valueOf(4));
+            });
+
+            for (int i = 0; i < 20 && leftFact.get() != null; i++) {
+                System.gc();
+                Thread.sleep(50);
+            }
+
+            assertThat(leftFact.get())
+                    .as("a session returned to the pool must not keep the left tuple (and its fact) reachable through a BetaMemory context")
+                    .isNull();
+        } finally {
+            pool.shutdown();
+        }
+    }
+
+    public static class ThrowingFact {
+        public int getValue() {
+            throw new IllegalStateException("result constraint failure");
+        }
+    }
+
+    @ParameterizedTest(name = "KieBase type={0}")
+    @MethodSource("parameters")
+    public void testPooledSessionDoesNotRetainLeftTupleAfterAccumulateResultConstraintThrows(KieBaseTestConfiguration kieBaseTestConfiguration) throws InterruptedException {
+        String drl =
+                "import " + ThrowingFact.class.getCanonicalName() + ";\n" +
+                "rule R1 when\n" +
+                "  $f : ThrowingFact()\n" +
+                "  accumulate( Number( $n : intValue ); $sum : sum( $n ); $sum > $f.getValue() )\n" +
+                "then\n" +
+                "end\n";
+
+        final KieModule kieModule = KieUtil.getKieModuleFromDrls("test", kieBaseTestConfiguration, drl);
+        final KieContainerSessionsPool pool = KieServices.get().newKieContainer(kieModule.getReleaseId()).newKieSessionsPool( 1 );
+
+        try {
+            WeakReference<Object> leftFact = useAndReleasePooledSessionWithThrowingAccumulate(pool);
+
+            for (int i = 0; i < 20 && leftFact.get() != null; i++) {
+                System.gc();
+                Thread.sleep(50);
+            }
+
+            assertThat(leftFact.get())
+                    .as("a session returned to the pool must not keep the left tuple (and its fact) reachable through AccumulateMemory.resultsContext")
+                    .isNull();
+        } finally {
+            pool.shutdown();
+        }
+    }
+
+    private WeakReference<Object> useAndReleasePooledSessionWithThrowingAccumulate(KieContainerSessionsPool pool) {
+        KieSession ksession = pool.newKieSession();
+        ThrowingFact left = new ThrowingFact();
+        try {
+            ksession.insert(left);
+            ksession.insert(3);
+            // the result constraint throws while the left tuple is held by resultsContext
+            assertThatThrownBy(ksession::fireAllRules).isInstanceOf(RuntimeException.class);
+        } finally {
+            ksession.dispose();
+        }
+        return new WeakReference<>(left);
+    }
+
+    private WeakReference<Object> useAndReleasePooledSession(KieContainerSessionsPool pool, BiConsumer<KieSession, FactHandle> operation) {
+        KieSession ksession = pool.newKieSession();
+        String left = new String("abc");
+        try {
+            ksession.insert(left);
+            ksession.insert(3L);
+            FactHandle blocker = ksession.insert(Integer.valueOf(3));
+            ksession.fireAllRules();
+
+            // changing the blocker re-evaluates the blocked left tuple against the remaining right tuples
+            operation.accept(ksession, blocker);
+            ksession.fireAllRules();
+        } finally {
+            ksession.dispose();
+        }
+        return new WeakReference<>(left);
     }
 }

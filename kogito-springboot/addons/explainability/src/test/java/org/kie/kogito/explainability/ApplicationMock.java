@@ -29,6 +29,7 @@ import org.kie.kogito.KogitoEngine;
 import org.kie.kogito.decision.DecisionModels;
 import org.kie.kogito.dmn.DMNKogito;
 import org.kie.kogito.dmn.DmnDecisionModel;
+import org.kie.kogito.uow.UnitOfWorkExecutor;
 import org.kie.kogito.uow.UnitOfWorkManager;
 
 public class ApplicationMock implements Application {
@@ -55,6 +56,11 @@ public class ApplicationMock implements Application {
 
     @Override
     public UnitOfWorkManager unitOfWorkManager() {
+        return null;
+    }
+
+    @Override
+    public UnitOfWorkExecutor unitOfWorkExecutor() {
         return null;
     }
 

@@ -67,7 +67,6 @@ public class PackageRenderTest {
 
         final String drl = out.getDRL();
         assertThat(drl).isNotNull();
-        System.out.println(drl);
         assertThat(drl.indexOf("rule \"myrule\"") > -1).isTrue();
         assertThat(drl.indexOf("salience 42") > -1).isTrue();
         assertThat(drl.indexOf("//rule comments") > -1).isTrue();

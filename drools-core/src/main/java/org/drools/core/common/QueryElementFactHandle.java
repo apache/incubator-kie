@@ -22,18 +22,12 @@ import java.util.Arrays;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlAttribute;
-
 import org.drools.base.factmodel.traits.TraitTypeEnum;
 import org.drools.base.rule.EntryPointId;
 import org.drools.core.WorkingMemoryEntryPoint;
 import org.drools.core.reteoo.LeftTuple;
 import org.drools.core.reteoo.RightTuple;
 import org.drools.core.reteoo.TupleImpl;
-
-@XmlAccessorType(XmlAccessType.NONE)
 public class QueryElementFactHandle
     implements
     InternalFactHandle {
@@ -188,8 +182,6 @@ public class QueryElementFactHandle
     public String toExternalForm() {
         return "QueryElementFactHandl: " + this.object;
     }
-    
-    @XmlAttribute(name="external-form")
     public String getExternalForm() {
         return toExternalForm();
     }

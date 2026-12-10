@@ -26,11 +26,9 @@ import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 
 import static io.restassured.RestAssured.given;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.isA;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class CommonPMMLTestUtils {
 
@@ -55,7 +53,6 @@ public class CommonPMMLTestUtils {
                 .body(inputData)
                 .when()
                 .post(path);
-        System.out.println(response.body().prettyPrint());
         response.then()
                 .statusCode(500)
                 .body("exception", isA(String.class));
@@ -71,7 +68,6 @@ public class CommonPMMLTestUtils {
                 .body(inputData)
                 .when()
                 .post(path);
-        System.out.println(response.body().prettyPrint());
         Object resultVariables = response
                 .then()
                 .statusCode(200)
@@ -83,12 +79,12 @@ public class CommonPMMLTestUtils {
                 .body("resultObjectName", is(targetField))
                 .extract()
                 .path("resultVariables");
-        assertNotNull(resultVariables);
-        assertTrue(resultVariables instanceof Map);
+        assertThat(resultVariables).isNotNull();
+        assertThat(resultVariables).isInstanceOf(Map.class);
         Map<String, Object> mappedResultVariables = (Map) resultVariables;
         expectedResultMap.forEach((key, value) -> {
-            assertTrue(mappedResultVariables.containsKey(key));
-            assertEquals(value, mappedResultVariables.get(key));
+            assertThat(mappedResultVariables).containsKey(key);
+            assertThat(mappedResultVariables.get(key)).isEqualTo(value);
         });
 
     }
@@ -101,7 +97,6 @@ public class CommonPMMLTestUtils {
                 .body(inputData)
                 .when()
                 .post(path);
-        System.out.println(response.body().prettyPrint());
         response.then()
                 .statusCode(500)
                 .body("exception", isA(String.class));

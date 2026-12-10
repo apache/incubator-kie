@@ -183,7 +183,6 @@ public class Misc2Test {
 
         rulesFired = ksession.fireAllRules();
 
-        System.out.println( rulesFired );
         assertThat(rulesFired).isEqualTo(1);
 
         ksession.dispose();
@@ -3194,8 +3193,6 @@ public class Misc2Test {
         ksession.insert( "2" );
 
         ksession.fireAllRules();
-
-        System.out.println( list );
 
         assertThat(ksession.getObjects().size()).isEqualTo(11);
         assertThat(list.size()).isEqualTo(2);
@@ -6284,7 +6281,6 @@ public class Misc2Test {
 
         ksession.fireAllRules();
 
-        System.out.println( list );
         assertThat(list.size()).isEqualTo(3);
         assertThat(list.contains("F060b")).isTrue();
         assertThat(list.contains("F060c")).isTrue();
@@ -6676,8 +6672,6 @@ public class Misc2Test {
 
         ksession.fireAllRules();
 
-        System.out.println( "Rule R2 is fired count - " + cc.getValue() );
-
         assertThat(cc.getValue()).as("Rule 2 should be fired once as we have firing rule as one of criteria checking rule only fire once").isEqualTo(1);
     }
 
@@ -6731,7 +6725,6 @@ public class Misc2Test {
         ksession.fireAllRules();
 
         assertThat(list.size()).isEqualTo(2);
-        System.out.println( list );
         assertThat(list.containsAll(asList(String.class, Integer.class))).isTrue();
     }
 
@@ -7646,9 +7639,7 @@ public class Misc2Test {
             Memory memory = nodeMemories.peekNodeMemory( i );
             if ( memory != null && memory.getSegmentMemory() != null ) {
                 SegmentMemory segmentMemory = memory.getSegmentMemory();
-                System.out.println( memory );
                 TupleImpl deleteFirst = memory.getSegmentMemory().getStagedLeftTuples().getDeleteFirst();
-                System.out.println( deleteFirst );
                 assertThat(deleteFirst).isNull();
             }
         }
@@ -8664,7 +8655,7 @@ public class Misc2Test {
      */
     @Disabled("This test deliberately creates a deadlock, failing the test with a timeout.\n" + 
             "Helpful to test thread dump when a timeout occur on the JUnit listener.\n" + 
-            "See org.kie.test.util.TestStatusListener#testFailure()")
+            "See org.kie.test.util.TestStatusListener#executionFinished()")
     @ParameterizedTest(name = "KieBase type={0}")
     @MethodSource("parameters")
     @Timeout(10000)

@@ -67,12 +67,12 @@ public class ConcurrentBuildTest extends AbstractKieCiTest {
 
         final int testLoop = 10;
         for (int m = 0; m < testLoop; m++) {
-            System.out.println("===== test loop " + m + " start");
+            LOG.info("test loop {}/{} start", m + 1, testLoop);
 
             // test-dep-a exists in KieRepositoryImpl$KieModuleRepo
             // To resolve test-dep-a, KieRepositoryImpl$KieModuleRepo.load -> KieRepositoryScannerImpl.getArtifactVersion
             //    , so the lock order is kieModuleRepo -> kieScanner
-            System.out.println("===== dep A start");
+            LOG.info("dep A start");
             ReleaseId releaseIdDepA = ks.newReleaseId("org.kie", "test-dep-a", "1.0-SNAPSHOT");
             InternalKieModule kJarDepA = createKieJar(ks, releaseIdDepA, false, "ruleA");
             repository.installArtifact(releaseIdDepA, kJarDepA, createKPom(fileManager, releaseIdDepA));
@@ -83,13 +83,13 @@ public class ConcurrentBuildTest extends AbstractKieCiTest {
             // Note: This deadlock scenario happens only in 7.x (before RHDM-2028), because since Drools 8,
             //    ReleaseIdImpl usage is refactored and we no longer use ReleaseIdImpl.setSnapshotVersion.
             //    But we keep this test to detect a regression.
-            System.out.println("===== dep B start");
+            LOG.info("dep B start");
             ReleaseId releaseIdDepB = ks.newReleaseId("org.kie", "test-dep-b", "1.0-SNAPSHOT");
             InternalKieModule kJarDepB = createKieJarWithDependencies(ks, releaseIdDepB, false, "ruleB", releaseIdDepA); // test-dep-b depends on test-dep-a
             repository.installArtifact(releaseIdDepB, kJarDepB, createKPom(fileManager, releaseIdDepB, releaseIdDepA));
             KieServices.Factory.get().getRepository().removeKieModule(releaseIdDepB);
 
-            System.out.println("===== dep artifacts are ready. Start concurrent build");
+            LOG.info("dep artifacts are ready. Start concurrent build");
 
             final int maxThread = 20;
             ExecutorService executor = Executors.newFixedThreadPool(maxThread);
@@ -109,6 +109,7 @@ public class ConcurrentBuildTest extends AbstractKieCiTest {
 
             executor.shutdown();
             executor.awaitTermination(300, TimeUnit.SECONDS);
+            LOG.info("test loop {}/{} done", m + 1, testLoop);
 
             // cleanup
             KieServices.Factory.get().getRepository().removeKieModule(releaseIdDepA);

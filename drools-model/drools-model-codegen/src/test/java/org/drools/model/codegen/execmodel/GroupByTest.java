@@ -46,7 +46,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 public class GroupByTest extends BaseModelTest {
 
@@ -55,14 +55,14 @@ public class GroupByTest extends BaseModelTest {
             KieSession ksession = getKieSession(testRunType, ruleString);
             kieSessionConsumer.accept(ksession);
         } else {
-            assertAll(() -> {
+            assertThatCode(() -> {
                         KieSession ksession = getKieSession(testRunType, "dialect \"java\";\n" + ruleString);
                         kieSessionConsumer.accept(ksession);
-                    },
-                    () -> {
+                    }).doesNotThrowAnyException();
+            assertThatCode(() -> {
                         KieSession ksession = getKieSession(testRunType, "dialect \"mvel\";\n" + ruleString);
                         kieSessionConsumer.accept(ksession);
-                    });
+                    }).doesNotThrowAnyException();
         }
     }
 
@@ -438,7 +438,8 @@ public class GroupByTest extends BaseModelTest {
             ksession.fireAllRules();
 
             // Side issue: this number is unusually high. Perhaps we should try to implement some cache for this?
-            System.out.println("GroupKey mapping function was called " + mappingFunctionCallCounter.get() + " times.");
+            // It is currently 3 for every run type; an upper bound catches regressions and still allows a cache to lower it.
+            assertThat(mappingFunctionCallCounter.get()).isLessThanOrEqualTo(3);
 
             assertThat(result).containsOnly(objectWithoutNestedObject);
         });
@@ -920,7 +921,6 @@ public class GroupByTest extends BaseModelTest {
             // Remove Edoardo's clone. The group for age 33 should be undone.
             ksession.delete(fh2);
             ksession.fireAllRules();
-            System.out.println(results);
             assertThat(results).doesNotContain(edoardoAge);
         });
     }
@@ -963,7 +963,6 @@ public class GroupByTest extends BaseModelTest {
             ksession.insert(new Person("Edson", 38));
             FactHandle geoffreyFH = ksession.insert(new Person("Geoffrey", 35));
             ksession.fireAllRules();
-            System.out.println("-----");
 
             /*
              * In the first groupBy:
@@ -987,7 +986,6 @@ public class GroupByTest extends BaseModelTest {
 
             ksession.delete(meFH);
             ksession.fireAllRules();
-            System.out.println("-----");
 
             // No Mario anymore, so "(Mar, 42)" instead of "(Mar, 87)".
             // Therefore "(Ma, 42)".
@@ -1044,7 +1042,6 @@ public class GroupByTest extends BaseModelTest {
             ksession.insert(new Person("Edson", 38));
             FactHandle geoffreyFH = ksession.insert(new Person("Geoffrey", 35));
             ksession.fireAllRules();
-            System.out.println("-----");
 
             /*
              * In the first groupBy:
@@ -1068,7 +1065,6 @@ public class GroupByTest extends BaseModelTest {
 
             ksession.delete(meFH);
             ksession.fireAllRules();
-            System.out.println("-----");
 
             // No Mario anymore, so "(Mar, 42)" instead of "(Mar, 87)".
             // Therefore "(Ma, 42)".
@@ -1347,7 +1343,6 @@ public class GroupByTest extends BaseModelTest {
 
             ksession.insert(new Person("Mark", 42));
             assertThat(ksession.fireAllRules()).isEqualTo(1);
-            System.out.println(results);
             assertThat(results).containsOnly(Collections.singletonList(42));
         });
     }

@@ -22,6 +22,8 @@ import java.io.InputStream;
 
 import org.drools.template.model.Package;
 import org.junit.jupiter.api.Test;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -30,6 +32,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * A special test for parsing a large workbook, to see how it scales.
  */
 public class RuleWorksheetParseLargeTest {
+
+    private static final Logger LOG = LoggerFactory.getLogger(RuleWorksheetParseLargeTest.class);
 
     private long startTimer;
 
@@ -58,7 +62,7 @@ public class RuleWorksheetParseLargeTest {
         RuleSheetListener listener = RulesheetUtil.getRuleSheetListener(stream1);
         stopTimer();
 
-        System.out.println("Time to parse large table : " + getTime() + "ms");
+        LOG.debug("Time to parse large table : {}ms", getTime());
         Package ruleset = listener.getRuleSet();
         assertThat(ruleset).isNotNull();
 

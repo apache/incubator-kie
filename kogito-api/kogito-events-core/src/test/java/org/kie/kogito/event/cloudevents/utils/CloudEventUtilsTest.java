@@ -157,7 +157,6 @@ class CloudEventUtilsTest {
     @Test
     void testEncodeSuccess() {
         assertThat(CloudEventUtils.encode(TEST_CLOUDEVENT)).isPresent();
-        System.out.println(CloudEventUtils.encode(TEST_CLOUDEVENT).get());
     }
 
     @Test

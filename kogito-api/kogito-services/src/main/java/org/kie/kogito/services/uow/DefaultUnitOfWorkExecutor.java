@@ -22,21 +22,28 @@ import java.util.function.Supplier;
 
 import org.kie.kogito.process.ProcessInstanceExecutionException;
 import org.kie.kogito.uow.UnitOfWork;
+import org.kie.kogito.uow.UnitOfWorkExecutor;
 import org.kie.kogito.uow.UnitOfWorkManager;
 
-public class DefaultUnitOfWorkExecutor extends UnitOfWorkExecutor {
+/**
+ * Plain executor: no transaction, no retry. A {@link ProcessInstanceExecutionException} ends the
+ * unit of work (so the error is persisted) and is rethrown, any other {@link RuntimeException} aborts it.
+ */
+public class DefaultUnitOfWorkExecutor implements UnitOfWorkExecutor {
+
+    private final UnitOfWorkManager uowManager;
+
+    public DefaultUnitOfWorkExecutor(UnitOfWorkManager uowManager) {
+        this.uowManager = uowManager;
+    }
 
     @Override
-    public <T> T execute(UnitOfWorkManager uowManager, Supplier<T> supplier) {
-        T result;
+    public <T> T execute(Supplier<T> supplier) {
         UnitOfWork uow = uowManager.newUnitOfWork();
-
         try {
             uow.start();
-
-            result = supplier.get();
+            T result = supplier.get();
             uow.end();
-
             return result;
         } catch (ProcessInstanceExecutionException e) {
             uow.end();

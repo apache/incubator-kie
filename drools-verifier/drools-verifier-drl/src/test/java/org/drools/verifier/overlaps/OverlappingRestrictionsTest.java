@@ -56,10 +56,6 @@ public class OverlappingRestrictionsTest extends TestBaseOld {
                 .getKnowledgeSession().getObjects(
                 new ClassObjectFilter(Overlap.class));
 
-        for (Object object : overlaps) {
-            System.out.println(object);
-        }
-
         assertThat(overlaps.size()).isEqualTo(3);
 
         verifier.dispose();

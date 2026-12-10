@@ -18,6 +18,7 @@
  */
 package org.kie.kogito;
 
+import org.kie.kogito.uow.UnitOfWorkExecutor;
 import org.kie.kogito.uow.UnitOfWorkManager;
 
 /**
@@ -51,4 +52,12 @@ public interface Application {
      * @return non null unit of work manager
      */
     UnitOfWorkManager unitOfWorkManager();
+
+    /**
+     * Returns the executor every state mutating operation of the application must go through.
+     * The executor decides transaction and retry, callers do not choose a policy.
+     *
+     * @return non null unit of work executor
+     */
+    UnitOfWorkExecutor unitOfWorkExecutor();
 }

@@ -60,10 +60,14 @@ import org.kie.api.io.Resource;
 import org.kie.api.runtime.KieContainer;
 import org.kie.api.runtime.KieSession;
 import org.kie.api.runtime.rule.FactHandle;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 public class MemoryLeakTest {
+
+    private static final Logger LOG = LoggerFactory.getLogger(MemoryLeakTest.class);
 
     public static Stream<KieBaseTestConfiguration> parameters() {
         return TestParametersUtil2.getKieBaseCloudConfigurations(true).stream();
@@ -201,13 +205,11 @@ public class MemoryLeakTest {
             Memory memory = nodeMemories.peekNodeMemory( i );
             if ( memory != null && memory.getSegmentMemory() != null ) {
                 SegmentMemory segmentMemory = memory.getSegmentMemory();
-                System.out.println( memory );
                 TupleImpl deleteFirst = memory.getSegmentMemory().getStagedLeftTuples().getDeleteFirst();
                 if ( segmentMemory.getRootNode() instanceof JoinNode ) {
                     BetaMemory bm = (BetaMemory) segmentMemory.getNodeMemories()[0];
                     assertThat(bm.getLeftTupleMemory().size()).isEqualTo(0);
                 }
-                System.out.println( deleteFirst );
                 assertThat(deleteFirst).isNull();
             }
         }
@@ -348,17 +350,15 @@ public class MemoryLeakTest {
                 if (i % 1000 == 0) {
                     System.gc();
                     long usedMemory = Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory();
-                    System.out.println("Used memory: " + usedMemory);
+                    LOG.debug("Used memory: {}", usedMemory);
                 }
             }
-            System.out.println("------------------");
             // Allow some memory for the processing overhead
             // The acceptableMemoryOverhead may not be a critical threshold. If the test fails, you may consider increasing it if it's not a memory leak.
             long acceptableMemoryOverhead = 10 * 1024 * 1024; // 10 MB
             System.gc();
             long usedMemory = Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory();
-            System.out.println("Base memory: " + baseMemory);
-            System.out.println("User memory: " + usedMemory);
+            LOG.debug("Base memory: {}, used memory: {}", baseMemory, usedMemory);
             assertThat(usedMemory).isLessThan(baseMemory + acceptableMemoryOverhead);
         }
     }
@@ -403,17 +403,15 @@ public class MemoryLeakTest {
                 if (i % 1000 == 0) {
                     System.gc();
                     long usedMemory = Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory();
-                    System.out.println("Used memory: " + usedMemory);
+                    LOG.debug("Used memory: {}", usedMemory);
                 }
             }
-            System.out.println("------------------");
             // Allow some memory for the processing overhead
             // The acceptableMemoryOverhead may not be a critical threshold. If the test fails, you may consider increasing it if it's not a memory leak.
             long acceptableMemoryOverhead = 10 * 1024 * 1024; // 10 MB
             System.gc();
             long usedMemory = Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory();
-            System.out.println("Base memory: " + baseMemory);
-            System.out.println("User memory: " + usedMemory);
+            LOG.debug("Base memory: {}, used memory: {}", baseMemory, usedMemory);
             assertThat(usedMemory).isLessThan(baseMemory + acceptableMemoryOverhead);
         }
     }

@@ -451,9 +451,6 @@ public class DescrBuilderTest {
 
         PackageDescr pkg = packBuilder.getDescr();
 
-                String drl = new DrlDumper().dump( packBuilder.getDescr() );
-        System.out.println(drl);
-
         KiePackage kpkg = compilePkgDescr( pkg );
         assertThat(kpkg.getName()).isEqualTo("org.drools.mvel.compiler");
         
@@ -514,10 +511,8 @@ public class DescrBuilderTest {
                                        .end().getDescr();
 
         String drl = new DrlDumper().dump( pkg );
-        System.out.println( drl );
         KnowledgeBuilderImpl knowledgeBuilder = (KnowledgeBuilderImpl)KnowledgeBuilderFactory.newKnowledgeBuilder();
         knowledgeBuilder.add( new ByteArrayResource( drl.getBytes() ), ResourceType.DRL );
-        System.err.println( knowledgeBuilder.getErrors() );
         assertThat(knowledgeBuilder.hasErrors()).as(knowledgeBuilder.getErrors().toString()).isFalse();
 
 
@@ -572,11 +567,9 @@ public class DescrBuilderTest {
                         .end();
 
         String drl = new DrlDumper().dump( packBuilder.getDescr() );
-        System.out.println(drl);
 
         KnowledgeBuilder knowledgeBuilder = KnowledgeBuilderFactory.newKnowledgeBuilder();
         knowledgeBuilder.add( new ByteArrayResource( drl.getBytes() ), ResourceType.DRL );
-        System.err.println( knowledgeBuilder.getErrors() );
         assertThat(knowledgeBuilder.hasErrors()).as(knowledgeBuilder.getErrors().toString()).isFalse();
 
 

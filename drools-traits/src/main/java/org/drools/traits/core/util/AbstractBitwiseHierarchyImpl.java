@@ -36,10 +36,15 @@ import java.util.Map;
 import java.util.SortedMap;
 import java.util.TreeMap;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import static org.drools.traits.core.base.TraitUtils.supersetOrEqualset;
 
 public abstract class AbstractBitwiseHierarchyImpl<H ,J extends LatticeElement<H>> implements Externalizable,
                                                                                               CodedHierarchy<H> {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(AbstractBitwiseHierarchyImpl.class);
 
 
     protected SortedMap<BitSet,J> line = new TreeMap<>( new HierCodeComparator() );
@@ -443,7 +448,7 @@ public abstract class AbstractBitwiseHierarchyImpl<H ,J extends LatticeElement<H
 //    }
 
     public void removeMember( H val ) {
-        System.out.println(">>>>>>************* it should not happen");
+        LOGGER.warn("removeMember should not be invoked on {}", getClass().getName());
     }
 
     public void removeMember(BitSet key) {

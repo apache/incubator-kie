@@ -31,7 +31,6 @@ public class JobServiceContainer extends KogitoGenericContainer<JobServiceContai
         addExposedPort(PORT);
         waitingFor(Wait.forHttp("/q/health/live").forStatusCode(200)).withStartupTimeout(Constants.CONTAINER_START_TIMEOUT);
         addEnv("QUARKUS_HTTP_PORT", Integer.toString(PORT));
-        addEnv("QUARKUS_LOG_CATEGORY__ORG_KIE_KOGITO_JOBS_SERVICE__LEVEL", "DEBUG");
         addEnv("QUARKUS_FLYWAY_MIGRATE_AT_START", "true");
         addEnv("QUARKUS_FLYWAY_BASELINE_ON_MIGRATE", "true");
         addEnv("QUARKUS_FLYWAY_CLEAN_AT_START", "false");

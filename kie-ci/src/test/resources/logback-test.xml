@@ -28,6 +28,8 @@
   </appender>
 
   <logger name="org.kie" level="warn"/>
+  <!-- progress of the concurrent build turtle test, only runs with -DrunTurtleTests=true -->
+  <logger name="org.kie.scanner.concurrent" level="info"/>
   <logger name="org.drools" level="warn"/>
 
   <root level="warn">

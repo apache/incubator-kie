@@ -251,7 +251,7 @@ public class PersistenceUtil {
          * @param h2Args startup arguments separated by white chars; if {@code null} or empty, no arguments are passed
          */
         public void start(String h2Args) {
-            System.out.println("running H2 server");
+            logger.debug("running H2 server");
             if (realH2Server == null || !realH2Server.isRunning(false)) {
                 try {
                     DeleteDbFiles.execute("", "JPADroolsFlow", true);

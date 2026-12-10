@@ -361,7 +361,6 @@ public class SpreadsheetCompilerUnitTest {
         final InputStream stream = this.getClass().getResourceAsStream("/data/BasicWorkbook_with_low_values.drl.xls");
         final String drl = converter.compile(stream, XLS);
         assertThat(drl).isNotNull();
-        System.out.println(drl);
 
         // Should parse the correct number
         assertThat(drl).doesNotContain("myObject.size() < 0");

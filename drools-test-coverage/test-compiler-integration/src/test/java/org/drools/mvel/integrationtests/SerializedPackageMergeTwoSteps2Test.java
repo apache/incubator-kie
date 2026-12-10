@@ -38,10 +38,14 @@ import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.kie.api.definition.KiePackage;
 import org.kie.api.runtime.KieSession;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 public class SerializedPackageMergeTwoSteps2Test {
+
+    private static final Logger LOG = LoggerFactory.getLogger(SerializedPackageMergeTwoSteps2Test.class);
 
     // kpackage serialization is not supported. But leave it for standard-drl.
 
@@ -105,7 +109,7 @@ public class SerializedPackageMergeTwoSteps2Test {
 			in = new DroolsObjectInputStream(bis);
 			ret =(Collection<KiePackage>)in.readObject();
 		} catch (Exception ex) {
-			ex.printStackTrace();
+			LOG.error("Unable to deserialize the packages", ex);
 		} finally {
 			try {
 					if(bis != null)

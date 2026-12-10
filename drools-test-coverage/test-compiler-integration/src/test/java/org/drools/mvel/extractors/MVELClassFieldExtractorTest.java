@@ -28,11 +28,15 @@ import org.drools.mvel.MVELDialectRuntimeData;
 import org.drools.wiring.api.classloader.ProjectClassLoader;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
 
 public class MVELClassFieldExtractorTest {
+
+    private static final Logger LOG = LoggerFactory.getLogger(MVELClassFieldExtractorTest.class);
 
     ClassFieldAccessorStore store = new ClassFieldAccessorStore();
     MVELObjectClassFieldReader    extractor;
@@ -224,7 +228,7 @@ public class MVELClassFieldExtractorTest {
                                     }
                                 }
                             } catch ( Exception ex ) {
-                                ex.printStackTrace();
+                                LOG.error("Extractor thread failed", ex);
                                 errors.add( ex );
                             }
                         }
@@ -240,8 +244,7 @@ public class MVELClassFieldExtractorTest {
                 fail( " Errors occured during execution\n" + errors.toString()  );
             }
         } catch ( InterruptedException e ) {
-            e.printStackTrace();
-            fail( "Unexpected exception running test: " + e.getMessage() );
+            fail( "Unexpected exception running test: " + e.getMessage(), e );
         }
     }
 

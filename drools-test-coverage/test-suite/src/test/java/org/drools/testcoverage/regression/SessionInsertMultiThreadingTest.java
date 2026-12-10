@@ -167,7 +167,7 @@ public class SessionInsertMultiThreadingTest {
             try {
                 future.get(10, TimeUnit.SECONDS);
             } catch (Exception e) {
-                e.printStackTrace();
+                LOGGER.error("Session task failed", e);
                 lastException = e;
             }
         }

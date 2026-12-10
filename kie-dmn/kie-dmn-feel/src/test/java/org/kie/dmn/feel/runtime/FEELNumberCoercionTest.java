@@ -39,7 +39,6 @@ class FEELNumberCoercionTest {
         inputVariables.put("x", x);
         inputVariables.put("y", y);
         final String expression = "x " + op.symbol + " y";
-        System.out.println(expression);
         return feel.evaluate(expression, inputVariables);
     }
 

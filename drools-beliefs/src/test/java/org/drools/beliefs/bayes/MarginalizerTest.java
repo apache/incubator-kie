@@ -18,10 +18,14 @@
  */
 package org.drools.beliefs.bayes;
 
+import java.util.Arrays;
+
 import org.drools.beliefs.graph.Graph;
 import org.drools.beliefs.graph.GraphNode;
 import org.junit.jupiter.api.Test;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.drools.beliefs.bayes.GraphTest.addNode;
 import static org.drools.beliefs.bayes.JunctionTreeTest.scaleDouble;
 
@@ -46,7 +50,6 @@ public class MarginalizerTest {
         BayesVariable[] srcVars = new BayesVariable[] { a, b, c, };
 
         int varNumberOfStates = PotentialMultiplier.createNumberOfStates(srcVars);
-        System.out.println( varNumberOfStates );
 
         double[] srcDistribution = new double[varNumberOfStates];
         double x = 0.05;
@@ -56,20 +59,15 @@ public class MarginalizerTest {
         }
         srcDistribution = scaleDouble(3, srcDistribution);
 
-        for ( int i = 0; i <srcDistribution.length; i++ ) {
-            System.out.print(srcDistribution[i] + " ");
-        }
-        System.out.println();
-
 //        public void Marginalizer(BayesVariable[]  srcVars, double[] srcPotentials, BayesVariable var,
 //        double[] varDistribution,  BayesVariable[]  trgVars) {
         double[] trgDistribution = new double[ b.getOutcomes().length ];
 
-        Marginalizer marginalizer = new Marginalizer(srcVars, srcDistribution, b, trgDistribution);
+        new Marginalizer(srcVars, srcDistribution, b, trgDistribution);
 
-        for ( int i = 0; i <trgDistribution.length; i++ ) {
-            System.out.print(trgDistribution[i] + " ");
-        }
-        System.out.println();
+        // source potentials are 0.05, 0.10, ... 1.35; summing out A and C leaves 4.95, 6.30 and 7.65 for B1, B2 and B3,
+        // which the marginalizer then normalizes (total 18.9)
+        assertThat(trgDistribution).containsExactly(new double[] {11.0 / 42, 14.0 / 42, 17.0 / 42}, within(1e-9));
+        assertThat(Arrays.stream(trgDistribution).sum()).isCloseTo(1.0, within(1e-9));
     }
 }

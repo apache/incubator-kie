@@ -76,7 +76,7 @@ public class DrlxCompilerTest {
                         .collect(Collectors.joining("\n"))).isTrue();
 
         PackageDescr packageDescr = drlxCompiler.toPackageDescr(r);
-        System.out.println(new DrlDumper().dump(packageDescr));
+        assertThat(new DrlDumper().dump(packageDescr)).contains("package org.drools.modelcompiler.drlx", "rule \"alternatives\"", "rule \"year2020\"", "rule \"newyear2020\"", "rule \"join\"");
 
     }
 

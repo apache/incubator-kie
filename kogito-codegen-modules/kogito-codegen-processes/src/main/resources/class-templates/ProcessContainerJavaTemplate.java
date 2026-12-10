@@ -35,9 +35,10 @@ public class Processes implements org.kie.kogito.process.Processes {
         this.application = application;
         JobsService jobsService = this.application.config().get(ProcessConfig.class).jobsService();
         UnitOfWorkManager unitOfWorkManager = this.application.config().get(ProcessConfig.class).unitOfWorkManager();
+        org.kie.kogito.uow.UnitOfWorkExecutor unitOfWorkExecutor = this.application.config().get(ProcessConfig.class).unitOfWorkExecutor();
         if (jobsService instanceof InMemoryJobService) {
             InMemoryJobService inMemoryJobService = (InMemoryJobService) jobsService;
-            InMemoryJobContext context = new InMemoryJobContext(null, unitOfWorkManager, this, null);
+            InMemoryJobContext context = new InMemoryJobContext(null, unitOfWorkManager, unitOfWorkExecutor, this, null);
             inMemoryJobService.registerJobExecutorFactory(new InMemoryProcessJobExecutorFactory(context));
         }
     }

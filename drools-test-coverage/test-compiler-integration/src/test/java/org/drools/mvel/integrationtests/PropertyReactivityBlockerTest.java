@@ -111,7 +111,6 @@ public class PropertyReactivityBlockerTest {
         final KieSession ksession = kbase.newKieSession();
 
         ksession.addEventListener(new DebugAgendaEventListener());
-        System.out.println(drl);
         ReteDumper.dumpRete(ksession);
 
         List<String> list = new ArrayList<String>();
@@ -190,7 +189,6 @@ public class PropertyReactivityBlockerTest {
                                                                  drl);
         final KieSession ksession = kbase.newKieSession();
 
-        System.out.println(drl);
         ReteDumper.dumpRete(ksession);
 
         List<String> list = new ArrayList<String>();
@@ -244,7 +242,6 @@ public class PropertyReactivityBlockerTest {
                                                                  drl);
         final KieSession ksession = kbase.newKieSession();
 
-        System.out.println(drl);
         ReteDumper.dumpRete(ksession);
         ksession.addEventListener(new DebugAgendaEventListener());
 
@@ -254,19 +251,12 @@ public class PropertyReactivityBlockerTest {
         Cell c0 = new Cell(0);
         Cell c1 = new Cell(0);
         Neighbor n = new Neighbor(c0, c1);
-        System.out.println("c0: "+c0);
-        System.out.println("c1: "+c1);
-        System.out.println("n:" +n);
         
         ksession.insert(c0);
         ksession.insert(c1);
         ksession.insert(n);
         int x = ksession.fireAllRules();
         
-        System.out.println("from outside:");
-        System.out.println("c0: "+c0);
-        System.out.println("c1: "+c1);
-        System.out.println("n:" +n);
         assertThat(list.size()).isEqualTo(1);
         assertThat(list.get(0)).isEqualTo("C");
     }

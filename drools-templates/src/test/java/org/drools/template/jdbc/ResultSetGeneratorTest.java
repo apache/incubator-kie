@@ -73,8 +73,6 @@ public class ResultSetGeneratorTest {
         final ResultSetGenerator converter = new ResultSetGenerator();
         final String drl = converter.compile(rs, getRulesStream());
 
-        System.out.println(drl);
-
         sta.close();
 
         KnowledgeBuilder kbuilder = KnowledgeBuilderFactory.newKnowledgeBuilder();

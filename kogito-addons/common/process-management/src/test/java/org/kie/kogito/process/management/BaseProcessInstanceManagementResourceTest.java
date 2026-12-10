@@ -128,7 +128,9 @@ class BaseProcessInstanceManagementResourceTest {
         lenient().when(processInstance.timers()).thenReturn(List.of());
         lenient().when(error.failedNodeId()).thenReturn(NODE_ID_ERROR);
         lenient().when(error.errorMessage()).thenReturn("Test error message");
-        lenient().when(application.unitOfWorkManager()).thenReturn(new DefaultUnitOfWorkManager(new CollectingUnitOfWorkFactory()));
+        DefaultUnitOfWorkManager unitOfWorkManager = new DefaultUnitOfWorkManager(new CollectingUnitOfWorkFactory());
+        lenient().when(application.unitOfWorkManager()).thenReturn(unitOfWorkManager);
+        lenient().when(application.unitOfWorkExecutor()).thenReturn(new org.kie.kogito.services.uow.DefaultUnitOfWorkExecutor(unitOfWorkManager));
 
         tested = spy(new BaseProcessInstanceManagementResource(processes, application) {
 

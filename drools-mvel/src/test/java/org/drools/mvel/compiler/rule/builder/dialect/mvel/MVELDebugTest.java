@@ -43,7 +43,6 @@ public class MVELDebugTest {
         InternalKnowledgePackage pkg = builder.getPackage("com.sample");
         MVELConsequence consequence = (MVELConsequence) pkg.getRule("myRule").getConsequence();
         String ruleName = ruleDescr.getNamespace() + "." + ruleDescr.getClassName();
-        System.out.println(ruleName);
         assertThat(ruleName).isEqualTo("com.sample.Rule_myRule");
     }
 

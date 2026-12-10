@@ -31,6 +31,7 @@ import org.drools.base.reteoo.AccumulateContextEntry;
 import org.drools.base.reteoo.BaseTuple;
 import org.drools.base.reteoo.NodeTypeEnums;
 import org.drools.base.rule.Accumulate;
+import org.drools.base.rule.ContextEntry;
 import org.drools.base.rule.Declaration;
 import org.drools.base.rule.Pattern;
 import org.drools.base.rule.TypeDeclaration;
@@ -225,6 +226,27 @@ public class AccumulateNode extends BetaNode {
 
         public abstract void reset();
 
+        /**
+         * Releases the left tuple that an exception may have left in {@link #resultsContext}
+         * between updateFromTuple() and resetTuple().
+         */
+        protected void resetResultsContext() {
+            if (resultsContext instanceof ContextEntry[]) {
+                for (ContextEntry entry : (ContextEntry[]) resultsContext) {
+                    resetContextEntry(entry);
+                }
+            } else if (resultsContext instanceof ContextEntry) {
+                resetContextEntry((ContextEntry) resultsContext);
+            }
+        }
+
+        private static void resetContextEntry(ContextEntry entry) {
+            if (entry != null) {
+                entry.resetTuple();
+                entry.resetFactHandle();
+            }
+        }
+
         @Override
         public long getNodePosMaskBit() {
             return betaMemory.getNodePosMaskBit();
@@ -257,6 +279,7 @@ public class AccumulateNode extends BetaNode {
 
         public void reset() {
             getBetaMemory().reset();
+            resetResultsContext();
             workingMemoryContext = this.accumulator.createWorkingMemoryContext();
         }
     }
@@ -272,6 +295,7 @@ public class AccumulateNode extends BetaNode {
 
         public void reset() {
             getBetaMemory().reset();
+            resetResultsContext();
             workingMemoryContext = new Object[ this.accumulators.length ];
             for( int i = 0; i < this.accumulators.length; i++ ) {
                 ((Object[])workingMemoryContext)[i] = this.accumulators[i].createWorkingMemoryContext();

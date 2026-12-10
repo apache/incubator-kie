@@ -31,7 +31,9 @@
 
     <properties>
         <java.module.name>org.kie.dmn.xsd.resources</java.module.name>
-        <output.spec.directory>${project.build.directory}/classes/org/omg/spec/BPMN</output.spec.directory>        
+        <output.spec.directory>${project.build.directory}/classes/org/omg/spec/BPMN</output.spec.directory>
+        <!-- Fallback used when www.omg.org rejects the download (e.g. 403/429 from CI): same files, pinned to a commit. -->
+        <bpmn.xsd.fallback.url>https://raw.githubusercontent.com/bpmn-io/bpmn-moddle/2f17e50e6ec12812010792128bf3496428f37bcb/resources/bpmn/xsd</bpmn.xsd.fallback.url>
     </properties>
 
     <build>
@@ -56,6 +58,22 @@
                             <unpack>false</unpack>
                             <outputDirectory>${output.spec.directory}/20100501/</outputDirectory>
                             <md5>a9ca10c41d60127161609ce9053b45a4</md5>
+                            <failOnError>false</failOnError>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>20100501_bpmn-fallback-download</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>wget</goal>
+                        </goals>
+                        <configuration>
+                            <url>${bpmn.xsd.fallback.url}/BPMN20.xsd</url>
+                            <unpack>false</unpack>
+                            <outputDirectory>${output.spec.directory}/20100501/</outputDirectory>
+                            <md5>8b99d8ef9692afe1ebda799ffd008fba</md5>
+                            <failOnError>true</failOnError>
+                            <overwrite>false</overwrite>
                         </configuration>
                     </execution>
                     <execution>
@@ -69,6 +87,22 @@
                             <unpack>false</unpack>
                             <outputDirectory>${output.spec.directory}/20100501/</outputDirectory>
                             <md5>59cc95a525cc3c045dee8b4b67c06813</md5>
+                            <failOnError>false</failOnError>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>20100501_bpmndi-fallback-download</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>wget</goal>
+                        </goals>
+                        <configuration>
+                            <url>${bpmn.xsd.fallback.url}/BPMNDI.xsd</url>
+                            <unpack>false</unpack>
+                            <outputDirectory>${output.spec.directory}/20100501/</outputDirectory>
+                            <md5>9e1801c5fc892a402d0f07db0b388076</md5>
+                            <failOnError>true</failOnError>
+                            <overwrite>false</overwrite>
                         </configuration>
                     </execution>
                     <execution>
@@ -82,6 +116,22 @@
                             <unpack>false</unpack>
                             <outputDirectory>${output.spec.directory}/20100501/</outputDirectory>
                             <md5>f7945fe8800f45f6f10b95375a2281bf</md5>
+                            <failOnError>false</failOnError>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>20100501_dc-fallback-download</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>wget</goal>
+                        </goals>
+                        <configuration>
+                            <url>${bpmn.xsd.fallback.url}/DC.xsd</url>
+                            <unpack>false</unpack>
+                            <outputDirectory>${output.spec.directory}/20100501/</outputDirectory>
+                            <md5>5da155b8e6773d1df989845e239627dd</md5>
+                            <failOnError>true</failOnError>
+                            <overwrite>false</overwrite>
                         </configuration>
                     </execution>
                     <execution>
@@ -95,6 +145,22 @@
                             <unpack>false</unpack>
                             <outputDirectory>${output.spec.directory}/20100501/</outputDirectory>
                             <md5>d019b4b9e7e58629c4aac99a33807141</md5>
+                            <failOnError>false</failOnError>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>20100501_di-fallback-download</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>wget</goal>
+                        </goals>
+                        <configuration>
+                            <url>${bpmn.xsd.fallback.url}/DI.xsd</url>
+                            <unpack>false</unpack>
+                            <outputDirectory>${output.spec.directory}/20100501/</outputDirectory>
+                            <md5>19b97cc817b982e5cc62c439f04c8aba</md5>
+                            <failOnError>true</failOnError>
+                            <overwrite>false</overwrite>
                         </configuration>
                     </execution>
                     <execution>
@@ -108,6 +174,22 @@
                             <unpack>false</unpack>
                             <outputDirectory>${output.spec.directory}/20100501/</outputDirectory>
                             <md5>aceeaf99459f3ba31fcf958c5fbd9903</md5>
+                            <failOnError>false</failOnError>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>20100501_semantic-fallback-download</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>wget</goal>
+                        </goals>
+                        <configuration>
+                            <url>${bpmn.xsd.fallback.url}/Semantic.xsd</url>
+                            <unpack>false</unpack>
+                            <outputDirectory>${output.spec.directory}/20100501/</outputDirectory>
+                            <md5>e37086426b14e257ca3edb853eb9c3bc</md5>
+                            <failOnError>true</failOnError>
+                            <overwrite>false</overwrite>
                         </configuration>
                     </execution>
                 </executions>

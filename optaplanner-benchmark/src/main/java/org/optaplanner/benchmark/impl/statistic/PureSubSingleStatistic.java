@@ -24,7 +24,7 @@ import java.util.List;
 
 import jakarta.xml.bind.annotation.XmlSeeAlso;
 
-import org.jfree.chart.JFreeChart;
+import org.knowm.xchart.internal.chartpart.Chart;
 import org.optaplanner.benchmark.config.statistic.SingleStatisticType;
 import org.optaplanner.benchmark.impl.report.BenchmarkReport;
 import org.optaplanner.benchmark.impl.result.SubSingleBenchmarkResult;
@@ -69,7 +69,7 @@ public abstract class PureSubSingleStatistic<Solution_, StatisticPoint_ extends 
 
     public abstract void writeGraphFiles(BenchmarkReport benchmarkReport);
 
-    protected File writeChartToImageFile(JFreeChart chart, String fileNameBase) {
+    protected File writeChartToImageFile(Chart<?, ?> chart, String fileNameBase) {
         File chartFile = new File(subSingleBenchmarkResult.getResultDirectory(), fileNameBase + ".png");
         GraphSupport.writeChartToImageFile(chart, chartFile);
         return chartFile;

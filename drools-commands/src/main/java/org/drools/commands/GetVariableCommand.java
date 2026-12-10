@@ -18,26 +18,11 @@
  */
 package org.drools.commands;
 
-import jakarta.xml.bind.annotation.XmlAccessType;
-import jakarta.xml.bind.annotation.XmlAccessorType;
-import jakarta.xml.bind.annotation.XmlElement;
-import jakarta.xml.bind.annotation.XmlRootElement;
-import jakarta.xml.bind.annotation.XmlSchemaType;
-
 import org.kie.api.command.ExecutableCommand;
 import org.kie.api.runtime.Context;
 import org.kie.internal.command.RegistryContext;
-
-@XmlRootElement(name="get-variable-command")
-@XmlAccessorType(XmlAccessType.FIELD)
 public class GetVariableCommand implements ExecutableCommand<Object> {
-   
-    @XmlElement
-    @XmlSchemaType(name="string")
     private String identifier;
-   
-    @XmlElement
-    @XmlSchemaType(name="string")
     private String contextName;
     
     public GetVariableCommand() {

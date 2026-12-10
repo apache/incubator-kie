@@ -167,7 +167,6 @@ public class KieModuleBuilderTest extends AbstractKieCiTest {
         kfs.write("src/main/java/org/kie/test/Bean.java", createJavaSource(3));
 
         KieBuilder kieBuilder = ks.newKieBuilder(kfs).buildAll();
-        System.out.println(kieBuilder.getResults().getMessages());
         assertThat(kieBuilder.getResults().getMessages().isEmpty()).isTrue();
         return (InternalKieModule) kieBuilder.getKieModule();
     }
