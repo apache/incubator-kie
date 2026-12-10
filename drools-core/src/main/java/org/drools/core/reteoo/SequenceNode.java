@@ -41,7 +41,6 @@ import org.drools.base.reteoo.sequencing.Sequencer;
 import org.drools.core.reteoo.sequencing.SequencerMemoryImpl;
 import org.drools.base.reteoo.sequencing.SequencerMemory;
 import org.drools.base.util.AbstractLinkedListNode;
-import org.drools.base.util.LinkedList;
 import org.drools.core.util.index.TupleList;
 import org.drools.util.bitmask.BitMask;
 
@@ -66,6 +65,10 @@ public class SequenceNode extends LeftTupleSource
     private AlphaAdapter[] alphaAdapters;
 
     private DynamicFilterProto[] dynamicFilters;
+
+    private int[][] adapterFilterIndexes;
+
+    private int[] filterPosition;
 
     private LeftTupleSinkNode      previousTupleSinkNode;
 
@@ -99,6 +102,24 @@ public class SequenceNode extends LeftTupleSource
 
     public void setDynamicFilters(DynamicFilterProto[] dynamicFilters) {
         this.dynamicFilters = dynamicFilters;
+        int adapterCount = 0;
+        for (int i = 0; i < dynamicFilters.length; i++) {
+            adapterCount = Math.max(adapterCount, dynamicFilters[i].getAdapterIndex() + 1);
+        }
+        int[] rowLength = new int[adapterCount];
+        int[] position = new int[dynamicFilters.length];
+        for (int i = 0; i < dynamicFilters.length; i++) {
+            position[i] = rowLength[dynamicFilters[i].getAdapterIndex()]++;
+        }
+        int[][] rows = new int[adapterCount][];
+        for (int a = 0; a < adapterCount; a++) {
+            rows[a] = new int[rowLength[a]];
+        }
+        for (int i = 0; i < dynamicFilters.length; i++) {
+            rows[dynamicFilters[i].getAdapterIndex()][position[i]] = i;
+        }
+        this.adapterFilterIndexes = rows;
+        this.filterPosition = position;
     }
 
     public void doAttach(BuildContext context) {
@@ -138,8 +159,7 @@ public class SequenceNode extends LeftTupleSource
     }
 
     public SequenceNodeMemory createMemory(final RuleBaseConfiguration config, ReteEvaluator reteEvaluator) {
-        LinkedList<DynamicFilter>[] activeFilters = new LinkedList[alphaAdapters.length];
-        SequenceNodeMemory          memory  = new SequenceNodeMemory(this, activeFilters, new DynamicFilter[dynamicFilters.length]);
+        SequenceNodeMemory memory = new SequenceNodeMemory(this, new DynamicFilter[dynamicFilters.length]);
         return memory;
     }
 
@@ -195,15 +215,20 @@ public class SequenceNode extends LeftTupleSource
 
         private SegmentMemory     memory;
 
-        private LinkedList<DynamicFilter>[] activeFilters;
+        // Per alpha adapter: bit p is set while the filter at position p of that adapter's row is active.
+        private final long[] activeFilterMask;
+
+        private final int[][] adapterFilterIndexes;
+
+        private final int[] filterPosition;
 
         // Per alpha adapter: the number of deliveries in progress to that adapter's active filters. It is more than
         // one when code running inside a delivery inserts an event that is delivered at once.
         private final int[] delivering;
 
-        // Per alpha adapter: a filter emptied during a delivery, and an adapter that left its filter during one, are
-        // still linked and are unlinked when the last delivery in progress to that alpha adapter ends. The filters
-        // share this array and the one above, and set the flag themselves.
+        // Per alpha adapter: an adapter that left its filter during a delivery is still linked, and is unlinked when
+        // the last delivery in progress to that alpha adapter ends. The filters share this array and the one above,
+        // and set the flag themselves.
         private final boolean[] pendingRemoval;
 
         private static final long NO_DELIVERY = -1L;
@@ -235,38 +260,22 @@ public class SequenceNode extends LeftTupleSource
 
         private long          nodePosMaskBit;
 
-        public SequenceNodeMemory(SequenceNode node, LinkedList<DynamicFilter>[] activeFilters, DynamicFilter[] filters) {
+        public SequenceNodeMemory(SequenceNode node, DynamicFilter[] filters) {
             this.node = node;
             this.stagedChildTuples = new TupleSetsImpl();
             this.leftTupleMemory = new TupleList();
-            this.activeFilters = activeFilters;
+            this.adapterFilterIndexes = node.adapterFilterIndexes;
+            this.filterPosition = node.filterPosition;
+            this.activeFilterMask = new long[adapterFilterIndexes.length];
             this.filters = filters;
-            this.delivering = new int[activeFilters.length];
-            this.pendingRemoval = new boolean[activeFilters.length];
+            this.delivering = new int[adapterFilterIndexes.length];
+            this.pendingRemoval = new boolean[adapterFilterIndexes.length];
         }
 
-        public void addActiveFilter(DynamicFilter filter) {
-            int adapterIdx = filter.getAdapterIndex();
-            if (this.activeFilters[adapterIdx] == null) {
-                this.activeFilters[adapterIdx] = new LinkedList<>();
-            }
-            this.activeFilters[adapterIdx].add(filter);
-        }
-
+        // At once, during a delivery too: each walk keeps what it has still to visit in a local and drops this
+        // filter at its next re-read of the mask.
         public void removeActiveFilter(DynamicFilter filter) {
-            int adapterIdx = filter.getAdapterIndex();
-            if (delivering[adapterIdx] > 0) {
-                // An event is being delivered to this list. Unlinking now would null the links a delivery
-                // loop is following, and the filters after this one would miss the event. endDelivery() unlinks.
-                pendingRemoval[adapterIdx] = true;
-                return;
-            }
-            this.activeFilters[adapterIdx].remove(filter);
-        }
-
-        private boolean isLinked(DynamicFilter filter) {
-            LinkedList<DynamicFilter> list = this.activeFilters[filter.getAdapterIndex()];
-            return list != null && (filter.getPrevious() != null || filter.getNext() != null || list.getFirst() == filter);
+            activeFilterMask[filter.getAdapterIndex()] &= ~filter.getActiveBit();
         }
 
         // Returns the mark of the event. A delivery can begin while another is in progress: the caller reads the
@@ -302,14 +311,12 @@ public class SequenceNode extends LeftTupleSource
             // Not above zero when the memory was reset from inside the delivery.
             if (delivering[adapterIdx] > 0 && --delivering[adapterIdx] == 0 && pendingRemoval[adapterIdx]) {
                 pendingRemoval[adapterIdx] = false;
-                LinkedList<DynamicFilter> list = this.activeFilters[adapterIdx];
-                for (DynamicFilter f = list.getFirst(); f != null; ) {
-                    DynamicFilter next = f.getNext();
-                    f.sweepRetired();
-                    if (f.isEmpty()) {
-                        list.remove(f);
+                int[] filterIndexes = adapterFilterIndexes[adapterIdx];
+                for (int i = 0; i < filterIndexes.length; i++) {
+                    DynamicFilter filter = filters[filterIndexes[i]];
+                    if (filter != null) {
+                        filter.sweepRetired();
                     }
-                    f = next;
                 }
             }
         }
@@ -318,8 +325,8 @@ public class SequenceNode extends LeftTupleSource
             return generation;
         }
 
-        public LinkedList<DynamicFilter>[] getActiveFilters() {
-            return this.activeFilters;
+        public long[] getActiveFilterMask() {
+            return activeFilterMask;
         }
 
         public DynamicFilter[] getFilters() {
@@ -363,10 +370,8 @@ public class SequenceNode extends LeftTupleSource
             generation++;
             leftTupleMemory.clear();
             stagedChildTuples.resetAll();
-            for (int i = 0; i < activeFilters.length; i++) {
-                if (activeFilters[i] != null) {
-                    activeFilters[i].clear();
-                }
+            for (int i = 0; i < activeFilterMask.length; i++) {
+                activeFilterMask[i] = 0L;
                 delivering[i] = 0;
                 pendingRemoval[i] = false;
             }
@@ -380,12 +385,10 @@ public class SequenceNode extends LeftTupleSource
 
             if (filter == null) {
                 DynamicFilterProto proto = node.getDynamicFilters()[filterIndex];
-                filter = new DynamicFilter(proto, delivering, pendingRemoval);
+                filter = new DynamicFilter(proto, delivering, pendingRemoval, 1L << filterPosition[filterIndex]);
                 filters[filterIndex] = filter;
-                addActiveFilter(filter);
-            } else if (filter.isEmpty() && !isLinked(filter)) {
-                addActiveFilter(filter);
             }
+            activeFilterMask[filter.getAdapterIndex()] |= filter.getActiveBit();
 
             return filter;
         }
@@ -426,8 +429,6 @@ public class SequenceNode extends LeftTupleSource
             RightTupleSink {
         private int          adapterIndex;
 
-        private ObjectTypeNodeId otnId;
-
         private SequenceNode node;
 
 
@@ -442,29 +443,24 @@ public class SequenceNode extends LeftTupleSource
                                  final ReteEvaluator reteEvaluator) {
             SequenceNodeMemory memory = reteEvaluator.getNodeMemory(node);
 
-            LinkedList<DynamicFilter> filters = memory.getActiveFilters()[adapterIndex];
-            if (filters != null && !filters.isEmpty()) {
-                // A delivery can advance a step, which empties filters and activates others. While this loop runs,
-                // emptied filters stay linked (see removeActiveFilter), so the walk never loses its place; a filter
-                // emptied on the way is skipped. Filters appended by this delivery lie beyond `last` and do not
-                // receive the event that activated them. Code run by the delivery can insert an event, which in a
-                // session that is not thread-safe is delivered here at once, inside this delivery.
-                DynamicFilter last = filters.getLast();
-                long outerEpoch = memory.getDeliveryEpoch();
-                long outerMark = memory.getDeliveryMark();
-                long mark = memory.beginDelivery(adapterIndex, pctx.getPropagationNumber());
-                try {
-                    for (DynamicFilter f = filters.getFirst(); f != null; f = f.getNext()) {
-                        if (!f.isEmpty()) {
-                            f.assertObject(factHandle, reteEvaluator, mark);
-                        }
-                        if (f == last) {
-                            break;
-                        }
-                    }
-                } finally {
-                    memory.endDelivery(adapterIndex, outerEpoch, outerMark);
+            long active = memory.activeFilterMask[adapterIndex];
+            if (active == 0L) {
+                return;
+            }
+            int[] filterIndexes = memory.adapterFilterIndexes[adapterIndex];
+            long outerEpoch = memory.getDeliveryEpoch();
+            long outerMark = memory.getDeliveryMark();
+            long mark = memory.beginDelivery(adapterIndex, pctx.getPropagationNumber());
+            try {
+                while (active != 0L) {
+                    memory.filters[filterIndexes[Long.numberOfTrailingZeros(active)]].assertObject(factHandle, reteEvaluator, mark);
+                    active &= active - 1;
+                    // A delivery can empty filters still to be visited (a step transition, an event inserted or a
+                    // timeout run inside it): they are dropped here. A filter it activates was not in the snapshot.
+                    active &= memory.activeFilterMask[adapterIndex];
                 }
+            } finally {
+                memory.endDelivery(adapterIndex, outerEpoch, outerMark);
             }
         }
 
@@ -529,11 +525,6 @@ public class SequenceNode extends LeftTupleSource
         @Override
         public void updateSink(ObjectSink sink, PropagationContext context, InternalWorkingMemory workingMemory) {
 
-        }
-
-        @Override
-        public ObjectTypeNodeId getInputOtnId() {
-            return otnId;
         }
 
         public int getType() {

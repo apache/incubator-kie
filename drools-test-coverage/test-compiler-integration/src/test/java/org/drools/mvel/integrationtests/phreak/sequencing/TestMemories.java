@@ -31,7 +31,6 @@ import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProce
 import org.drools.base.reteoo.sequencing.steps.Step;
 import org.drools.base.rule.EntryPointId;
 import org.drools.base.rule.Pattern;
-import org.drools.base.util.LinkedList;
 import org.drools.core.ClockType;
 import org.drools.core.SessionConfiguration;
 import org.drools.core.common.InternalFactHandle;
@@ -99,8 +98,8 @@ public class TestMemories extends AbstractPhreakSequencerSubsequenceTest {
 
         // make sure these are empty
         assertThat(nodeMemory.getFilters()).usingRecursiveComparison().isEqualTo(new DynamicFilter[3]);
-        assertThat(nodeMemory.getActiveFilters()).usingRecursiveComparison().isEqualTo(new LinkedList[3]);
-        assertThat(nodeMemory.getActiveFilters()).usingRecursiveComparison().isEqualTo(new LinkedList[3]);
+        assertThat(nodeMemory.getActiveFilterMask()).containsExactly(0L, 0L, 0L);
+        assertThat(nodeMemory.getActiveFilterMask()).containsExactly(0L, 0L, 0L);
         assertThat(sequenceMemory.getActiveSignalAdapters()).usingRecursiveComparison().isEqualTo(new SignalAdapter[4]);
         assertThat(sequenceMemory.getSignalAdapters()).usingRecursiveComparison().isEqualTo(new SignalAdapter[4]);
         assertThat(getCurrentStep(sequencerMemory)).isEqualTo(0);

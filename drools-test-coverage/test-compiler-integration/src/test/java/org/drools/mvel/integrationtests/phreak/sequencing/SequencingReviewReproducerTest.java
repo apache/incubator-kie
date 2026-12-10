@@ -406,6 +406,38 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     }
 
     /**
+     * BUG-10, the order the filter mask fixes. Step 0 = F0, step 1 = F1, step 2 = F2, all on BEvent. The first
+     * tuple is on step 1 and the second on step 0, so F1 became active before F0 did. One event passes F0 and F1.
+     * The mask visits F0 first: the second tuple advances onto F1, which is still to be visited, and the event must
+     * not reach it there. The linked list visited F1 first, which hid the case.
+     */
+    @Test
+    public void bug10_fixedWalkOrderDoesNotDoubleAdvance() {
+        initKBaseWithEmptyRule();
+        LogicGate step0 = terminatingGate(Gates::and, 0, new int[]{0}, new int[]{0});
+        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
+        LogicGate step2 = terminatingGate(Gates::and, 2, new int[]{2}, new int[]{2});
+        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1)), Step.of(new LogicCircuit(step2))),
+                bEventPattern(b -> b.getText().equals("go") || b.getText().equals("both")),
+                bEventPattern(b -> b.getText().equals("both")),
+                bEventPattern(b -> b.getText().equals("end")));
+
+        createSession();
+        SequenceMemory first = memoryOf(fhA0);
+        session.insert(new BEvent(0, "go"));
+        session.fireAllRules();
+        SequenceMemory second = memoryOf(insertAnchor(1));
+        assertThat(first.getStep()).isEqualTo(1);
+        assertThat(second.getStep()).isEqualTo(0);
+
+        session.insert(new BEvent(1, "both"));
+        session.fireAllRules();
+
+        assertThat(first.getStep()).as("first tuple advanced on F1").isEqualTo(2);
+        assertThat(second.getStep()).as("second tuple advanced on F0 only").isEqualTo(1);
+    }
+
+    /**
      * BUG-11, a filter emptied before a nested delivery. In a session that is not thread-safe an event inserted
      * by code running inside a delivery is delivered at once. Step 0 = F0, step 1 = F1, step 2 = F2, all on BEvent.
      * The first tuple waits on F2 and the second on F0, with F0 linked ahead of F2. One event matches F0 and F2:
@@ -597,6 +629,51 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
         assertThat(first.getStep()).as("matched before the clock moved").isEqualTo(1);
         assertThat(second.getStep()).as("failed by its timeout").isEqualTo(2);
         assertThat(third.getStep()).as("failed by its timeout").isEqualTo(2);
+    }
+
+    /**
+     * BUG-11, the active filters changed under the outer walk by a nested delivery. Four single-filter steps on
+     * BEvent: F0 and F1 with the key of the tuple's A, F2 and F3 without. The outer event passes F0, F2 and F3; the
+     * nested event passes F1 and F2. One tuple is on step 0 and its step-0 output inserts the nested event after it
+     * advances; the other is on step 2; F3 is inactive when the outer walk begins. The nested delivery advances the
+     * first tuple onto F2 in place of the second, empties F1 and activates F3, by advancing the second tuple. The
+     * outer walk then visits F2, where it reaches no adapter, and does not visit F3.
+     */
+    @Test
+    public void bug11_nestedDeliveryChangesTheActiveFiltersUnderTheOuterWalk() {
+        initKBaseWithEmptyRule();
+        TaskOutput output = new TaskOutput(false);
+        LogicGate step0 = gate(output, 0);
+        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
+        LogicGate step2 = terminatingGate(Gates::and, 2, new int[]{2}, new int[]{2});
+        LogicGate step3 = terminatingGate(Gates::and, 3, new int[]{3}, new int[]{3});
+        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1)),
+                             Step.of(new LogicCircuit(step2)), Step.of(new LogicCircuit(step3))),
+                bEventOfAnchorPattern(b -> b.getText().equals("s0") || b.getText().equals("outer")),
+                bEventOfAnchorPattern(b -> b.getText().equals("s1") || b.getText().equals("inner")),
+                bEventPattern(b -> b.getText().equals("outer") || b.getText().equals("inner")),
+                bEventPattern(b -> b.getText().equals("outer")));
+
+        createSession();                                   // A(0), step 0
+        SequenceMemory onStep2 = memoryOf(fhA0);
+        SequenceMemory onStep0 = memoryOf(insertAnchor(1)); // A(1), step 0
+        session.insert(new BEvent(0, "s0"));               // A(0) -> step 1
+        session.insert(new BEvent(0, "s1"));               // A(0) -> step 2: F0 (A(1)) and F2 (A(0)) active
+        session.fireAllRules();
+        assertThat(onStep0.getStep()).isEqualTo(0);
+        assertThat(onStep2.getStep()).isEqualTo(2);
+
+        output.arm(() -> session.insert(new BEvent(1, "inner")));
+        session.insert(new BEvent(1, "outer"));
+        session.fireAllRules();
+
+        assertThat(onStep0.getStep()).as("advanced once on the outer event and once on the nested one").isEqualTo(2);
+        assertThat(onStep2.getStep()).as("advanced on the nested event, and not again on F3").isEqualTo(3);
+
+        session.insert(new BEvent(2, "outer"));            // F2 and F3 hold the adapters registered during the walk
+        session.fireAllRules();
+        assertThat(onStep0.getStep()).as("reached on F2").isEqualTo(3);
+        assertThat(onStep2.getStep()).as("reached on F3 and completed").isEqualTo(4);
     }
 
     /**

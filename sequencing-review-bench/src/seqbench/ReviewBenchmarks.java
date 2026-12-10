@@ -203,7 +203,7 @@ public class ReviewBenchmarks {
         @Setup
         public void setup() {
             sink = new CountingSink();
-            filter = new DynamicFilter(new DynamicFilterProto(new KeyConstraint(), 0));
+            filter = new DynamicFilter(new DynamicFilterProto(new KeyConstraint(), 0), 1L);
             LogicGate gate = new LogicGate(Gates::and, 0, new int[]{0}, new int[]{0}, 0);
             gate.setOutput(sink);
 
@@ -271,8 +271,8 @@ public class ReviewBenchmarks {
         @Setup
         public void setup() {
             DynamicFilter[] filters = {
-                new DynamicFilter(new DynamicFilterProto(new KeyConstraint(), 0)),
-                new DynamicFilter(new DynamicFilterProto(new KeyConstraint(), 0))};
+                new DynamicFilter(new DynamicFilterProto(new KeyConstraint(), 0), 1L),
+                new DynamicFilter(new DynamicFilterProto(new KeyConstraint(), 0), 1L)};
             sequencerMemory = new StubSequencerMemory(0, filters);
             memory = Support.memory(sequencerMemory, 1, 2);
             gate = new LogicGate(Gates::and, 0, new int[]{0, 1}, new int[]{0, 1}, 0);

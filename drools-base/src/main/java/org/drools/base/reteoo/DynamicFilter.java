@@ -22,14 +22,14 @@ import org.drools.base.base.ValueResolver;
 import org.drools.base.rule.ContextEntry;
 import org.drools.base.rule.constraint.AlphaNodeFieldConstraint;
 import org.drools.base.rule.constraint.BetaConstraint;
-import org.drools.base.util.AbstractLinkedListNode;
 import org.drools.base.util.LinkedList;
 import org.kie.api.runtime.rule.FactHandle;
 
-public class DynamicFilter extends AbstractLinkedListNode<DynamicFilter> {
+public class DynamicFilter {
     private AlphaNodeFieldConstraint  constraint;
     private LinkedList<SignalAdapter> signalAdapters;
     private int                       adapterIndex;
+    private final long                activeBit;
 
     // The node memory's count, per alpha adapter, of deliveries in progress, and its flag that something is to be
     // unlinked when the last of them ends. Null for a filter that is not owned by a node memory.
@@ -40,20 +40,25 @@ public class DynamicFilter extends AbstractLinkedListNode<DynamicFilter> {
     private int                       registered;
     private SignalAdapter             retired;
 
-    public DynamicFilter(DynamicFilterProto proto) {
-        this(proto, null, null);
+    public DynamicFilter(DynamicFilterProto proto, long activeBit) {
+        this(proto, null, null, activeBit);
     }
 
-    public DynamicFilter(DynamicFilterProto proto, int[] delivering, boolean[] pendingRemoval) {
+    public DynamicFilter(DynamicFilterProto proto, int[] delivering, boolean[] pendingRemoval, long activeBit) {
         this.constraint     = proto.getConstraint();
         this.adapterIndex   = proto.getAdapterIndex();
         this.signalAdapters = new LinkedList<>();
         this.delivering     = delivering;
         this.pendingRemoval = pendingRemoval;
+        this.activeBit      = activeBit;
     }
 
     public int getAdapterIndex() {
         return adapterIndex;
+    }
+
+    public long getActiveBit() {
+        return activeBit;
     }
 
     public void addSignalAdapter(SignalAdapter signalAdapter, long registrationStamp) {
