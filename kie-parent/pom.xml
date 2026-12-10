@@ -114,8 +114,12 @@
     <version.com.google.protobuf>3.25.5</version.com.google.protobuf>
     <version.com.graphql-java>25.0</version.com.graphql-java>
     <version.com.graphql-java-extended-scalars>24.0</version.com.graphql-java-extended-scalars>
-    <version.com.h2>2.4.240</version.com.h2>
-    <version.com.h2database>2.4.240</version.com.h2database>
+    <!-- quarkus-bom 3.33.5 manages com.h2database:h2 at 2.5.252 and Quarkus' Hibernate ORM extension fails at
+         startup ("configured to run with a database version of at least '2.5.252', but the actual version is
+         '2.4.240'") if the H2 on the classpath is older. Keep in line with the h2 version managed by quarkus-bom;
+         re-check on every Quarkus bump. -->
+    <version.com.h2>2.5.252</version.com.h2>
+    <version.com.h2database>2.5.252</version.com.h2database>
     <version.com.jayway.jsonpath>2.9.0</version.com.jayway.jsonpath>
     <!-- victools should align with Jackson if possible -->
     <version.com.miglayout>3.7.4</version.com.miglayout>
