@@ -51,8 +51,10 @@ import org.kie.api.builder.KieModule;
 import org.kie.api.command.Command;
 import org.kie.api.conf.SequentialOption;
 import org.kie.api.conf.SessionsPoolOption;
+import org.kie.api.event.rule.ObjectInsertedEvent;
 import org.kie.api.runtime.KieContainer;
 import org.kie.api.runtime.KieContainerSessionsPool;
+import org.kie.api.runtime.KieRuntime;
 import org.kie.api.runtime.KieSession;
 import org.kie.api.runtime.KieSessionsPool;
 import org.kie.api.runtime.StatelessKieSession;
@@ -683,6 +685,93 @@ public class SessionsPoolTest {
             KieSession ksession2 = pool.newKieSession();
             assertThat(ksession2).isSameAs(ksession1);
             ksession2.dispose();
+        } finally {
+            pool.shutdown();
+        }
+    }
+
+    @ParameterizedTest(name = "KieBase type={0}")
+    @MethodSource("parameters")
+    public void testPooledSessionIsDiscardedAfterQueryException(KieBaseTestConfiguration kieBaseTestConfiguration) {
+        String drl =
+                "import " + ThrowingFact.class.getCanonicalName() + ";\n" +
+                "query Q\n" +
+                "  $f : ThrowingFact()\n" +
+                "  Integer( intValue > $f.getValue() )\n" +
+                "end\n";
+        final KieModule kieModule = KieUtil.getKieModuleFromDrls("test", kieBaseTestConfiguration, drl);
+        final KieContainerSessionsPool pool = KieServices.get().newKieContainer(kieModule.getReleaseId()).newKieSessionsPool(1);
+        try {
+            KieSession ksession1 = pool.newKieSession();
+            ksession1.insert(new ThrowingFact());
+            ksession1.insert(3);
+            assertThatThrownBy(() -> ksession1.getQueryResults("Q")).isInstanceOf(RuntimeException.class);
+            ksession1.dispose();
+
+            KieSession ksession2 = pool.newKieSession();
+            assertThat(ksession2).isNotSameAs(ksession1);
+            ksession2.dispose();
+        } finally {
+            pool.shutdown();
+        }
+    }
+
+    @ParameterizedTest(name = "KieBase type={0}")
+    @MethodSource("parameters")
+    public void testPooledSessionIsDiscardedAfterError(KieBaseTestConfiguration kieBaseTestConfiguration) {
+        String drl =
+                "rule R1 when\n" +
+                "  String()\n" +
+                "then\n" +
+                "  throw new AssertionError(\"consequence failure\");\n" +
+                "end\n";
+        final KieModule kieModule = KieUtil.getKieModuleFromDrls("test", kieBaseTestConfiguration, drl);
+        final KieContainerSessionsPool pool = KieServices.get().newKieContainer(kieModule.getReleaseId()).newKieSessionsPool(1);
+        try {
+            KieSession ksession1 = pool.newKieSession();
+            ksession1.insert("hello");
+            assertThatThrownBy(ksession1::fireAllRules).isInstanceOf(AssertionError.class);
+            ksession1.dispose();
+
+            KieSession ksession2 = pool.newKieSession();
+            assertThat(ksession2).isNotSameAs(ksession1);
+            ksession2.dispose();
+        } finally {
+            pool.shutdown();
+        }
+    }
+
+    @ParameterizedTest(name = "KieBase type={0}")
+    @MethodSource("parameters")
+    public void testPooledStatelessSessionIsDiscardedAfterException(KieBaseTestConfiguration kieBaseTestConfiguration) {
+        String drl =
+                "import " + ThrowingFact.class.getCanonicalName() + ";\n" +
+                "rule R1 when\n" +
+                "  $f : ThrowingFact()\n" +
+                "  Integer( intValue > $f.getValue() )\n" +
+                "then\n" +
+                "end\n";
+        final KieModule kieModule = KieUtil.getKieModuleFromDrls("test", kieBaseTestConfiguration, drl);
+        final KieContainerSessionsPool pool = KieServices.get().newKieContainer(kieModule.getReleaseId()).newKieSessionsPool(1);
+        try {
+            StatelessKieSession session = pool.newStatelessKieSession();
+            List<KieRuntime> usedSessions = new ArrayList<>();
+            session.addEventListener(new DefaultRuleRuntimeEventListener() {
+                @Override
+                public void objectInserted(ObjectInsertedEvent event) {
+                    usedSessions.add(event.getKieRuntime());
+                }
+            });
+
+            session.execute("hello");
+            assertThatThrownBy(() -> session.execute(List.of(new ThrowingFact(), 3))).isInstanceOf(RuntimeException.class);
+            session.execute("world");
+
+            assertThat(usedSessions).hasSize(4);
+            // without an exception the pooled session is reused
+            assertThat(usedSessions.get(1)).isSameAs(usedSessions.get(0));
+            // after the exception the session is discarded and a new one is used
+            assertThat(usedSessions.get(3)).isNotSameAs(usedSessions.get(0));
         } finally {
             pool.shutdown();
         }

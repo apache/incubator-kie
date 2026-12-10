@@ -70,15 +70,17 @@ public class ScalablePool<T> {
     }
 
     public void discard(T t) {
+        // remove first, by identity, and dispose only if this pool still tracks t:
+        // a resource already disposed by shutdown() must not be disposed again
+        boolean owned;
+        resourcesLock.lock();
         try {
-            disposer.accept( t );
+            owned = resources.removeIf( r -> r == t );
         } finally {
-            resourcesLock.lock();
-            try {
-                resources.remove( t );
-            } finally {
-                resourcesLock.unlock();
-            }
+            resourcesLock.unlock();
+        }
+        if (owned) {
+            disposer.accept( t );
         }
     }
 

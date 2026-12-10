@@ -550,21 +550,31 @@ public class StatefulKnowledgeSessionImpl extends AbstractRuntime
     // thread-safe mode; with parallelExecution or non-thread-safe sessions the
     // propagation runs inline and an exception could leave stale state, but
     // that combination with session pooling is not currently covered.
+    // Any Throwable taints the session, including Errors (e.g. StackOverflowError
+    // or AssertionError from a consequence), which are not wrapped by the
+    // ConsequenceExceptionHandler. The throwable is always propagated unchanged.
     private <T> T taintOnException(Supplier<T> op) {
+        boolean completed = false;
         try {
-            return op.get();
-        } catch (RuntimeException e) {
-            tainted = true;
-            throw e;
+            T result = op.get();
+            completed = true;
+            return result;
+        } finally {
+            if (!completed) {
+                tainted = true;
+            }
         }
     }
 
     private void taintOnException(Runnable op) {
+        boolean completed = false;
         try {
             op.run();
-        } catch (RuntimeException e) {
-            tainted = true;
-            throw e;
+            completed = true;
+        } finally {
+            if (!completed) {
+                tainted = true;
+            }
         }
     }
 
