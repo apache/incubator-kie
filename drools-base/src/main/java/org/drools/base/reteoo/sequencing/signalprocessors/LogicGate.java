@@ -208,15 +208,12 @@ public class LogicGate extends SignalProcessor {
      * matched within a deadline.  Used to implement {@code within(Duration, step)}.
      */
     public interface PropagationTimer {
-        /** Called when the gate activates (step becomes active). */
         default void activated(SequenceMemory memory, ValueResolver valueResolver) {}
 
-        /** Called when the gate matches (step fires). */
         default void matched(SequenceMemory memory, ValueResolver valueResolver) {
-            // default: propagate immediately
+            // no default behaviour: an implementation must propagate, as TimeoutTimer.matched does
         }
 
-        /** Called when the gate deactivates without having matched (timeout or step reset). */
         default void failed(SequenceMemory memory, ValueResolver valueResolver) {}
     }
 

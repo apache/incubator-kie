@@ -73,9 +73,7 @@ public class LogicGateOutputSignalProcessor extends SignalProcessor {
 
     @Override
     protected void reset(SequenceMemory memory, ValueResolver valueResolver) {
-        // No-op: LogicGateOutputSignalProcessor is a fan-out node whose reset is driven
-        // by each downstream LogicGate resetting itself via resetPrior(). There is no
-        // state held here that needs clearing.
+        // stateless: each downstream gate resets itself
     }
 
     public void clearParentBit(SequenceMemory memory, ValueResolver valueResolver) {
