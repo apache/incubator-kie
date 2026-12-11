@@ -38,7 +38,7 @@ public class $Type$Resource {
                                   $signalType$ data) {
         $Type$ model = new $Type$();
         model.set$SetModelMethodName$(data);
-        this.processService.createProcessInstance(process,
+        ProcessInstance<$Type$> pi = this.processService.createProcessInstance(process,
                                                   businessKey,
                                                   model,
                                                   httpHeaders.getRequestHeaders(),
@@ -46,7 +46,7 @@ public class $Type$Resource {
                                                   "$signalName$",
                                                   httpHeaders.getHeaderString("X-KOGITO-ReferenceId"),
                                                   null);
-        return Response.accepted().build();
+        return Response.accepted().entity(pi.checkError().variables().toModel()).build();
     }
 
     @POST

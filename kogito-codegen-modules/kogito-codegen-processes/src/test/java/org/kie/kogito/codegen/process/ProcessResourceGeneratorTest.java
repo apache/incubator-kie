@@ -383,8 +383,6 @@ public class ProcessResourceGeneratorTest {
 
         ClassOrInterfaceDeclaration classDeclaration = getResourceClassDeclaration(contextBuilder, fileName);
 
-        KogitoWorkflowProcess process = parseProcess(fileName);
-
         MethodDeclaration startSignalMethod = classDeclaration.getMethods().stream()
                 .filter(method -> isRestMethod(method) && method.getNameAsString().equals(SIGNAL_METHOD + signalName))
                 .findFirst()
@@ -401,11 +399,10 @@ public class ProcessResourceGeneratorTest {
                 .stream()
                 .anyMatch(child -> child.toString().equals("model.setMessage(data);"))).isTrue();
 
-        String outputType = new ModelClassGenerator(contextBuilder.build(), process).simpleName() + "Output";
-
-        classDeclaration.getMethods().stream()
-                .filter(method -> isRestMethod(method) && method.getNameAsString().startsWith(SIGNAL_METHOD + "0"))
-                .forEach(method -> assertMethodOutputModelType(method, outputType));
+        // a signal used only by a start event must not expose an endpoint to signal an existing instance
+        assertThat(classDeclaration.getMethods().stream()
+                .filter(method -> isRestMethod(method) && method.getNameAsString().startsWith(SIGNAL_METHOD + "0")))
+                        .isEmpty();
     }
 
     @ParameterizedTest
@@ -415,8 +412,6 @@ public class ProcessResourceGeneratorTest {
         String signalName = "start";
 
         ClassOrInterfaceDeclaration classDeclaration = getResourceClassDeclaration(contextBuilder, fileName);
-
-        KogitoWorkflowProcess process = parseProcess(fileName);
 
         MethodDeclaration startSignalMethod = classDeclaration.getMethods().stream()
                 .filter(method -> isRestMethod(method) && method.getNameAsString().equals(SIGNAL_METHOD + signalName))
@@ -433,11 +428,23 @@ public class ProcessResourceGeneratorTest {
                 .stream()
                 .anyMatch(child -> child.toString().equals("model.setMessage(data);"))).isFalse();
 
-        String outputType = new ModelClassGenerator(contextBuilder.build(), process).simpleName() + "Output";
+        // a signal used only by a start event must not expose an endpoint to signal an existing instance
+        assertThat(classDeclaration.getMethods().stream()
+                .filter(method -> isRestMethod(method) && method.getNameAsString().startsWith(SIGNAL_METHOD + "0")))
+                        .isEmpty();
+    }
 
-        classDeclaration.getMethods().stream()
-                .filter(method -> isRestMethod(method) && method.getNameAsString().startsWith(SIGNAL_METHOD + "0"))
-                .forEach(method -> assertMethodOutputModelType(method, outputType));
+    @ParameterizedTest
+    @MethodSource("org.kie.kogito.codegen.api.utils.KogitoContextTestUtils#restContextBuilders")
+    void testMessageStartEventDoesNotGenerateSignalEndpoints(KogitoBuildContext.Builder contextBuilder) {
+        String fileName = "src/test/resources/messagestartevent/MessageStartEvent.bpmn2";
+
+        ClassOrInterfaceDeclaration classDeclaration = getResourceClassDeclaration(contextBuilder, fileName);
+
+        // a message start event is only triggered through the messaging channel, never through a signal endpoint
+        assertThat(classDeclaration.getMethods().stream()
+                .filter(method -> isRestMethod(method) && method.getNameAsString().startsWith(SIGNAL_METHOD)))
+                        .isEmpty();
     }
 
     @ParameterizedTest
@@ -531,6 +538,7 @@ public class ProcessResourceGeneratorTest {
         toReturn
                 .withWorkItems(new WorkItemModelClassGenerator(workFlowProcess).generate())
                 .withSignals(metaData.getSignals())
+                .withStartOnlySignals(metaData.getStartOnlySignals())
                 .withTriggers(metaData.isStartable(), metaData.isDynamic(), metaData.getTriggers());
         return toReturn;
     }

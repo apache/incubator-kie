@@ -42,7 +42,7 @@ public class $Type$Resource {
         $Type$ model = new $Type$();
         model.set$SetModelMethodName$(data);
 
-        this.processService.createProcessInstance(process,
+        ProcessInstance<$Type$> pi = this.processService.createProcessInstance(process,
                                                   businessKey,
                                                   model,
                                                   httpHeaders.asMultiValueMap(),
@@ -51,7 +51,7 @@ public class $Type$Resource {
                                                   httpHeaders.getOrEmpty("X-KOGITO-ReferenceId").stream().findFirst().orElse(null),
                                                   null);
 
-        return ResponseEntity.accepted().build();
+        return ResponseEntity.accepted().body(pi.checkError().variables().toModel());
     }
 
     @PostMapping(value = "/{id}/$signalPath$", produces = MediaType.APPLICATION_JSON_VALUE, consumes = MediaType.APPLICATION_JSON_VALUE)
