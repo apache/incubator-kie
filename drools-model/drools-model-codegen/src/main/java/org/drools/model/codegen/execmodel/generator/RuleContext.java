@@ -378,7 +378,7 @@ public class RuleContext {
         if (varType != null) {
             return varType;
         }
-        DeclarationSpec decl = scopedDeclarations.get("$p" );
+        DeclarationSpec decl = getDeclaration( name );
         return decl instanceof TypedDeclarationSpec tDecl ? tDecl.getDeclarationClass() : null;
     }
 

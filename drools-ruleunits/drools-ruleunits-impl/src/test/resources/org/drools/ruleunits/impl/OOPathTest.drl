@@ -27,3 +27,16 @@ when
 then
     results.add("it worked!");
 end
+
+rule BoundVariableInOOPath
+when
+    $person : /persons[ age >= 18 ]
+    /$person/addresses[ city == "Milano" ]
+then
+    results.add($person.getName());
+end
+
+query FindPersonsInMilano
+    $person : /persons;
+    /$person/addresses[ city == "Milano" ]
+end
