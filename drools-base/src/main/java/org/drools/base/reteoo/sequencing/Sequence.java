@@ -28,6 +28,11 @@ import org.drools.base.rule.Declaration;
 import org.drools.base.rule.Pattern;
 import org.drools.base.rule.RuleConditionElement;
 import org.drools.base.reteoo.SignalAdapter;
+import org.drools.base.time.Job;
+import org.drools.base.time.JobContext;
+import org.drools.base.time.JobHandle;
+import org.drools.base.time.Trigger;
+import org.drools.base.time.impl.Timer;
 import org.drools.base.util.CircularArrayList;
 import org.kie.api.runtime.rule.FactHandle;
 
@@ -51,6 +56,9 @@ public class Sequence implements RuleConditionElement {
     private SequenceController controller;
 
     public Sequence(int sequenceIndex, StepFactory... stepFactories) {
+        if (stepFactories.length == 0) {
+            throw new IllegalArgumentException("Sequence " + sequenceIndex + " has no steps");
+        }
         this.steps = new Step[stepFactories.length];
         this.sequenceIndex = sequenceIndex;
         this.controller = DefaultController.getInstance();
@@ -59,6 +67,12 @@ public class Sequence implements RuleConditionElement {
             steps[i] = stepFactories[i].createStep(this);
         }
         populateLogicGates();
+    }
+
+    private Sequence(int sequenceIndex, Step[] steps) {
+        this.sequenceIndex = sequenceIndex;
+        this.steps = steps;
+        this.controller = DefaultController.getInstance();
     }
 
     public Pattern[] getFilters() {
@@ -111,8 +125,7 @@ public class Sequence implements RuleConditionElement {
 
     @Override
     public RuleConditionElement clone() {
-        Sequence clone = new Sequence(sequenceIndex);
-        clone.steps      = this.steps;
+        Sequence clone = new Sequence(sequenceIndex, this.steps);
         clone.gates      = this.gates;
         clone.filters    = this.filters;
         clone.controller = this.controller;
@@ -139,12 +152,33 @@ public class Sequence implements RuleConditionElement {
         throw new UnsupportedOperationException("Sequence does not support serialization");
     }
 
+    public void setController(SequenceController controller) {
+        this.controller = controller;
+    }
+
     public void start(SequenceMemory memory, ValueResolver valueResolver) {
+        // A start after a left-tuple update reuses the memory: facts matched by the abandoned run must not survive.
+        memory.clearData();
         controller.start(memory, valueResolver);
     }
 
     public void next(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
-         controller.next(sequenceMemory, valueResolver);
+        controller.next(sequenceMemory, valueResolver);
+    }
+
+    /**
+     * Fail the sequence: deactivate the current step and mark the memory as terminal
+     * (step == steps.length) without firing the consequence.
+     * Called by timeout jobs when a deadline expires before the sequence completes.
+     */
+    public void fail(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
+        sequenceMemory.cancelDeadline(valueResolver);
+        int step = sequenceMemory.getStep();
+        if (step < steps.length) {
+            steps[step].deactivate(sequenceMemory, valueResolver);
+            sequenceMemory.setStep(steps.length); // mark terminal
+        }
+        // No consequence fires — silent failure.
     }
 
     public void restart(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
@@ -209,6 +243,12 @@ public class Sequence implements RuleConditionElement {
 
         private int step;
 
+        // Changes whenever the step changes: a per-step timer action scheduled under an older value is stale.
+        private int stepEpoch;
+
+        // Changes whenever the whole-sequence deadline is armed or cancelled: a deadline action scheduled under an older value is stale.
+        private int runEpoch;
+
         private final SequencerMemory sequencerMemory;
 
         private final SignalAdapter[] signalAdapters;
@@ -220,6 +260,12 @@ public class Sequence implements RuleConditionElement {
         private final boolean[] gateMatched;
 
         private CircularArrayList<Object> data;
+
+        /** Whole-sequence deadline job handle, set by {@link TimeoutController}. */
+        private JobHandle jobHandle;
+
+        /** Per-gate timeout job handles, lazily created by {@link LogicGate.TimeoutTimer}. */
+        private JobHandle[] jobHandles;
 
         public SequenceMemory(SequencerMemory sequencerMemory, Sequence sequence, CircularArrayList<Object> data,
                               SignalAdapter[] signalAdapters, SignalAdapter[] activeSignalAdapters,
@@ -262,6 +308,7 @@ public class Sequence implements RuleConditionElement {
         }
 
         public int incrementStep() {
+            stepEpoch++;
             return ++step;
         }
 
@@ -270,7 +317,28 @@ public class Sequence implements RuleConditionElement {
         }
 
         public void setStep(int step) {
+            stepEpoch++;
             this.step = step;
+        }
+
+        public int getStepEpoch() {
+            return stepEpoch;
+        }
+
+        public int getRunEpoch() {
+            return runEpoch;
+        }
+
+        /**
+         * Cancels the whole-sequence deadline, if one is scheduled. Also invalidates a deadline action that
+         * the timer has already queued for the session but that has not run yet.
+         */
+        public void cancelDeadline(ValueResolver valueResolver) {
+            runEpoch++;
+            if (jobHandle != null) {
+                valueResolver.getTimerService().removeJob(jobHandle);
+                jobHandle = null;
+            }
         }
 
         public void setData(int filterIndex, FactHandle handle) {
@@ -296,7 +364,7 @@ public class Sequence implements RuleConditionElement {
             activeSignalAdapters[signalAdapterIndex] = signalAdapter;
 
             DynamicFilter filter = sequencerMemory.getActiveDynamicFilter(filterIndex);
-            filter.addSignalAdapter(signalAdapter);
+            filter.addSignalAdapter(signalAdapter, sequencerMemory.getRegistrationStamp());
 
             return signalAdapter;
         }
@@ -312,7 +380,7 @@ public class Sequence implements RuleConditionElement {
             DynamicFilter filter = sequencerMemory.getActiveDynamicFilter(filterIndex);
             filter.removeSignalAdapter(signalAdapter);
 
-            if (filter.getSignalAdapters().isEmpty()) {
+            if (filter.isEmpty()) {
                 sequencerMemory.removeActiveFilter(filter);
             }
         }
@@ -322,12 +390,174 @@ public class Sequence implements RuleConditionElement {
             gateMatched[gateIndex]    = false;
         }
 
+        // ---- whole-sequence timeout job handle ----
+
+        public JobHandle getJobHandle() {
+            return jobHandle;
+        }
+
+        public void setJobHandle(JobHandle jobHandle) {
+            this.jobHandle = jobHandle;
+        }
+
+        // ---- per-gate timeout job handles ----
+
+        public void setJobHandle(int gateIndex, JobHandle handle) {
+            if (jobHandles == null) {
+                jobHandles = new JobHandle[gateMemory.length];
+            }
+            jobHandles[gateIndex] = handle;
+        }
+
+        public void cancelJobHandle(int gateIndex, ValueResolver valueResolver) {
+            if (jobHandles != null) {
+                JobHandle handle = jobHandles[gateIndex];
+                if (handle != null) {
+                    valueResolver.getTimerService().removeJob(handle);
+                    jobHandles[gateIndex] = null;
+                }
+            }
+        }
+
+        public void clearJobHandle(int gateIndex) {
+            if (jobHandles != null) {
+                jobHandles[gateIndex] = null;
+            }
+        }
+
         @Override
         public String toString() {
             return "SequenceMemory{" +
                    "sequence=" + sequence.getSequenceIndex() +
                    ", step=" + step +
                    '}';
+        }
+    }
+
+    /**
+     * A whole-sequence deadline controller.
+     * Extends {@link DefaultController} so {@code next()} → {@code end()} routes through
+     * {@link TimeoutController#end}, which cancels the deadline job on normal completion.
+     */
+    public static class TimeoutController extends DefaultController {
+        private final Timer timer;
+
+        public TimeoutController(Timer timer) {
+            this.timer = timer;
+        }
+
+        @Override
+        public void start(SequenceMemory memory, ValueResolver valueResolver) {
+            // A restart calls start() again: cancel the superseded deadline so it cannot fail the new run.
+            memory.cancelDeadline(valueResolver);
+            Trigger trigger = timer.createTrigger(valueResolver.getTimerService().getCurrentTime(), null, null);
+            SequenceTimerJobContext ctx = new SequenceTimerJobContext(valueResolver, memory);
+            JobHandle jobHandle = valueResolver.getTimerService().scheduleJob(SequenceJob.getInstance(), ctx, trigger);
+            memory.setJobHandle(jobHandle);
+            // Activate after arming: step 0 can complete the sequence at once, and end() must find the deadline to cancel.
+            super.start(memory, valueResolver);
+        }
+
+        @Override
+        public void end(SequenceMemory memory, ValueResolver valueResolver) {
+            // Cancel the deadline: sequence completed normally.
+            memory.cancelDeadline(valueResolver);
+            super.end(memory, valueResolver);
+        }
+
+        @Override
+        public String toString() {
+            return "TimeoutController{timer=" + timer + '}';
+        }
+    }
+
+    /**
+     * The timer-service job that fires when the whole-sequence deadline expires.
+     */
+    public static class SequenceJob implements Job {
+        private static final SequenceJob INSTANCE = new SequenceJob();
+
+        public static SequenceJob getInstance() {
+            return INSTANCE;
+        }
+
+        @Override
+        public void execute(JobContext ctx) {
+            SequenceTimerJobContext timerJobCtx = (SequenceTimerJobContext) ctx;
+            ValueResolver valueResolver = timerJobCtx.getValueResolver();
+            valueResolver.addTimerAction(new SequenceTimerAction(timerJobCtx));
+        }
+    }
+
+    /**
+     * Context passed to the {@link SequenceJob} when a whole-sequence deadline is scheduled.
+     */
+    public static class SequenceTimerJobContext implements JobContext {
+        private static final long serialVersionUID = 1L;
+
+        private       JobHandle     jobHandle;
+        private final ValueResolver valueResolver;
+        private final SequenceMemory sequenceMemory;
+        private final int           runEpoch;
+
+        public SequenceTimerJobContext(ValueResolver valueResolver, SequenceMemory sequenceMemory) {
+            this.valueResolver  = valueResolver;
+            this.sequenceMemory = sequenceMemory;
+            this.runEpoch       = sequenceMemory.getRunEpoch();
+        }
+
+        public int getRunEpoch() {
+            return runEpoch;
+        }
+
+        @Override
+        public JobHandle getJobHandle() {
+            return jobHandle;
+        }
+
+        @Override
+        public ValueResolver getValueResolver() {
+            return valueResolver;
+        }
+
+        @Override
+        public void setJobHandle(JobHandle jobHandle) {
+            this.jobHandle = jobHandle;
+        }
+
+        public SequenceMemory getSequenceMemory() {
+            return sequenceMemory;
+        }
+    }
+
+    /**
+     * Action executed on the session thread when a whole-sequence deadline fires.
+     */
+    public static class SequenceTimerAction implements ValueResolver.TimerAction {
+
+        private final SequenceTimerJobContext jobCtx;
+
+        public SequenceTimerAction(SequenceTimerJobContext jobCtx) {
+            this.jobCtx = jobCtx;
+        }
+
+        @Override
+        public void execute(ValueResolver valueResolver) {
+            SequenceMemory sequenceMemory = jobCtx.getSequenceMemory();
+
+            // The timer queued this action before the deadline was cancelled or re-armed, or before the session
+            // was reset: it belongs to an earlier run and must not touch this one.
+            if (jobCtx.getRunEpoch() != sequenceMemory.getRunEpoch() || !sequenceMemory.getSequencerMemory().isValid()) {
+                return;
+            }
+
+            // Clear the handle first — the job is firing, not being cancelled.
+            sequenceMemory.setJobHandle(null);
+
+            // Match-monotonicity: if the sequence already completed, do nothing.
+            if (sequenceMemory.getStep() < sequenceMemory.getSequence().getSteps().length) {
+                sequenceMemory.getSequence().fail(sequenceMemory, valueResolver);
+            }
         }
     }
 

@@ -52,6 +52,7 @@ public class Sequencer {
 
     public void stop(SequenceMemory memory, ValueResolver valueResolver) {
         if (memory != null) {
+            memory.cancelDeadline(valueResolver);
             Sequence sequence = memory.getSequence();
             int step = memory.getStep();
             if (step < sequence.getSteps().length) {

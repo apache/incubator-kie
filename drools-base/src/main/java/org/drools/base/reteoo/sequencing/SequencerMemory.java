@@ -39,9 +39,21 @@ public interface SequencerMemory {
 
     SequenceMemory getSequenceMemory(Sequence sequence);
 
+    /**
+     * False once the node memory this belongs to has been reset. A timer action that was queued before the
+     * reset checks this and does nothing.
+     */
+    boolean isValid();
+
     void match(ValueResolver valueResolver);
 
     DynamicFilter getActiveDynamicFilter(int filterIndex);
+
+    /**
+     * A new stamp for an adapter registered now; every call returns a higher one. An event whose delivery has
+     * begun does not reach an adapter stamped since.
+     */
+    long getRegistrationStamp();
 
     void removeActiveFilter(DynamicFilter filter);
 }

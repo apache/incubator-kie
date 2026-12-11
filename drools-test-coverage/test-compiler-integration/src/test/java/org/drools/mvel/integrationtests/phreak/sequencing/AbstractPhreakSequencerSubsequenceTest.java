@@ -46,6 +46,7 @@ import org.drools.kiesession.rulebase.SessionsAwareKnowledgeBase;
 import org.drools.kiesession.session.StatefulKnowledgeSessionImpl;
 import org.drools.mvel.integrationtests.phreak.A;
 import org.kie.api.conf.EventProcessingOption;
+import org.kie.api.conf.KieBaseMutabilityOption;
 import org.kie.api.runtime.conf.ThreadSafeOption;
 import org.kie.internal.conf.CompositeBaseConfiguration;
 
@@ -73,8 +74,13 @@ public class AbstractPhreakSequencerSubsequenceTest {
     SessionsAwareKnowledgeBase kbase;
 
     public void initKBaseWithEmptyRule() {
+        initKBaseWithEmptyRule(KieBaseMutabilityOption.ALLOWED);
+    }
+
+    public void initKBaseWithEmptyRule(KieBaseMutabilityOption mutability) {
         CompositeBaseConfiguration conf = (CompositeBaseConfiguration) RuleBaseFactory.newKnowledgeBaseConfiguration();
         conf.setOption(EventProcessingOption.STREAM);
+        conf.setOption(mutability);
 
         KnowledgeBaseImpl rbase = new KnowledgeBaseImpl("ID", conf );
 
@@ -136,8 +142,12 @@ public class AbstractPhreakSequencerSubsequenceTest {
     }
 
     void createSession() {
+        createSession(ThreadSafeOption.NO);
+    }
+
+    void createSession(ThreadSafeOption threadSafe) {
         SessionConfiguration sessionConf = kbase.getSessionConfiguration();
-        sessionConf.setOption(ThreadSafeOption.NO);
+        sessionConf.setOption(threadSafe);
         sessionConf.setClockType(ClockType.PSEUDO_CLOCK);
 
         if (snode == null) {

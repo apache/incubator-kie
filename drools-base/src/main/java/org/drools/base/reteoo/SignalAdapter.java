@@ -29,7 +29,12 @@ public class SignalAdapter extends AbstractLinkedListNode<SignalAdapter> {
     private int             signalBitIndex;
     private int             filterIndex;
     private SequenceMemory  memory;
-    private long            registrationEpoch;
+    // Above every stamp and every mark the node issues: an adapter that is on no filter receives no event.
+    public static final long UNREGISTERED = Long.MAX_VALUE;
+
+    // The number the node issued when this adapter was registered on its filter. Each registration has its own,
+    // so the adapters of a filter are in ascending order of it.
+    private long            registrationStamp = UNREGISTERED;
 
     public SignalAdapter(SignalProcessor output, int signalBitIndex, int filterIndex, SequenceMemory memory) {
         this.output         = output;
@@ -42,12 +47,41 @@ public class SignalAdapter extends AbstractLinkedListNode<SignalAdapter> {
         return memory.getSequencerMemory().getLeftTuple();
     }
 
-    public long getRegistrationEpoch() {
-        return registrationEpoch;
+    public boolean isRegistered() {
+        return registrationStamp != UNREGISTERED;
     }
 
-    public void setRegistrationEpoch(long registrationEpoch) {
-        this.registrationEpoch = registrationEpoch;
+    public long getRegistrationStamp() {
+        return registrationStamp;
+    }
+
+    public void registered(long registrationStamp) {
+        this.registrationStamp = registrationStamp;
+    }
+
+    public void unregistered() {
+        this.registrationStamp = UNREGISTERED;
+    }
+
+    // An adapter that left its filter during a delivery is chained to the others that did, until the filter
+    // unlinks them when the delivery ends.
+    private boolean       retired;
+    private SignalAdapter nextRetired;
+
+    public boolean isRetired() {
+        return retired;
+    }
+
+    public void retire(SignalAdapter nextRetired) {
+        this.retired     = true;
+        this.nextRetired = nextRetired;
+    }
+
+    public SignalAdapter clearRetired() {
+        SignalAdapter next = nextRetired;
+        this.retired     = false;
+        this.nextRetired = null;
+        return next;
     }
 
     public void receive(ValueResolver reteEvaluator, FactHandle factHandle) {

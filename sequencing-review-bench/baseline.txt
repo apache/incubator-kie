@@ -1,0 +1,42 @@
+Baseline of the PR base, recorded by chunk 0.1 (Plan 0.1, 5.5). G10 compares against this file.
+
+Code:     branch feature/sequence-within-completewithin-timeouts at 8ef840a610f (chunk 0.3: 6c60f3cca75 plus the three fix
+          commits 1b91046cfa0, f3506a93082, ffd5935fc1a); no engine source changed by chunk 0.1
+JDK:      java version "21.0.12" 2026-07-21 LTS, Java(TM) SE Runtime Environment (build 21.0.12+7-LTS-205)
+Machine:  Apple M2, 8 cores, 16 GB, macOS 27.0.1 (arm64)
+Command:  bash sequencing-review-bench/run.sh      (all benchmarks, JMH defaults of the annotations: 2 forks, 3 warm-up x 1 s, 5 measurement x 1 s)
+Units:    ReviewBenchmarks report ns/op (avgt, lower is better); EndToEndBenchmarks report ops/s (thrpt, higher is better).
+          The score is the mean of the 10 measurement iterations; Error is the 99.9% confidence half-width.
+Notes:    The micro-benchmarks were measured in review on Corretto 22.0.2, arm64; the figures below are for this machine and
+          JDK and replace them. Each EndToEndBenchmarks operation inserts the events that complete the sequence, fires, deletes
+          the events and updates the driving fact to restart the sequence (so it includes the insert, delete and update of the
+          session, not only the sequence). stepTransition is five step transitions per operation; stepCorrelation (N) is one
+          operation with N sequences waiting. Each state's TearDown fails the run unless completions == operations.
+          Compiler Blackholes notice in the JMH output is expected.
+
+Benchmark                                          (tuples)             (variant)   Mode  Cnt        Score       Error  Units
+EndToEndBenchmarks.signalThroughput                     N/A                   N/A  thrpt   10   645369.318 ± 17573.337  ops/s
+EndToEndBenchmarks.stepCorrelation                        1                   N/A  thrpt   10  1059071.240 ± 87054.918  ops/s
+EndToEndBenchmarks.stepCorrelation                      100                   N/A  thrpt   10   686351.988 ± 15630.687  ops/s
+EndToEndBenchmarks.stepCorrelation                    10000                   N/A  thrpt   10    11112.848 ±   310.096  ops/s
+EndToEndBenchmarks.stepTransition                       N/A                   N/A  thrpt   10   479997.294 ± 14007.413  ops/s
+ReviewBenchmarks.betaFilterIndexed                        1                   N/A   avgt   10       10.178 ±     0.284  ns/op
+ReviewBenchmarks.betaFilterIndexed                      100                   N/A   avgt   10       10.091 ±     0.120  ns/op
+ReviewBenchmarks.betaFilterIndexed                    10000                   N/A   avgt   10       21.492 ±     0.541  ns/op
+ReviewBenchmarks.betaFilterLinear                         1                   N/A   avgt   10        8.521 ±     0.337  ns/op
+ReviewBenchmarks.betaFilterLinear                       100                   N/A   avgt   10      245.646 ±     6.180  ns/op
+ReviewBenchmarks.betaFilterLinear                     10000                   N/A   avgt   10    69449.387 ±  3707.364  ns/op
+ReviewBenchmarks.gatePredicate                          N/A            real-1type   avgt   10        2.853 ±     0.108  ns/op
+ReviewBenchmarks.gatePredicate                          N/A           real-2types   avgt   10        2.762 ±     0.099  ns/op
+ReviewBenchmarks.gatePredicate                          N/A           real-4types   avgt   10        6.691 ±     0.109  ns/op
+ReviewBenchmarks.gatePredicate                          N/A           copy-4types   avgt   10        6.617 ±     0.078  ns/op
+ReviewBenchmarks.gatePredicate                          N/A           switch-4ops   avgt   10        2.707 ±     0.036  ns/op
+ReviewBenchmarks.leafGates                              N/A      leaf-per-pattern   avgt   10       12.174 ±     0.224  ns/op
+ReviewBenchmarks.leafGates                              N/A         direct-inputs   avgt   10        4.371 ±     0.013  ns/op
+ReviewBenchmarks.outputDispatch                         N/A             pr-single   avgt   10        9.483 ±     0.064  ns/op
+ReviewBenchmarks.outputDispatch                         N/A           plan-switch   avgt   10        9.336 ±     0.168  ns/op
+ReviewBenchmarks.outputDispatch                         N/A              fastpath   avgt   10        9.684 ±     0.122  ns/op
+ReviewBenchmarks.stepTransitionAdapterHoldsFilter       N/A                    pr   avgt   10       11.239 ±     0.152  ns/op
+ReviewBenchmarks.stepTransitionAdapterHoldsFilter       N/A  adapter-holds-filter   avgt   10       11.195 ±     0.269  ns/op
+ReviewBenchmarks.stepTransitionPr                       N/A                    pr   avgt   10       16.217 ±     0.273  ns/op
+ReviewBenchmarks.stepTransitionPr                       N/A  adapter-holds-filter   avgt   10       16.152 ±     0.041  ns/op

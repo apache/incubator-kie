@@ -78,11 +78,9 @@ public class PhreakSequencerActivateDeactivateStepTest extends AbstractPhreakSeq
         assertThat(nodeMemory.getFilters()).usingRecursiveComparison().isEqualTo(new DynamicFilter[] {filter0, filter1, null });
 
         // Check correct activation of DynamicFilters
-        assertThat(nodeMemory.getActiveFilters()[0].size()).isEqualTo(1); // B is active
-        assertThat(nodeMemory.getActiveFilters()[0].getFirst()).isSameAs(filter0);
-        assertThat(nodeMemory.getActiveFilters()[1].size()).isEqualTo(1); // C is active
-        assertThat(nodeMemory.getActiveFilters()[1].getFirst()).isSameAs(filter1);
-        assertThat(nodeMemory.getActiveFilters()[2]).isNull(); // D is not yet active
+        assertThat(nodeMemory.getActiveFilterMask()[0]).isEqualTo(1L); // B is active
+        assertThat(nodeMemory.getActiveFilterMask()[1]).isEqualTo(1L); // C is active
+        assertThat(nodeMemory.getActiveFilterMask()[2]).isEqualTo(0L); // D is not yet active
 
         // Check correct activation of SignalAdapters
         SignalAdapter signal0 = sequenceMemory.getSignalAdapters()[0];
@@ -111,11 +109,9 @@ public class PhreakSequencerActivateDeactivateStepTest extends AbstractPhreakSeq
         assertThat(nodeMemory.getFilters()).usingRecursiveComparison().isEqualTo(new DynamicFilter[] {filter0, filter1, filter2 }); // all three now created
 
         // Check correct activation of DynamicFilters
-        assertThat(nodeMemory.getActiveFilters()[0].size()).isEqualTo(0); // B is deactived and now empty
-        assertThat(nodeMemory.getActiveFilters()[1].size()).isEqualTo(1); // C remains active
-        assertThat(nodeMemory.getActiveFilters()[1].getFirst()).isSameAs(filter1);
-        assertThat(nodeMemory.getActiveFilters()[2].size()).isEqualTo(1); // D is now active
-        assertThat(nodeMemory.getActiveFilters()[2].getFirst()).isSameAs(filter2);
+        assertThat(nodeMemory.getActiveFilterMask()[0]).isEqualTo(0L); // B is deactived and now empty
+        assertThat(nodeMemory.getActiveFilterMask()[1]).isEqualTo(1L); // C remains active
+        assertThat(nodeMemory.getActiveFilterMask()[2]).isEqualTo(1L); // D is now active
 
         // Check correct activation of SignalAdapters
         SignalAdapter signal2 = sequenceMemory.getSignalAdapters()[2];
@@ -138,9 +134,9 @@ public class PhreakSequencerActivateDeactivateStepTest extends AbstractPhreakSeq
 
         // make sure there are no active SignalAapters or active Filters.
         assertThat(sequenceMemory.getActiveSignalAdapters()).usingRecursiveComparison().isEqualTo(new SignalAdapter[] {null, null, null, null }); // 0 and 1 are no longer active
-        assertThat(nodeMemory.getActiveFilters()[0].size()).isEqualTo(0);
-        assertThat(nodeMemory.getActiveFilters()[1].size()).isEqualTo(0);
-        assertThat(nodeMemory.getActiveFilters()[2].size()).isEqualTo(0);
+        assertThat(nodeMemory.getActiveFilterMask()[0]).isEqualTo(0L);
+        assertThat(nodeMemory.getActiveFilterMask()[1]).isEqualTo(0L);
+        assertThat(nodeMemory.getActiveFilterMask()[2]).isEqualTo(0L);
     }
 
     @Test
