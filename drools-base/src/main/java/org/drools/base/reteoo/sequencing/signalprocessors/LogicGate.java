@@ -28,6 +28,8 @@ import org.drools.base.time.Trigger;
 import org.drools.base.time.impl.Timer;
 
 public class LogicGate extends SignalProcessor {
+    public static final int AND = 0, OR = 1, XOR = 2, XNOR = 3, NOR = 4, NAND = 5, CUSTOM = 6;
+
     protected long allMatched;
 
     private SignalProcessor output;
@@ -35,6 +37,8 @@ public class LogicGate extends SignalProcessor {
     private SignalProcessor reversionOutput;
 
     private final LongBiPredicate predicate;
+
+    private final int op;
 
     private final int gateIndex;
 
@@ -51,6 +55,18 @@ public class LogicGate extends SignalProcessor {
     private PropagationTimer propagationTimer;
 
     public LogicGate(LongBiPredicate predicate, int gateIndex, int[] filterIndexes, int[] signalAdapterIndexes, int nbrOfInputGates) {
+        this(CUSTOM, predicate, gateIndex, filterIndexes, signalAdapterIndexes, nbrOfInputGates);
+    }
+
+    public LogicGate(int op, int gateIndex, int[] filterIndexes, int[] signalAdapterIndexes, int nbrOfInputGates) {
+        this(op, null, gateIndex, filterIndexes, signalAdapterIndexes, nbrOfInputGates);
+        if (op < AND || op >= CUSTOM) {
+            throw new IllegalArgumentException("LogicGate op must be AND, OR, XOR, XNOR, NOR or NAND (0 to 5); got " + op);
+        }
+    }
+
+    private LogicGate(int op, LongBiPredicate predicate, int gateIndex, int[] filterIndexes, int[] signalAdapterIndexes, int nbrOfInputGates) {
+        this.op        = op;
         this.predicate = predicate;
 
         this.filterIndexes        = filterIndexes;
@@ -72,6 +88,25 @@ public class LogicGate extends SignalProcessor {
                      int[] signalAdapterIndexes, int nbrOfInputGates, boolean statusCanRevert) {
         this(predicate, gateIndex, filterIndexes, signalAdapterIndexes, nbrOfInputGates);
         this.statusCanRevert = statusCanRevert;
+    }
+
+    public LogicGate(int op, int gateIndex, int[] filterIndexes,
+                     int[] signalAdapterIndexes, int nbrOfInputGates, boolean statusCanRevert) {
+        this(op, gateIndex, filterIndexes, signalAdapterIndexes, nbrOfInputGates);
+        this.statusCanRevert = statusCanRevert;
+    }
+
+    // current is always a subset of allMatched, so the "& b" of the Gates functions is not needed
+    public final boolean matches(long current) {
+        switch (op) {
+            case AND:  return current == allMatched;
+            case OR:   return current != 0L;
+            case XOR:  return current != 0L && (current & (current - 1)) == 0L;
+            case XNOR: return current == 0L || current == allMatched;
+            case NOR:  return current == 0L;
+            case NAND: return current != allMatched;
+            default:   return predicate.test(current, allMatched);
+        }
     }
 
     public int getGateIndex() {
@@ -112,7 +147,7 @@ public class LogicGate extends SignalProcessor {
         long currentMatched = memory.getLogicGateMemory()[gateIndex] | (1L << (signalBitIndex - 1));
         memory.getLogicGateMemory()[gateIndex] = currentMatched;
 
-        boolean matched = predicate.test(currentMatched, allMatched);
+        boolean matched = matches(currentMatched);
 
         if (matched && !memory.isLogicGateMatched(gateIndex)) {
             memory.setLogicGateMatched(gateIndex, true);
@@ -143,7 +178,7 @@ public class LogicGate extends SignalProcessor {
         memory.getLogicGateMemory()[gateIndex] = currentMatched;
 
         boolean wasMatched = memory.isLogicGateMatched(gateIndex);
-        boolean matched = predicate.test(currentMatched, allMatched);
+        boolean matched = matches(currentMatched);
 
         if (!wasMatched && matched) {
             memory.setLogicGateMatched(gateIndex, true);
@@ -180,7 +215,7 @@ public class LogicGate extends SignalProcessor {
         for (int i = 0; i < filterIndexes.length; i++) {
             memory.activateSignalAdapter(filterIndexes[i], this, signalAdapterIndexes[i], i + 1); // bit indexes start at 1
         }
-        if (!memory.isLogicGateMatched(gateIndex) && predicate.test(memory.getLogicGateMemory()[gateIndex], allMatched)) {
+        if (!memory.isLogicGateMatched(gateIndex) && matches(memory.getLogicGateMemory()[gateIndex])) {
             memory.setLogicGateMatched(gateIndex, true);
             if (propagationTimer != null) {
                 propagationTimer.matched(memory, valueResolver);

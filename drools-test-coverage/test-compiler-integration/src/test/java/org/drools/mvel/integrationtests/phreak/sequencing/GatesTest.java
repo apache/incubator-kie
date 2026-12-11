@@ -21,6 +21,7 @@ package org.drools.mvel.integrationtests.phreak.sequencing;
 import java.util.stream.Stream;
 
 import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
+import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.LongBiPredicate;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -141,5 +142,69 @@ public class GatesTest {
     @MethodSource("norNandTruthTable")
     public void nandIsTrueUnlessEveryInputMatched(String inputs, long matched, long allMatched, boolean nor, boolean nand) {
         assertThat(Gates.nand(matched, allMatched)).isEqualTo(nand);
+    }
+
+    // Each built-in op beside the Gates function it must agree with (Plan 6.20)
+    static Stream<Arguments> opsAndTheirReferenceFunctions() {
+        return Stream.of(
+                Arguments.of("AND",  LogicGate.AND,  (LongBiPredicate) Gates::and),
+                Arguments.of("OR",   LogicGate.OR,   (LongBiPredicate) Gates::or),
+                Arguments.of("XOR",  LogicGate.XOR,  (LongBiPredicate) Gates::xor),
+                Arguments.of("XNOR", LogicGate.XNOR, (LongBiPredicate) Gates::xnor),
+                Arguments.of("NOR",  LogicGate.NOR,  (LongBiPredicate) Gates::nor),
+                Arguments.of("NAND", LogicGate.NAND, (LongBiPredicate) Gates::nand));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("opsAndTheirReferenceFunctions")
+    public void opSwitchAgreesWithGatesFunctionForEveryInputOfAThreeInputGate(String name, int op, LongBiPredicate reference) {
+        LogicGate threeInputGate = new LogicGate(op, 0, new int[]{0, 1, 2}, new int[]{0, 1, 2}, 0);
+        long allMatched = 0b111L;
+
+        for (long current = 0L; current <= allMatched; current++) {
+            assertThat(threeInputGate.matches(current))
+                    .as("%s on inputs %s", name, Long.toBinaryString(current))
+                    .isEqualTo(reference.test(current, allMatched));
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("opsAndTheirReferenceFunctions")
+    public void opSwitchAgreesWithGatesFunctionAtTheEdgesOfASixtyFourInputGate(String name, int op, LongBiPredicate reference) {
+        // 32 signal adapters + 32 input gates: allMatched is every bit of the long, -1L
+        int[] indexes = new int[32];
+        LogicGate sixtyFourInputGate = new LogicGate(op, 0, indexes, indexes, 32);
+        long allMatched = -1L;
+
+        for (long current : new long[]{0L, 1L, Long.MIN_VALUE, Long.MAX_VALUE, -1L}) {
+            assertThat(sixtyFourInputGate.matches(current))
+                    .as("%s on inputs %s", name, Long.toHexString(current))
+                    .isEqualTo(reference.test(current, allMatched));
+        }
+    }
+
+    @Test
+    public void gateBuiltWithAPredicateIsCustomAndEvaluatesItsPredicate() {
+        // true only for inputs 1 and 3 of 3 together, which no built-in op computes
+        LogicGate customGate = new LogicGate((current, all) -> current == 0b101L, 0, new int[]{0, 1, 2}, new int[]{0, 1, 2}, 0);
+
+        assertThat(customGate.matches(0b101L)).isTrue();
+        assertThat(customGate.matches(0b111L)).isFalse();
+        assertThat(customGate.matches(0b001L)).isFalse();
+    }
+
+    @Test
+    public void opConstructorRejectsCustomAndOpsOutOfRange() {
+        int[] oneInput = {0};
+        for (int op : new int[]{LogicGate.CUSTOM, -1, LogicGate.CUSTOM + 1}) {
+            assertThatThrownBy(() -> new LogicGate(op, 0, oneInput, oneInput, 0))
+                    .as("op %d", op)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("got " + op);
+            assertThatThrownBy(() -> new LogicGate(op, 0, oneInput, oneInput, 0, true))
+                    .as("op %d with statusCanRevert", op)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("got " + op);
+        }
     }
 }

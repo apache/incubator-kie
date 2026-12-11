@@ -61,7 +61,7 @@ public class ReviewBenchmarks {
     public static class GatePredicate {
         static final int GATES = 8;
 
-        @Param({"real-1type", "real-2types", "real-4types", "copy-4types", "switch-4ops"})
+        @Param({"real-1type", "real-2types", "real-4types", "real-4ops", "copy-4types", "switch-4ops"})
         public String variant;
 
         SignalProcessor[] gates;
@@ -80,6 +80,12 @@ public class ReviewBenchmarks {
                     case "real-4types": {
                         int types = variant.equals("real-1type") ? 1 : variant.equals("real-2types") ? 2 : 4;
                         LogicGate gate = new LogicGate(predicateType(i % types), i, new int[]{i}, new int[]{i}, 0);
+                        gate.setOutput(sink);
+                        gates[i] = gate;
+                        break;
+                    }
+                    case "real-4ops": {
+                        LogicGate gate = new LogicGate(i & 3, i, new int[]{i}, new int[]{i}, 0);
                         gate.setOutput(sink);
                         gates[i] = gate;
                         break;

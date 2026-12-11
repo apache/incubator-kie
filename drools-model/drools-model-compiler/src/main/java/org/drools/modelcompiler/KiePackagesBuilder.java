@@ -135,7 +135,6 @@ import org.drools.model.patterns.SequenceConditionImpl;
 import org.drools.model.patterns.TimedConditionImpl;
 import org.drools.base.reteoo.sequencing.Sequence;
 import org.drools.base.reteoo.sequencing.Sequence.TimeoutController;
-import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate.TimeoutTimer;
@@ -612,7 +611,7 @@ public class KiePackagesBuilder {
                         // Absence leaf gate: single filter input, output to VetoSignalProcessor.
                         // Does NOT wire into a parent AND composite — it is an independent side-channel.
                         LogicGate absenceLeaf = new LogicGate(
-                            Gates::and,
+                            LogicGate.AND,
                             gateCounter[0]++,
                             new int[]{absenceFilterIdx},
                             new int[]{absenceAdapterIdx},
@@ -769,7 +768,7 @@ public class KiePackagesBuilder {
                 ctx.sequences().bindVariable(stepVar, seqIdx, filterIdx);
             }
             LogicGate leaf = new LogicGate(
-                    Gates::and,
+                    LogicGate.AND,
                     gateCounter[0]++,
                     new int[]{filterIdx},
                     new int[]{signalAdapterIdx},
@@ -778,7 +777,7 @@ public class KiePackagesBuilder {
             return leaf;
         }
 
-        LogicCircuit.LongBiPredicate pred = predicateFor(type);
+        int op = predicateFor(type);
         List<Condition> children = node.getSubConditions();
         if (children.isEmpty()) {
             throw new IllegalStateException(
@@ -796,7 +795,7 @@ public class KiePackagesBuilder {
             }
         }
         LogicGate parent = new LogicGate(
-                pred,
+                op,
                 gateCounter[0]++,
                 new int[0],
                 new int[0],
@@ -815,12 +814,12 @@ public class KiePackagesBuilder {
         return parent;
     }
 
-    private static LogicCircuit.LongBiPredicate predicateFor(Condition.Type t) {
+    private static int predicateFor(Condition.Type t) {
         switch (t) {
-            case AND: return Gates::and;
-            case OR:  return Gates::or;
-            case XOR: return Gates::xor;
-            case XNOR: return Gates::xnor;
+            case AND: return LogicGate.AND;
+            case OR:  return LogicGate.OR;
+            case XOR: return LogicGate.XOR;
+            case XNOR: return LogicGate.XNOR;
             default:
                 throw new IllegalArgumentException(
                         String.format(DEFERRED_GATE_ERROR, t));
