@@ -155,4 +155,101 @@ public abstract class TransactionalErrorHandlingTest {
                 .statusCode(200)
                 .body("size()", is(0));
     }
+
+    /**
+     * Completing the user task makes the following script task fail, so the transition returns a 500 and the process
+     * instance ends up in ERROR state. Repeating the very same transition must not report success while the process
+     * instance is still in ERROR state: the user task cannot be completed on its own, leaving the process stuck in the
+     * failed node. The process instance has to be fixed first (retrigger / skip).
+     */
+    @Test
+    void testCompleteUserTaskTwiceWhenProcessInstanceIsInError() {
+        String pId = given().contentType(ContentType.JSON)
+                .when()
+                .pathParam("processId", ERRORS_PROCESS)
+                .body(Map.of("fail", true))
+                .post("/{processId}")
+                .then()
+                .statusCode(201)
+                .body("id", not(emptyOrNullString()))
+                .extract()
+                .path("id");
+
+        try {
+            String userTaskId = given()
+                    .basePath(USER_TASK_BASE_PATH)
+                    .queryParam("user", "jdoe")
+                    .contentType(ContentType.JSON)
+                    .when()
+                    .get()
+                    .then()
+                    .statusCode(200)
+                    .extract()
+                    .body()
+                    .path("find { it.processInfo.processInstanceId == '" + pId + "' }.id");
+
+            // first attempt: the script task fails, the transition is reported as failed
+            given()
+                    .contentType(ContentType.JSON)
+                    .basePath(USER_TASK_BASE_PATH)
+                    .queryParam("user", "jdoe")
+                    .body(new TransitionInfo("complete", Map.of("fail", true)))
+                    .when()
+                    .post("/{userTaskId}/transition", userTaskId)
+                    .then()
+                    .statusCode(500);
+
+            // the process instance is in ERROR state
+            given()
+                    .contentType(ContentType.JSON)
+                    .basePath(MANAGEMENT_INSTANCE_PATH)
+                    .pathParam("processId", ERRORS_PROCESS)
+                    .pathParam("processInstanceId", pId)
+                    .when()
+                    .get("error")
+                    .then()
+                    .statusCode(200)
+                    .body("id", equalTo(pId));
+
+            // second attempt: the very same call must not succeed while the process instance is in ERROR state
+            given()
+                    .contentType(ContentType.JSON)
+                    .basePath(USER_TASK_BASE_PATH)
+                    .queryParam("user", "jdoe")
+                    .body(new TransitionInfo("complete", Map.of("fail", true)))
+                    .when()
+                    .post("/{userTaskId}/transition", userTaskId)
+                    .then()
+                    .statusCode(409);
+
+            // the user task is still pending
+            given()
+                    .basePath(USER_TASK_BASE_PATH)
+                    .queryParam("user", "jdoe")
+                    .contentType(ContentType.JSON)
+                    .when()
+                    .get()
+                    .then()
+                    .statusCode(200)
+                    .body("find { it.processInfo.processInstanceId == '" + pId + "' }.id", equalTo(userTaskId));
+
+            // and the process instance is still in ERROR state, so it can be retriggered or skipped
+            given()
+                    .contentType(ContentType.JSON)
+                    .basePath(MANAGEMENT_INSTANCE_PATH)
+                    .pathParam("processId", ERRORS_PROCESS)
+                    .pathParam("processInstanceId", pId)
+                    .when()
+                    .get("error")
+                    .then()
+                    .statusCode(200)
+                    .body("id", equalTo(pId));
+        } finally {
+            // do not leave a pending user task around for the rest of the tests
+            given()
+                    .basePath("/")
+                    .when()
+                    .delete("/{processId}/{processInstanceId}", ERRORS_PROCESS, pId);
+        }
+    }
 }
