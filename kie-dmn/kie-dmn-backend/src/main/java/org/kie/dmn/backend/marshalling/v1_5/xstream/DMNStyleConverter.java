@@ -92,10 +92,10 @@ public class DMNStyleConverter extends StyleConverter {
             style.setFontStrikeThrough(Boolean.valueOf(fontStrikeThrough));
         }
         if (labelHorizontalAlignement != null) {
-            style.setLabelHorizontalAlignement(AlignmentKind.valueOf(labelHorizontalAlignement));
+            style.setLabelHorizontalAlignement(AlignmentKind.fromValue(labelHorizontalAlignement));
         }
         if (labelVerticalAlignment != null) {
-            style.setLabelVerticalAlignment(AlignmentKind.valueOf(labelVerticalAlignment));
+            style.setLabelVerticalAlignment(AlignmentKind.fromValue(labelVerticalAlignment));
         }
     }
 
@@ -139,10 +139,10 @@ public class DMNStyleConverter extends StyleConverter {
             writer.addAttribute(FONT_STRIKE_THROUGH, style.isFontStrikeThrough().toString());
         }
         if (style.getLabelHorizontalAlignement() != null) {
-            writer.addAttribute(LABEL_HORIZONTAL_ALIGNMENT, style.getLabelHorizontalAlignement().toString());
+            writer.addAttribute(LABEL_HORIZONTAL_ALIGNMENT, style.getLabelHorizontalAlignement().value());
         }
         if (style.getLabelVerticalAlignment() != null) {
-            writer.addAttribute(LABEL_VERTICAL_ALIGNMENT, style.getLabelVerticalAlignment().toString());
+            writer.addAttribute(LABEL_VERTICAL_ALIGNMENT, style.getLabelVerticalAlignment().value());
         }
     }
 

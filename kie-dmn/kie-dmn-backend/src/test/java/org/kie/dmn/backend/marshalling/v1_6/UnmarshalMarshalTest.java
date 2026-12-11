@@ -111,6 +111,11 @@ public class UnmarshalMarshalTest {
         testRoundTripV16("org/kie/dmn/backend/marshalling/v1_6/", "inputValuesTypeRef.dmn");
     }
 
+    @Test
+    void testv16_simulation() throws Exception {
+        testRoundTripV16("org/kie/dmn/backend/marshalling/v1_6/", "simulation.dmn");
+    }
+
     public void testRoundTripV16(String subdir, String xmlfile) throws Exception {
         testRoundTrip(subdir, xmlfile, MARSHALLER, DMN16_SCHEMA_SOURCE);
     }

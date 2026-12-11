@@ -28,8 +28,14 @@ class AlignmentKindTest {
     @Test
     void fromValue() {
         assertThat(AlignmentKind.fromValue("start")).isEqualTo(AlignmentKind.START).hasFieldOrPropertyWithValue("value", "start");
+        assertThat(AlignmentKind.fromValue("START")).isEqualTo(AlignmentKind.START);
+        assertThat(AlignmentKind.fromValue("Start")).isEqualTo(AlignmentKind.START);
         assertThat(AlignmentKind.fromValue("end")).isEqualTo(AlignmentKind.END);
+        assertThat(AlignmentKind.fromValue("END")).isEqualTo(AlignmentKind.END);
+        assertThat(AlignmentKind.fromValue("End")).isEqualTo(AlignmentKind.END);
         assertThat(AlignmentKind.fromValue("center")).isEqualTo(AlignmentKind.CENTER);
+        assertThat(AlignmentKind.fromValue("CENTER")).isEqualTo(AlignmentKind.CENTER);
+        assertThat(AlignmentKind.fromValue("Center")).isEqualTo(AlignmentKind.CENTER);
         assertThatIllegalArgumentException().isThrownBy(() -> AlignmentKind.fromValue("asd"));
     }
 
