@@ -18,6 +18,10 @@
  */
 package org.drools.core.util;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -107,6 +111,55 @@ public class ScalablePoolTest {
 
         pool.shutdown();
         check( monitor, 5, 2, 5 );
+    }
+
+    @Test
+    public void testDiscardDisposesResourceAndRemovesFromTracking() {
+        AtomicInteger disposeCount = new AtomicInteger();
+        ScalablePool<String> pool = new ScalablePool<>(1, () -> "s", s -> {}, s -> disposeCount.incrementAndGet());
+        String s = pool.get();
+        pool.discard(s);
+        pool.shutdown();
+        assertThat(disposeCount.get()).isEqualTo(1);
+    }
+
+    @Test
+    public void testGetAfterDiscardCreatesNewInstance() {
+        AtomicInteger createCount = new AtomicInteger();
+        ScalablePool<String> pool = new ScalablePool<>(1,
+            () -> "s" + createCount.incrementAndGet(), s -> {}, s -> {});
+        String first = pool.get();
+        pool.discard(first);
+        String second = pool.get();
+        assertThat(second).isNotSameAs(first);
+        assertThat(createCount.get()).isEqualTo(2);
+        pool.shutdown();
+    }
+
+    @Test
+    public void testDiscardRemovesResourceByIdentity() {
+        List<String> disposed = new ArrayList<>();
+        ScalablePool<String> pool = new ScalablePool<>(0, () -> new String("s"), s -> {}, disposed::add);
+        String first = pool.get();
+        String second = pool.get();
+        assertThat(second).isEqualTo(first).isNotSameAs(first);
+
+        pool.discard(second);
+        pool.shutdown();
+
+        assertThat(disposed).hasSize(2);
+        assertThat(disposed.get(0)).isSameAs(second);
+        assertThat(disposed.get(1)).isSameAs(first);
+    }
+
+    @Test
+    public void testDiscardAfterShutdownDoesNotDisposeAgain() {
+        AtomicInteger disposeCount = new AtomicInteger();
+        ScalablePool<String> pool = new ScalablePool<>(1, () -> "s", s -> {}, s -> disposeCount.incrementAndGet());
+        String s = pool.get();
+        pool.shutdown();
+        pool.discard(s);
+        assertThat(disposeCount.get()).isEqualTo(1);
     }
 
     private void check( Monitor monitor, int expectedNew, int expectedReset, int expectedDispose ) {

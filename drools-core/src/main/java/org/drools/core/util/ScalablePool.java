@@ -19,16 +19,18 @@
 package org.drools.core.util;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public class ScalablePool<T> {
 
     private final java.util.Queue<T> pool = new ConcurrentLinkedQueue<>();
-    private final List<T> resources = Collections.synchronizedList( new ArrayList<>() );
+    private final List<T> resources = new ArrayList<>();
+    private final Lock resourcesLock = new ReentrantLock();
 
     private final Supplier<? extends T> supplier;
     private final Consumer<? super T> resetter;
@@ -53,7 +55,12 @@ public class ScalablePool<T> {
         }
 
         t = this.supplier.get();
-        resources.add( t );
+        resourcesLock.lock();
+        try {
+            resources.add( t );
+        } finally {
+            resourcesLock.unlock();
+        }
         return t;
     }
 
@@ -62,11 +69,31 @@ public class ScalablePool<T> {
         pool.offer( t );
     }
 
-    public void shutdown() {
-        for (T t : resources) {
+    public void discard(T t) {
+        // remove first, by identity, and dispose only if this pool still tracks t:
+        // a resource already disposed by shutdown() must not be disposed again
+        boolean owned;
+        resourcesLock.lock();
+        try {
+            owned = resources.removeIf( r -> r == t );
+        } finally {
+            resourcesLock.unlock();
+        }
+        if (owned) {
             disposer.accept( t );
         }
-        pool.clear();
-        resources.clear();
+    }
+
+    public void shutdown() {
+        resourcesLock.lock();
+        try {
+            for (T t : resources) {
+                disposer.accept( t );
+            }
+            pool.clear();
+            resources.clear();
+        } finally {
+            resourcesLock.unlock();
+        }
     }
 }
