@@ -31,6 +31,7 @@ import org.kie.kogito.auth.IdentityProvider;
 import org.kie.kogito.process.Process;
 import org.kie.kogito.usertask.UserTaskFilter;
 
+import jakarta.persistence.LockModeType;
 import jakarta.persistence.Query;
 import jakarta.persistence.TypedQuery;
 
@@ -58,11 +59,25 @@ public class UserTaskInstanceRepository extends BaseRepository<UserTaskInstanceE
 
     @Override
     public Optional<UserTaskInstanceEntity> findById(String id) {
+        return findById(id, LockModeType.NONE);
+    }
+
+    public Optional<UserTaskInstanceEntity> findByIdForUpdate(String id) {
+        Optional<UserTaskInstanceEntity> entity = findById(id, LockModeType.PESSIMISTIC_WRITE);
+        // a task loaded earlier in this session can hold stale state, so reload it under the lock
+        entity.ifPresent(found -> getEntityManager().refresh(found, LockModeType.PESSIMISTIC_WRITE));
+        return entity;
+    }
+
+    private Optional<UserTaskInstanceEntity> findById(String id, LockModeType lockMode) {
         String baseQuery = "SELECT e FROM UserTaskInstanceEntity e WHERE id=:userTaskId";
         TypedQuery<UserTaskInstanceEntity> query = getEntityManager().createQuery(
                 buildQueryWithProcessFiltering(baseQuery, "e"), UserTaskInstanceEntity.class);
         bindProcessFilteringParameters(query);
         query.setParameter("userTaskId", id);
+        if (lockMode != LockModeType.NONE) {
+            query.setLockMode(lockMode);
+        }
         return query.getResultList().stream().findFirst();
     }
 
