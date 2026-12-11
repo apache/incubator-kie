@@ -36,6 +36,7 @@
     <properties>
         <java.module.name>org.kie.kogito.job.service.repository.postgresql</java.module.name>
         <project.build.outputTimestamp>2026-11-14T09:28:57Z</project.build.outputTimestamp>
+        <disable.quarkus.plugin>true</disable.quarkus.plugin>
     </properties>
 
     <dependencies>
