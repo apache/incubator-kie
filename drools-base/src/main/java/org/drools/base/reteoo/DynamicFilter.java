@@ -145,14 +145,14 @@ public class DynamicFilter {
             for (SignalAdapter current = signalAdapters.getFirst(); current != null; ) {
                 SignalAdapter next = current.getNext();
                 if (current.getRegistrationStamp() < deliveryMark) {
-                    // One context serves every adapter, nested deliveries included: it is refilled immediately before each test.
-                    betaContextEntry.updateFromTuple(valueResolver, current.getAnchorTuple());
-                    if (betaConstraint.isAllowedCachedLeft(betaContextEntry, factHandle)) {
+                    if (betaConstraint.isAllowedLeft(betaContextEntry, current.getAnchorTuple(), factHandle, valueResolver)) {
                         current.receive(valueResolver, factHandle);
                     }
                 }
                 current = next;
             }
+            // The filter outlives every left tuple: a context that was filled must not keep the last one reachable.
+            betaContextEntry.resetTuple();
         }
     }
 }

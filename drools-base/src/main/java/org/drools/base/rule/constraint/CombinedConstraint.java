@@ -125,6 +125,26 @@ public class CombinedConstraint
     }
 
     @Override
+    public boolean isAllowedLeft(CombinedContextEntry context, BaseTuple tuple, FactHandle handle, ValueResolver valueResolver) {
+        ContextEntry[] entries = context.entries;
+        for (int i = 0; i < constraints.length; i++) {
+            ContextEntry entry = entries[i];
+            if (entry != null) {
+                @SuppressWarnings("unchecked")
+                BetaConstraint<ContextEntry> beta = (BetaConstraint<ContextEntry>) constraints[i];
+                if (!beta.isAllowedLeft(entry, tuple, handle, valueResolver)) {
+                    return false;
+                }
+            } else {
+                if (!constraints[i].isAllowed(handle, valueResolver)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    @Override
     public boolean isAllowedCachedRight(BaseTuple tuple, CombinedContextEntry context) {
         throw new UnsupportedOperationException(
                 "CombinedConstraint does not support right-cached evaluation");

@@ -175,6 +175,7 @@ public class ZeroAllocationTest extends AbstractPhreakSequencerSubsequenceTest {
         assertThat(pctx.propagationNumber).isEqualTo(WARM_UP_SIGNALS + MEASURED_SIGNALS);
         // The beta child runs after the alpha child passes, so every signal went through both, with the cached context.
         assertThat(keyOfAnchor.evaluations).isEqualTo(2 + WARM_UP_SIGNALS + MEASURED_SIGNALS);
+        assertThat(keyOfAnchor.context.tuple).as("the filter does not keep the last left tuple after a delivery").isNull();
         assertThat(sequenceMemory.getStep()).isEqualTo(0);
         assertThat(sequenceMemory.getLogicGateMemory()[0]).isEqualTo(0b01L);
     }
@@ -235,6 +236,7 @@ public class ZeroAllocationTest extends AbstractPhreakSequencerSubsequenceTest {
         private final Declaration[] requiredDeclarations = {
                 new Declaration("a", new PatternExtractor(new ClassObjectType(A.class)), new Pattern(0, new ClassObjectType(A.class)))};
         private int evaluations;
+        private AnchorContext context;
 
         @Override
         public Declaration[] getRequiredDeclarations() {
@@ -274,7 +276,8 @@ public class ZeroAllocationTest extends AbstractPhreakSequencerSubsequenceTest {
 
         @Override
         public ContextEntry createContext() {
-            return new AnchorContext();
+            context = new AnchorContext();
+            return context;
         }
     }
 
