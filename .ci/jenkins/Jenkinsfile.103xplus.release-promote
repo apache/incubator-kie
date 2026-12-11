@@ -110,6 +110,26 @@ pipeline {
                         set -euo pipefail
                         git config --local credential.helper '!f() { echo username=\$GITHUB_USER; echo password=\$GITHUB_TOKEN; }; f'
 
+                        # The 'ubuntu' agent does not ship the GitHub CLI; download a pinned, checksum-verified binary if missing.
+                        # gh authenticates automatically using the GITHUB_TOKEN environment variable.
+                        if ! command -v gh >/dev/null 2>&1; then
+                            GH_VERSION="2.74.0"
+                            case "\$(uname -m)" in
+                                x86_64)  GH_ARCH="amd64" ;;
+                                aarch64) GH_ARCH="arm64" ;;
+                                *) echo "Unsupported architecture: \$(uname -m)" >&2; exit 1 ;;
+                            esac
+                            GH_DIR="\$(mktemp -d)"
+                            GH_BASE_URL="https://github.com/cli/cli/releases/download/v\${GH_VERSION}"
+                            GH_TARBALL="gh_\${GH_VERSION}_linux_\${GH_ARCH}.tar.gz"
+                            curl -fsSL -o "\${GH_DIR}/\${GH_TARBALL}" "\${GH_BASE_URL}/\${GH_TARBALL}"
+                            curl -fsSL -o "\${GH_DIR}/checksums.txt" "\${GH_BASE_URL}/gh_\${GH_VERSION}_checksums.txt"
+                            (cd "\${GH_DIR}" && grep " \${GH_TARBALL}\\\$" checksums.txt | sha256sum -c -)
+                            tar -xzf "\${GH_DIR}/\${GH_TARBALL}" -C "\${GH_DIR}"
+                            export PATH="\${GH_DIR}/gh_\${GH_VERSION}_linux_\${GH_ARCH}/bin:\${PATH}"
+                        fi
+                        gh --version
+
                         FINAL_TAG="${params.PROJECT_VERSION}"
 
                         # Delete any pre-existing release for this tag if needed
