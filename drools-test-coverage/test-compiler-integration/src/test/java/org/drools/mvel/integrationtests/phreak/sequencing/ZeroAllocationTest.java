@@ -216,6 +216,8 @@ public class ZeroAllocationTest extends AbstractPhreakSequencerSubsequenceTest {
         }
 
         long bytesPerInsertAndComplete = insertBytes / MEASURED_COMPLETIONS;
+        assertThat(bytesPerInsertAndComplete).as("bytes per insert that completes the sequence")
+                                             .isLessThanOrEqualTo(PR_BASE_BYTES_PER_INSERT_AND_COMPLETE);
     }
 
     private void completeAndRestart(A a) {
