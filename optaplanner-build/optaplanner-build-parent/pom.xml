@@ -64,8 +64,8 @@
     <version.org.ow2.asm>9.11.1</version.org.ow2.asm>
     <version.org.slf4j>2.0.17</version.org.slf4j><!-- TODO keep in sync with quarkus-bom -->
     <version.org.eclipse.parsson>1.1.8</version.org.eclipse.parsson>
-    <version.org.springframework>7.0.9</version.org.springframework>
-    <version.org.springframework.boot>4.1.1</version.org.springframework.boot>
+    <version.org.springframework>7.1.0</version.org.springframework>
+    <version.org.springframework.boot>4.2.0</version.org.springframework.boot>
     <version.org.xerial.snappy>1.1.10.12</version.org.xerial.snappy>
     <version.com.fasterxml.jackson.databind>2.22.2</version.com.fasterxml.jackson.databind>
     <!-- ************************************************************************ -->

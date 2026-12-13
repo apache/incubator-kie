@@ -43,17 +43,13 @@
     <version.io.netty>4.2.18.Final</version.io.netty>
     <version.jakarta.servlet>6.0.0</version.jakarta.servlet>
     <version.org.springdoc>2.8.13</version.org.springdoc>
-    <version.org.springframework>7.0.9</version.org.springframework>
-    <version.org.springframework.boot>4.1.1</version.org.springframework.boot>
+    <version.org.springframework>7.1.0</version.org.springframework>
+    <version.org.springframework.boot>4.2.0</version.org.springframework.boot>
     <version.org.springframework.cloud>2025.1.2</version.org.springframework.cloud>
-    <!-- CVE-2026-49844: Spring Boot 4.1.1 sets log4j2.version=2.25.5 which is vulnerable.
-         Override the version property inherited from kie-parent to 2.26.1 (minimum 2.25.5).
-         https://logging.apache.org/security.html#CVE-2026-49844 -->
-    <version.org.apache.logging.log4j>2.26.1</version.org.apache.logging.log4j>
-    <!-- CVE-2026-59889: force-pin jackson-databind to 3.1.6.
-         spring-boot-dependencies:4.1.1 carries the vulnerable jackson-databind:3.1.5.
-         Remove this pin once spring-boot-dependencies imports jackson-databind >= 3.1.6. -->
-    <version.tools.jackson.core>3.1.7</version.tools.jackson.core>
+    <!-- CVE-2026-59889: force-pin jackson-databind to 3.1.8, matching the jackson-bom that
+         spring-boot-dependencies:4.2.0 imports; remove this pin once no consumer relies on a
+         lower jackson-bom. -->
+    <version.tools.jackson.core>3.3.0</version.tools.jackson.core>
     <!-- Framework-specific pins moved out of kie-parent: only this tree declares these artifacts. -->
     <version.org.spockframework>2.2-groovy-4.0</version.org.spockframework>
 </properties>
