@@ -319,7 +319,7 @@ public class ReviewBenchmarks {
         }
         adapter.active = false;
         adapter.filter.removeSignalAdapter(adapter);
-        if (adapter.filter.getSignalAdapters().isEmpty()) {
+        if (adapter.filter.isEmpty()) {
             sequencerMemory.removeActiveFilter(adapter.filter);
         }
     }

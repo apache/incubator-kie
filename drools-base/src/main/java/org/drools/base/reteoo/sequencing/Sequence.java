@@ -372,7 +372,7 @@ public class Sequence implements RuleConditionElement {
         public void deactivateSignalAdapter(int filterIndex, int signalAdapterIndex) {
             SignalAdapter signalAdapter = activeSignalAdapters[signalAdapterIndex];
             if (signalAdapter == null) {
-                // Already deactivated — no-op to prevent a double-remove from the linked filter list.
+                // Already deactivated — no-op to prevent a double-remove from the filter.
                 return;
             }
             activeSignalAdapters[signalAdapterIndex] = null;

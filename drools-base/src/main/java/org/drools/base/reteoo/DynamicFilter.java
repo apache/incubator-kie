@@ -18,16 +18,16 @@
  */
 package org.drools.base.reteoo;
 
+import java.util.Arrays;
+
 import org.drools.base.base.ValueResolver;
 import org.drools.base.rule.ContextEntry;
 import org.drools.base.rule.constraint.AlphaNodeFieldConstraint;
 import org.drools.base.rule.constraint.BetaConstraint;
-import org.drools.base.util.LinkedList;
 import org.kie.api.runtime.rule.FactHandle;
 
 public class DynamicFilter {
     private AlphaNodeFieldConstraint  constraint;
-    private LinkedList<SignalAdapter> signalAdapters;
     private int                       adapterIndex;
     private final long                activeBit;
 
@@ -35,14 +35,16 @@ public class DynamicFilter {
     private final BetaConstraint<ContextEntry> betaConstraint;
     private final ContextEntry                 betaContextEntry;
 
-    // The node memory's count, per alpha adapter, of deliveries in progress, and its flag that something is to be
-    // unlinked when the last of them ends. Null for a filter that is not owned by a node memory.
+    // The node memory's count, per alpha adapter, of deliveries in progress, and its flag that a slot was freed
+    // and is to be closed when the last of them ends. Null for a filter that is not owned by a node memory.
     private final int[]               delivering;
     private final boolean[]           pendingRemoval;
 
-    // The adapters registered; the list also holds those retired below.
+    private SignalAdapter[]           adapters = new SignalAdapter[4];
+    private int                       size;
+    // isEmpty() reads this and not size, which counts the slots freed during a delivery.
     private int                       registered;
-    private SignalAdapter             retired;
+    private int                       lowestFreed = -1;
 
     public DynamicFilter(DynamicFilterProto proto, long activeBit) {
         this(proto, null, null, activeBit);
@@ -51,7 +53,6 @@ public class DynamicFilter {
     public DynamicFilter(DynamicFilterProto proto, int[] delivering, boolean[] pendingRemoval, long activeBit) {
         this.constraint     = proto.getConstraint();
         this.adapterIndex   = proto.getAdapterIndex();
-        this.signalAdapters = new LinkedList<>();
         this.delivering     = delivering;
         this.pendingRemoval = pendingRemoval;
         this.activeBit      = activeBit;
@@ -75,30 +76,36 @@ public class DynamicFilter {
         return activeBit;
     }
 
+    // Appended, so that it lies beyond the end of every walk in progress.
     public void addSignalAdapter(SignalAdapter signalAdapter, long registrationStamp) {
-        // An adapter retired during this delivery is still linked, and stays where it is.
-        boolean linked = signalAdapter.getPrevious() != null || signalAdapter.getNext() != null
-                         || signalAdapters.getFirst() == signalAdapter;
-        signalAdapter.registered(registrationStamp);
-        registered++;
-        if (!linked) {
-            signalAdapters.add(signalAdapter);
+        if (size == adapters.length) {
+            adapters = Arrays.copyOf(adapters, size << 1);
         }
+        signalAdapter.registered(registrationStamp);
+        signalAdapter.slot = size;
+        adapters[size++] = signalAdapter;
+        registered++;
     }
 
-    // While an event is being delivered to this filter's object type, a walk may hold this adapter or one beside
-    // it. The adapter is then retired: it stays linked, receives nothing, and is unlinked by sweepRetired().
+    // While an event is being delivered to this filter's object type, a walk may hold positions: no adapter moves.
+    // The slot is freed, and closed by sweepRetired() when the last delivery in progress ends.
     public void removeSignalAdapter(SignalAdapter signalAdapter) {
         signalAdapter.unregistered();
         registered--;
+        int slot = signalAdapter.slot;
         if (delivering != null && delivering[adapterIndex] > 0) {
-            if (!signalAdapter.isRetired()) {
-                signalAdapter.retire(retired);
-                retired = signalAdapter;
+            adapters[slot] = null;
+            if (lowestFreed < 0 || slot < lowestFreed) {
+                lowestFreed = slot;
             }
             pendingRemoval[adapterIndex] = true;
-        } else {
-            signalAdapters.remove(signalAdapter);
+            return;
+        }
+        SignalAdapter last = adapters[--size];
+        adapters[size] = null;
+        if (last != signalAdapter) {
+            adapters[slot] = last;
+            last.slot = slot;
         }
     }
 
@@ -107,49 +114,68 @@ public class DynamicFilter {
     }
 
     public void sweepRetired() {
-        // Only the adapters retired are visited, not the whole list. One registered again since stays linked.
-        for (SignalAdapter current = retired; current != null; ) {
-            SignalAdapter next = current.clearRetired();
-            if (!current.isRegistered()) {
-                signalAdapters.remove(current);
-            }
-            current = next;
+        if (lowestFreed < 0) {
+            return;
         }
-        retired = null;
+        int i = lowestFreed;
+        lowestFreed = -1;
+        while (i < size) {
+            if (adapters[i] != null) {
+                i++;
+                continue;
+            }
+            SignalAdapter last = adapters[--size];
+            adapters[size] = null;
+            // When the last slot was itself freed, the same slot is tried again.
+            if (last != null) {
+                adapters[i] = last;
+                last.slot = i;
+                i++;
+            }
+        }
     }
 
-    public LinkedList<SignalAdapter> getSignalAdapters() {
-        return signalAdapters;
+    public int slotsInUse() {
+        return size;
+    }
+
+    public SignalAdapter adapterAt(int slot) {
+        return adapters[slot];
     }
 
     // deliveryMark is the number the node issued when the delivery of this event began. An adapter receives the
     // event only if its stamp is below it: one registered since the delivery began, on this filter or on another,
-    // has a higher stamp, and one that has left the filter is stamped above every mark. Receiving the event can
-    // unregister any adapter of the filter (the step advances; an event is inserted, or a timeout runs, from
-    // inside the delivery). None is unlinked while a delivery is in progress, so the walk never loses its place.
+    // has a higher stamp. Receiving the event can remove any adapter of the filter or add one (the step advances;
+    // an event is inserted, or a timeout runs, from inside the delivery). While a delivery is in progress no
+    // adapter changes slot: a removed one leaves a null, and an added one lies at or beyond end. Every slot is
+    // visited, with no early exit, whatever the stamps of the slots before it. The array is read from the field on
+    // every pass, not held in a local: a registration inside the delivery can replace it, and a later removal
+    // frees the slot in the new one.
     public void assertObject(final FactHandle factHandle,
                              final ValueResolver valueResolver,
                              final long deliveryMark) {
 
         if (!hasDeclarations) {
             if (constraint.isAllowed(factHandle, valueResolver)) {
-                for (SignalAdapter current = signalAdapters.getFirst(); current != null; ) {
-                    SignalAdapter next = current.getNext();
-                    if (current.getRegistrationStamp() < deliveryMark) {
-                        current.receive(valueResolver, factHandle);
+                int end = size;
+                for (int i = 0; i < end; i++) {
+                    SignalAdapter adapter = adapters[i];
+                    if (adapter == null || adapter.getRegistrationStamp() >= deliveryMark) {
+                        continue;
                     }
-                    current = next;
+                    adapter.receive(valueResolver, factHandle);
                 }
             }
         } else {
-            for (SignalAdapter current = signalAdapters.getFirst(); current != null; ) {
-                SignalAdapter next = current.getNext();
-                if (current.getRegistrationStamp() < deliveryMark) {
-                    if (betaConstraint.isAllowedLeft(betaContextEntry, current.getAnchorTuple(), factHandle, valueResolver)) {
-                        current.receive(valueResolver, factHandle);
-                    }
+            int end = size;
+            for (int i = 0; i < end; i++) {
+                SignalAdapter adapter = adapters[i];
+                if (adapter == null || adapter.getRegistrationStamp() >= deliveryMark) {
+                    continue;
                 }
-                current = next;
+                if (betaConstraint.isAllowedLeft(betaContextEntry, adapter.getAnchorTuple(), factHandle, valueResolver)) {
+                    adapter.receive(valueResolver, factHandle);
+                }
             }
             // The filter outlives every left tuple: a context that was filled must not keep the last one reachable.
             betaContextEntry.resetTuple();

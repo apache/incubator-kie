@@ -21,6 +21,8 @@ package org.drools.mvel.integrationtests.phreak.sequencing;
 import org.drools.base.base.ClassObjectType;
 import org.drools.base.base.ValueResolver;
 import org.drools.base.reteoo.BaseTuple;
+import org.drools.base.reteoo.DynamicFilter;
+import org.drools.base.reteoo.SignalAdapter;
 import org.drools.base.reteoo.sequencing.Sequence;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceTimerAction;
@@ -62,6 +64,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectInput;
 import java.io.ObjectOutput;
+import java.lang.reflect.Field;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -715,11 +718,11 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     }
 
     /**
-     * BUG-12, the other side of its fix: an adapter that leaves its filter during a delivery stays linked, and one
-     * registered again keeps its place. One step whose gate restarts the sequence; three tuples wait on its filter.
-     * The event restarts the first, whose adapter leaves the filter and is registered on it again while the walk
-     * is there. It now carries a stamp the event must not reach, and it is not the last adapter: the walk must
-     * pass over it and go on to the other two.
+     * BUG-12, the other side of its fix: an adapter that leaves its filter during a delivery leaves a freed slot,
+     * and one registered again is appended. One step whose gate restarts the sequence; three tuples wait on its
+     * filter. The event restarts the first, whose adapter leaves the filter and is registered on it again while the
+     * walk is there. The walk must pass over the freed slot, go on to the other two, and not reach the appended
+     * adapter, which carries a stamp the event must not reach.
      */
     @Test
     public void bug12_adapterRegisteredAgainInsideADeliveryDoesNotEndTheWalk() {
@@ -751,6 +754,299 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
         assertThat(step0.received(first)).isEqualTo(2);
         assertThat(step0.received(second)).isEqualTo(2);
         assertThat(step0.received(third)).isEqualTo(2);
+    }
+
+    @Test
+    public void hundredLeftTuplesInOneStepAllReceiveTheEvent() {
+        initKBaseWithEmptyRule();
+        LogicGate step0 = terminatingGate(Gates::and, 0, new int[]{0}, new int[]{0});
+        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
+        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1))),
+                bEventPattern(b -> b.getText().equals("go")),
+                bEventPattern(b -> b.getText().equals("end")));
+
+        createSession();                                   // A(0) to A(99), all on step 0
+        SequenceMemory[] tuples = new SequenceMemory[100];
+        tuples[0] = memoryOf(fhA0);
+        for (int key = 1; key < tuples.length; key++) {
+            tuples[key] = memoryOf(insertAnchor(key));
+        }
+        DynamicFilter step0Filter = nodeMemory.getFilters()[0];
+        assertThat(step0Filter.slotsInUse()).isEqualTo(100);
+
+        session.insert(new BEvent(0, "go"));
+        session.fireAllRules();
+
+        for (int key = 0; key < tuples.length; key++) {
+            assertThat(tuples[key].getStep()).as("tuple of A(%d)", key).isEqualTo(1);
+        }
+        assertThat(step0Filter.isEmpty()).isTrue();
+        assertThat(step0Filter.slotsInUse()).as("the 100 slots freed during the delivery are closed").isZero();
+        assertThat(nodeMemory.getFilters()[1].slotsInUse()).isEqualTo(100);
+    }
+
+    @Test
+    public void twoGatesOfOneStepOnOneFilterAdvanceTheTupleOneStepPerEvent() {
+        initKBaseWithEmptyRule();
+        LogicGate step0Left  = terminatingGate(Gates::and, 0, new int[]{0}, new int[]{0});
+        LogicGate step0Right = terminatingGate(Gates::and, 1, new int[]{0}, new int[]{1});
+        LogicGate step1Left  = terminatingGate(Gates::and, 2, new int[]{0}, new int[]{2});
+        LogicGate step1Right = terminatingGate(Gates::and, 3, new int[]{0}, new int[]{3});
+        LogicGate step2      = terminatingGate(Gates::and, 4, new int[]{1}, new int[]{4});
+        install(new Sequence(0, Step.of(new LogicCircuit(step0Left, step0Right)),
+                             Step.of(new LogicCircuit(step1Left, step1Right)),
+                             Step.of(new LogicCircuit(step2))),
+                bEventPattern(b -> b.getText().equals("x")),
+                bEventPattern(b -> b.getText().equals("end")));
+
+        createSession();
+        SequenceMemory tuple = memoryOf(fhA0);
+        DynamicFilter sharedFilter = nodeMemory.getFilters()[0];
+        assertThat(sharedFilter.slotsInUse()).isEqualTo(2);
+
+        session.insert(new BEvent(0, "x"));
+        session.fireAllRules();
+        assertThat(tuple.getStep()).as("one step on the first event").isEqualTo(1);
+        assertThat(sharedFilter.slotsInUse()).as("the two adapters of step 1, moved down into the closed slots").isEqualTo(2);
+
+        session.insert(new BEvent(1, "x"));
+        session.fireAllRules();
+        assertThat(tuple.getStep()).as("one step on the second event").isEqualTo(2);
+        assertThat(sharedFilter.isEmpty()).isTrue();
+    }
+
+    @Test
+    public void adapterAddedByARestartToTheSameStepDoesNotReceiveTheRestartingEvent() {
+        initKBaseWithEmptyRule();
+        CountingGate restartingGate = new CountingGate(0, new int[]{0}, new int[]{0});
+        restartingGate.setOutput(VetoSignalProcessor.get());
+        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
+        install(new Sequence(0, Step.of(new LogicCircuit(restartingGate)), Step.of(new LogicCircuit(step1))),
+                bEventPattern(b -> b.getText().equals("x")),
+                bEventPattern(b -> b.getText().equals("y")));
+
+        createSession();
+        SequenceMemory tuple = memoryOf(fhA0);
+        DynamicFilter filter = nodeMemory.getFilters()[0];
+        int stepEpochBefore = tuple.getStepEpoch();
+
+        session.insert(new BEvent(0, "x"));
+        session.fireAllRules();
+
+        assertThat(restartingGate.received(tuple)).as("not received again after the restart").isEqualTo(1);
+        assertThat(tuple.getStepEpoch()).as("restarted once").isEqualTo(stepEpochBefore + 1);
+        assertThat(tuple.getStep()).isZero();
+        assertThat(filter.slotsInUse()).as("the freed slot is closed").isEqualTo(1);
+        assertThat(filter.adapterAt(0).getAnchorTuple()).isSameAs(fhA0.getFirstLeftTuple());
+    }
+
+    @Test
+    public void oneEventRestartsEachOfTwoTuplesOnceWhenTheirRestartingGatesShareAFilter() throws Exception {
+        initKBaseWithEmptyRule();
+        LogicGate leftGate = new LogicGate(Gates::and, 0, new int[]{0}, new int[]{0}, 0);
+        leftGate.setOutput(VetoSignalProcessor.get());
+        LogicGate rightGate = new LogicGate(Gates::and, 1, new int[]{0}, new int[]{1}, 0);
+        rightGate.setOutput(VetoSignalProcessor.get());
+        LogicGate step1 = terminatingGate(Gates::and, 2, new int[]{1}, new int[]{2});
+        install(new Sequence(0, Step.of(new LogicCircuit(leftGate, rightGate)), Step.of(new LogicCircuit(step1))),
+                bEventPattern(b -> b.getText().equals("x")),
+                bEventPattern(b -> b.getText().equals("y")));
+
+        createSession();                                   // two tuples, all on step 0
+        SequenceMemory first = memoryOf(fhA0);
+        SequenceMemory second = memoryOf(insertAnchor(1));
+        DynamicFilter sharedFilter = nodeMemory.getFilters()[0];
+        assertThat(sharedFilter.slotsInUse()).isEqualTo(4);
+        int firstEpochBefore = first.getStepEpoch();
+        int secondEpochBefore = second.getStepEpoch();
+
+        session.insert(new BEvent(0, "x"));
+        session.fireAllRules();
+
+        assertThat(first.getStepEpoch()).as("first tuple restarted once").isEqualTo(firstEpochBefore + 1);
+        assertThat(second.getStepEpoch()).as("second tuple restarted once").isEqualTo(secondEpochBefore + 1);
+        assertSlotsClosed(sharedFilter, 4);
+    }
+
+    @Test
+    public void bug11_slotFreedDuringADeliveryIsClosedWhenTheDeliveryEnds() throws Exception {
+        initKBaseWithEmptyRule();
+        CountingGate step0 = new CountingGate(0, new int[]{0, 1}, new int[]{0, 1});
+        step0.setOutput(TerminatingSignalProcessor.get());
+        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{2}, new int[]{2});
+        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1))),
+                bEventPattern(b -> b.getText().equals("x")),
+                bEventOfAnchorPattern(b -> b.getText().equals("k")),
+                bEventPattern(b -> b.getText().equals("end")));
+
+        createSession();                                   // three tuples, all on step 0
+        SequenceMemory first = memoryOf(fhA0);
+        SequenceMemory second = memoryOf(insertAnchor(1));
+        InternalFactHandle thirdAnchor = insertAnchor(2);
+        SequenceMemory third = memoryOf(thirdAnchor);
+        session.insert(new BEvent(1, "k"));                // second tuple has F1
+        session.fireAllRules();
+        DynamicFilter f0 = nodeMemory.getFilters()[0];
+        assertThat(f0.slotsInUse()).isEqualTo(3);
+
+        session.insert(new BEvent(0, "x"));
+        session.fireAllRules();
+
+        assertThat(second.getStep()).as("completed step 0").isEqualTo(1);
+        assertThat(first.getStep()).isZero();
+        assertThat(third.getStep()).isZero();
+        assertSlotsClosed(f0, 2);
+        assertThat(f0.adapterAt(0).getAnchorTuple()).isSameAs(fhA0.getFirstLeftTuple());
+        assertThat(f0.adapterAt(1).getAnchorTuple()).as("moved down from the last slot").isSameAs(thirdAnchor.getFirstLeftTuple());
+        assertThat(step0.received(first)).isEqualTo(1);
+        assertThat(step0.received(third)).isEqualTo(1);
+
+        session.insert(new BEvent(0, "x"));
+        session.fireAllRules();
+        assertThat(step0.received(first)).as("reached by the second event").isEqualTo(2);
+        assertThat(step0.received(third)).as("reached by the second event").isEqualTo(2);
+    }
+
+    @Test
+    public void bug11_slotsFreedApartDuringADeliveryAreAllClosedWhenTheDeliveryEnds() throws Exception {
+        initKBaseWithEmptyRule();
+        LogicGate step0 = terminatingGate(Gates::and, 0, new int[]{0, 1}, new int[]{0, 1});
+        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{2}, new int[]{2});
+        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1))),
+                bEventPattern(b -> b.getText().equals("x")),
+                bEventOfAnchorPattern(b -> b.getText().equals("k")),
+                bEventPattern(b -> b.getText().equals("end")));
+
+        createSession();                                   // five tuples, all on step 0
+        insertAnchor(1);
+        InternalFactHandle thirdAnchor = insertAnchor(2);
+        insertAnchor(3);
+        InternalFactHandle fifthAnchor = insertAnchor(4);
+        session.insert(new BEvent(1, "k"));                // second tuple has F1
+        session.insert(new BEvent(3, "k"));                // fourth tuple has F1
+        session.fireAllRules();
+        DynamicFilter f0 = nodeMemory.getFilters()[0];
+        assertThat(f0.slotsInUse()).isEqualTo(5);
+
+        session.insert(new BEvent(0, "x"));                // completes the second and the fourth
+        session.fireAllRules();
+
+        assertSlotsClosed(f0, 3);
+        assertThat(f0.adapterAt(0).getAnchorTuple()).isSameAs(fhA0.getFirstLeftTuple());
+        assertThat(f0.adapterAt(1).getAnchorTuple()).as("moved down from the last slot").isSameAs(fifthAnchor.getFirstLeftTuple());
+        assertThat(f0.adapterAt(2).getAnchorTuple()).as("not moved").isSameAs(thirdAnchor.getFirstLeftTuple());
+    }
+
+    @Test
+    public void bug11_slotsFreedAfterTheArrayGrewInsideADeliveryAreFreedForTheOuterWalk() {
+        initKBaseWithEmptyRule();
+        TaskOutput output = new TaskOutput(false);
+        CountingGate step0 = new CountingGate(0, new int[]{0}, new int[]{0});
+        step0.setOutput(output);
+        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{0}, new int[]{1});
+        LogicGate step2 = terminatingGate(Gates::and, 2, new int[]{1}, new int[]{2});
+        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1)), Step.of(new LogicCircuit(step2))),
+                bEventPattern(b -> b.getText().equals("x") || b.getText().equals("x2")),
+                bEventPattern(b -> b.getText().equals("end")));
+
+        createSession();                                   // four tuples, all on step 0: F0's four slots in use
+        SequenceMemory first = memoryOf(fhA0);
+        SequenceMemory second = memoryOf(insertAnchor(1));
+        SequenceMemory third = memoryOf(insertAnchor(2));
+        SequenceMemory fourth = memoryOf(insertAnchor(3));
+        assertThat(nodeMemory.getFilters()[0].slotsInUse()).isEqualTo(4);
+
+        output.arm(() -> session.insert(new BEvent(1, "x2")));
+        session.insert(new BEvent(0, "x"));
+        session.fireAllRules();
+
+        assertThat(first.getStep()).as("advanced on the outer event, then on the nested one on step 1").isEqualTo(2);
+        assertThat(second.getStep()).as("advanced on the nested event only").isEqualTo(1);
+        assertThat(third.getStep()).as("advanced on the nested event only").isEqualTo(1);
+        assertThat(fourth.getStep()).as("advanced on the nested event only").isEqualTo(1);
+        assertThat(step0.received(second)).as("the outer event did not reach the freed slot").isEqualTo(1);
+        assertThat(step0.received(third)).as("the outer event did not reach the freed slot").isEqualTo(1);
+        assertThat(step0.received(fourth)).as("the outer event did not reach the freed slot").isEqualTo(1);
+    }
+
+    @Test
+    public void bug11_slotsFreedByANestedDeliveryStayFreedUntilTheOuterDeliveryEnds() {
+        initKBaseWithEmptyRule();
+        TaskOutput output = new TaskOutput(false);
+        LogicGate step0 = gate(output, 0);
+        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
+        LogicGate step2 = terminatingGate(Gates::and, 2, new int[]{2}, new int[]{2});
+        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1)), Step.of(new LogicCircuit(step2))),
+                bEventPattern(b -> b.getText().equals("x") || b.getText().equals("x2")),
+                bEventPattern(b -> b.getText().equals("y")),
+                bEventPattern(b -> b.getText().equals("end")));
+
+        createSession();                                   // three tuples, all on step 0
+        SequenceMemory first = memoryOf(fhA0);
+        SequenceMemory second = memoryOf(insertAnchor(1));
+        SequenceMemory third = memoryOf(insertAnchor(2));
+        DynamicFilter f0 = nodeMemory.getFilters()[0];
+        int[] slotsInUseAfterTheNestedDelivery = {-1};
+        int[] freedSlotsAfterTheNestedDelivery = {-1};
+
+        output.arm(() -> {
+            session.insert(new BEvent(1, "x2"));
+            slotsInUseAfterTheNestedDelivery[0] = f0.slotsInUse();
+            int freed = 0;
+            for (int slot = 0; slot < f0.slotsInUse(); slot++) {
+                if (f0.adapterAt(slot) == null) {
+                    freed++;
+                }
+            }
+            freedSlotsAfterTheNestedDelivery[0] = freed;
+        });
+        session.insert(new BEvent(0, "x"));
+        session.fireAllRules();
+
+        assertThat(first.getStep()).isEqualTo(1);
+        assertThat(second.getStep()).isEqualTo(1);
+        assertThat(third.getStep()).isEqualTo(1);
+        assertThat(slotsInUseAfterTheNestedDelivery[0]).as("no slot closed while the outer delivery is in progress").isEqualTo(3);
+        assertThat(freedSlotsAfterTheNestedDelivery[0]).as("every slot freed").isEqualTo(3);
+        assertThat(f0.slotsInUse()).as("closed when the outer delivery ends").isZero();
+    }
+
+    @Test
+    public void bug11_adapterRemovedOutsideADeliveryLeavesNoFreedSlot() throws Exception {
+        initKBaseWithEmptyRule();
+        LogicGate step0 = terminatingGate(Gates::and, 0, new int[]{0}, new int[]{0});
+        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
+        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1))),
+                bEventPattern(b -> b.getText().equals("x")),
+                bEventPattern(b -> b.getText().equals("y")));
+
+        createSession();                                   // three tuples, all on step 0
+        InternalFactHandle secondAnchor = insertAnchor(1);
+        InternalFactHandle thirdAnchor = insertAnchor(2);
+        DynamicFilter f0 = nodeMemory.getFilters()[0];
+        assertThat(f0.slotsInUse()).isEqualTo(3);
+
+        session.delete(fhA0);
+        session.fireAllRules();
+
+        assertSlotsClosed(f0, 2);
+        assertThat(f0.adapterAt(0).getAnchorTuple()).as("moved from the last slot").isSameAs(thirdAnchor.getFirstLeftTuple());
+        assertThat(f0.adapterAt(1).getAnchorTuple()).isSameAs(secondAnchor.getFirstLeftTuple());
+    }
+
+    private static void assertSlotsClosed(DynamicFilter filter, int slotsInUse) throws ReflectiveOperationException {
+        assertThat(filter.slotsInUse()).isEqualTo(slotsInUse);
+        for (int slot = 0; slot < slotsInUse; slot++) {
+            assertThat(filter.adapterAt(slot)).as("slot %d", slot).isNotNull();
+            assertThat(slotOf(filter.adapterAt(slot))).as("slot recorded by the adapter in slot %d", slot).isEqualTo(slot);
+        }
+    }
+
+    // Reflection: SignalAdapter.slot is package-private and this test is in another package.
+    private static int slotOf(SignalAdapter adapter) throws ReflectiveOperationException {
+        Field slot = SignalAdapter.class.getDeclaredField("slot");
+        slot.setAccessible(true);
+        return slot.getInt(adapter);
     }
 
     /**

@@ -21,10 +21,9 @@ package org.drools.base.reteoo;
 import org.drools.base.base.ValueResolver;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 import org.drools.base.reteoo.sequencing.signalprocessors.SignalProcessor;
-import org.drools.base.util.AbstractLinkedListNode;
 import org.kie.api.runtime.rule.FactHandle;
 
-public class SignalAdapter extends AbstractLinkedListNode<SignalAdapter> {
+public class SignalAdapter {
     private SignalProcessor output;
     private int             signalBitIndex;
     private final long      signalBitMask;
@@ -33,9 +32,12 @@ public class SignalAdapter extends AbstractLinkedListNode<SignalAdapter> {
     // Above every stamp and every mark the node issues: an adapter that is on no filter receives no event.
     public static final long UNREGISTERED = Long.MAX_VALUE;
 
-    // The number the node issued when this adapter was registered on its filter. Each registration has its own,
-    // so the adapters of a filter are in ascending order of it.
+    // The number the node issued when this adapter was registered on its filter. Each registration has its own;
+    // a swap-remove moves adapters, so a filter's slots are not in order of it.
     private long            registrationStamp = UNREGISTERED;
+
+    // Written by the filter it is registered on, which reads it to remove the adapter without a search.
+    int                     slot;
 
     public SignalAdapter(SignalProcessor output, int signalBitIndex, int filterIndex, SequenceMemory memory) {
         this.output         = output;
@@ -63,27 +65,6 @@ public class SignalAdapter extends AbstractLinkedListNode<SignalAdapter> {
 
     public void unregistered() {
         this.registrationStamp = UNREGISTERED;
-    }
-
-    // An adapter that left its filter during a delivery is chained to the others that did, until the filter
-    // unlinks them when the delivery ends.
-    private boolean       retired;
-    private SignalAdapter nextRetired;
-
-    public boolean isRetired() {
-        return retired;
-    }
-
-    public void retire(SignalAdapter nextRetired) {
-        this.retired     = true;
-        this.nextRetired = nextRetired;
-    }
-
-    public SignalAdapter clearRetired() {
-        SignalAdapter next = nextRetired;
-        this.retired     = false;
-        this.nextRetired = null;
-        return next;
     }
 
     public void receive(ValueResolver reteEvaluator, FactHandle factHandle) {

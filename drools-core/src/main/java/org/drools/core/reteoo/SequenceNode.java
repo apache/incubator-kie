@@ -226,7 +226,7 @@ public class SequenceNode extends LeftTupleSource
         // one when code running inside a delivery inserts an event that is delivered at once.
         private final int[] delivering;
 
-        // Per alpha adapter: an adapter that left its filter during a delivery is still linked, and is unlinked when
+        // Per alpha adapter: an adapter that left its filter during a delivery left a freed slot, which is closed when
         // the last delivery in progress to that alpha adapter ends. The filters share this array and the one above,
         // and set the flag themselves.
         private final boolean[] pendingRemoval;
