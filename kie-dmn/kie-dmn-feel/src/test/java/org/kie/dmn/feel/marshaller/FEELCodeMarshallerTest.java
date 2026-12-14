@@ -30,7 +30,9 @@ import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.Map;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.kie.dmn.feel.lang.types.impl.ComparablePeriod;
@@ -130,7 +132,7 @@ public class FEELCodeMarshallerTest {
         }
     }
 
-    @org.junit.jupiter.api.Test
+    @Test
     void stringWithSpecialCharactersRoundTrips() {
         for (final String value : new String[]{"a\"b", "a\\", "say \"hi\" + \"bye\"", "line1\nline2\ttab", "\u0001\u007f"}) {
             assertThat(FEELCodeMarshaller.INSTANCE.unmarshall(null, FEELCodeMarshaller.INSTANCE.marshall(value)))
@@ -138,10 +140,10 @@ public class FEELCodeMarshallerTest {
         }
     }
 
-    @org.junit.jupiter.api.Test
+    @Test
     void contextKeyWithSpecialCharactersRoundTrips() {
         for (final String key : new String[]{"x: 1, y", "a\"b", "a-b", "1st", "first/last", ""}) {
-            final java.util.Map<String, Object> map = new LinkedHashMap<>();
+            final Map<String, Object> map = new LinkedHashMap<>();
             map.put(key, BigDecimal.valueOf(2));
             assertThat(FEELCodeMarshaller.INSTANCE.unmarshall(null, FEELCodeMarshaller.INSTANCE.marshall(map)))
                     .as("Round trip of key: '" + key + "'").isEqualTo(map);

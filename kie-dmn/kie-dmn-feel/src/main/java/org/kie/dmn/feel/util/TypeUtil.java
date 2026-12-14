@@ -55,6 +55,7 @@ public final class TypeUtil {
     private static final long SECONDS_IN_AN_HOUR = 60 * SECONDS_IN_A_MINUTE;
     private static final long SECONDS_IN_A_DAY = 24 * SECONDS_IN_AN_HOUR;
     private static final long NANOSECONDS_PER_SECOND = 1000000000;
+    private static final char[] HEX_DIGITS = "0123456789abcdef".toCharArray();
 
     public static boolean isCollectionTypeHomogenous(final Collection collection) {
         if (collection.isEmpty()) {
@@ -179,7 +180,7 @@ public final class TypeUtil {
                 case '\r' -> sb.append("\\r");
                 default -> {
                     if (c < 0x20 || c == 0x7f) {
-                        sb.append(String.format("\\u%04x", (int) c));
+                        sb.append("\\u00").append(HEX_DIGITS[c >> 4]).append(HEX_DIGITS[c & 0xF]);
                     } else {
                         sb.append(c);
                     }
@@ -234,7 +235,7 @@ public final class TypeUtil {
         return sb.toString();
     }
 
-    public static String formatContext(final Map context, final boolean wrapDateTimeValuesInFunctions) {
+    public static String formatContext(final Map context, final boolean wrapForCodeUsage) {
         final StringBuilder sb = new StringBuilder();
         sb.append("{ ");
         int count = 0;
@@ -243,13 +244,13 @@ public final class TypeUtil {
                 sb.append(", ");
             }
             final String key = String.valueOf(val.getKey());
-            if (!wrapDateTimeValuesInFunctions || isPlainContextKey(key)) {
+            if (!wrapForCodeUsage || isPlainContextKey(key)) {
                 sb.append(key);
             } else {
                 sb.append('"').append(escapeForFeelStringLiteral(key)).append('"');
             }
             sb.append(" : ");
-            sb.append(formatValue(val.getValue(), wrapDateTimeValuesInFunctions));
+            sb.append(formatValue(val.getValue(), wrapForCodeUsage));
             count++;
         }
         if (!context.isEmpty()) {
