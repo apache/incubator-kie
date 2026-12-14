@@ -68,6 +68,9 @@
     <version.org.springframework.boot>4.1.1</version.org.springframework.boot>
     <version.org.xerial.snappy>1.1.10.12</version.org.xerial.snappy>
     <version.com.fasterxml.jackson.databind>2.22.2</version.com.fasterxml.jackson.databind>
+    <!-- h2 2.4.240 shipped by quarkus-bom 3.33.x is vulnerable; override to 2.5.252.
+         Remove once quarkus-bom ships h2 >= 2.5.252. -->
+    <version.com.h2database>2.5.252</version.com.h2database>
     <!-- ************************************************************************ -->
     <!-- Plugins -->
     <!-- ************************************************************************ -->
@@ -216,6 +219,13 @@
         <groupId>org.apache.logging.log4j</groupId>
         <artifactId>log4j-to-slf4j</artifactId>
         <version>${version.org.apache.logging.log4j}</version>
+      </dependency>
+      <!-- CVE fix: quarkus-bom:3.33.4 manages h2 at 2.4.240 (vulnerable); override to version.com.h2database (2.5.252).
+           Remove once quarkus-bom manages h2 >= 2.5.252. -->
+      <dependency>
+        <groupId>com.h2database</groupId>
+        <artifactId>h2</artifactId>
+        <version>${version.com.h2database}</version>
       </dependency>
       <dependency>
         <groupId>com.thoughtworks.xstream</groupId>
