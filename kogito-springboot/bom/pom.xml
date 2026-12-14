@@ -94,6 +94,21 @@
         <type>pom</type>
         <scope>import</scope>
       </dependency>
+      <!-- Logback security upgrade: spring-boot-dependencies (4.1.1 now, 4.1.2 after the planned Spring Boot upgrade)
+           manages logback-classic/logback-core at 1.5.38 (vulnerable), reached both directly and transitively via
+           spring-boot-starter-logging. Override to version.ch.qos.logback (1.6.8, inherited from kie-parent).
+           This entry must precede the spring-boot-dependencies import (first declaration wins).
+           Remove when spring-boot-dependencies manages logback >= 1.6.8. -->
+      <dependency>
+        <groupId>ch.qos.logback</groupId>
+        <artifactId>logback-classic</artifactId>
+        <version>${version.ch.qos.logback}</version>
+      </dependency>
+      <dependency>
+        <groupId>ch.qos.logback</groupId>
+        <artifactId>logback-core</artifactId>
+        <version>${version.ch.qos.logback}</version>
+      </dependency>
       <dependency>
         <groupId>org.mongodb</groupId>
         <artifactId>mongodb-driver-core</artifactId>
