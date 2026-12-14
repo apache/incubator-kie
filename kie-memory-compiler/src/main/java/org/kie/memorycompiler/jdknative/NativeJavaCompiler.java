@@ -357,7 +357,11 @@ public class NativeJavaCompiler extends AbstractJavaCompiler {
                 List<JavaFileObject> result = new ArrayList<>();
                 while (urlEnumeration.hasMoreElements()) { // one URL for each jar on the classpath that has the given package
                     URL packageFolderURL = urlEnumeration.nextElement();
-                    if (!new File(packageFolderURL.getFile()).isDirectory()) {
+                    File packageFolder = new File(packageFolderURL.getFile());
+                    if (packageFolder.isDirectory()) {
+                        // classes exposed as an exploded directory (e.g. a reactor module's target/classes) rather than a jar
+                        result.addAll(processDirectory(packageName, packageFolder));
+                    } else {
                         if (result == null) {
                             result = processJar(packageFolderURL);
                         } else {
@@ -372,6 +376,19 @@ public class NativeJavaCompiler extends AbstractJavaCompiler {
             } catch (IOException e) {
                 return Collections.emptyList();
             }
+        }
+
+        private List<JavaFileObject> processDirectory(String packageName, File packageFolder) {
+            List<JavaFileObject> result = new ArrayList<>();
+            File[] classFiles = packageFolder.listFiles((dir, name) -> name.endsWith(".class"));
+            if (classFiles != null) {
+                for (File classFile : classFiles) {
+                    String simpleName = classFile.getName();
+                    String binaryName = packageName + "." + simpleName.substring(0, simpleName.length() - 6);
+                    result.add(new CustomJavaFileObject(binaryName, classFile.toURI()));
+                }
+            }
+            return result;
         }
 
         private List<JavaFileObject> processJar(URL packageFolderURL) throws IOException {

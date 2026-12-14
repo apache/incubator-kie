@@ -18,11 +18,21 @@
  */
 package org.kie.memorycompiler.jdknative;
 
+import static java.util.Collections.singletonMap;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
 
 import javax.tools.JavaCompiler;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.kie.memorycompiler.KieMemoryCompiler;
 import org.kie.memorycompiler.KieMemoryCompilerException;
 
 public class NativeJavaCompilerTest {
@@ -41,6 +51,28 @@ public class NativeJavaCompilerTest {
 		assertThatExceptionOfType(KieMemoryCompilerException.class).isThrownBy(() -> compiler.compile(null, null, null, null, null));
 	}
 	
+	/**
+	 * Dependencies can be exposed by the classloader as an exploded directory (e.g. a reactor module's target/classes)
+	 * rather than as a jar. Classes in such a directory must still be visible to the in-memory compiler.
+	 */
+	@Test
+	public void compileAgainstClassesInExplodedDirectory(@TempDir Path classesDir) throws Exception {
+		Map<String, byte[]> dependency = KieMemoryCompiler.compileNoLoad(
+				singletonMap("extdir.Dependency", "package extdir; public class Dependency { public int value() { return 42; } }"),
+				getClass().getClassLoader());
+		Path dependencyClass = classesDir.resolve("extdir/Dependency.class");
+		Files.createDirectories(dependencyClass.getParent());
+		Files.write(dependencyClass, dependency.get("extdir.Dependency"));
+
+		try (URLClassLoader classLoader = new URLClassLoader(new URL[] {classesDir.toUri().toURL()}, getClass().getClassLoader())) {
+			Map<String, byte[]> compiled = KieMemoryCompiler.compileNoLoad(
+					singletonMap("extdir.client.Client", "package extdir.client; public class Client { public int value() { return new extdir.Dependency().value(); } }"),
+					classLoader);
+
+			assertThat(compiled).containsKey("extdir.client.Client");
+		}
+	}
+
 	private static class NullJavaCompilerFinder implements JavaCompilerFinder {
 
 		@Override
