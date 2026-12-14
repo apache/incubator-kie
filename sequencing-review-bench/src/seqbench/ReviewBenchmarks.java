@@ -111,7 +111,7 @@ public class ReviewBenchmarks {
     public long gatePredicate(GatePredicate s) {
         SignalProcessor[] gates = s.gates;
         for (int i = 0; i < gates.length; i++) {
-            gates[i].consume(1, s.memory, null);
+            gates[i].consume(1L, s.memory, null);
         }
         return s.sink.count;
     }
@@ -187,7 +187,7 @@ public class ReviewBenchmarks {
 
     @Benchmark
     public long outputDispatch(OutputDispatch s) {
-        s.child.consume(1, s.memory, null);
+        s.child.consume(1L, s.memory, null);
         return s.sink.count;
     }
 

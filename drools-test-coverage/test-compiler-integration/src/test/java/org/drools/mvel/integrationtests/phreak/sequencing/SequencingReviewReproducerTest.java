@@ -1103,9 +1103,9 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
         }
 
         @Override
-        public void consume(int signalBitIndex, SequenceMemory memory, ValueResolver valueResolver) {
+        public void consume(long signalBitMask, SequenceMemory memory, ValueResolver valueResolver) {
             received.merge(memory, 1, Integer::sum);
-            super.consume(signalBitIndex, memory, valueResolver);
+            super.consume(signalBitMask, memory, valueResolver);
         }
     }
 
@@ -1136,7 +1136,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
         }
 
         @Override
-        public void consume(int signalBitIndex, SequenceMemory memory, ValueResolver valueResolver) {
+        public void consume(long signalBitMask, SequenceMemory memory, ValueResolver valueResolver) {
             throw new UnsupportedOperationException();
         }
 

@@ -164,7 +164,7 @@ public class PhreakSequencerOutputFanOutTest {
         }
 
         @Override
-        public void consume(int signalBitIndex, SequenceMemory memory, ValueResolver valueResolver) {
+        public void consume(long signalBitMask, SequenceMemory memory, ValueResolver valueResolver) {
             throw new UnsupportedOperationException();
         }
 

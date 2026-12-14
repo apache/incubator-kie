@@ -27,6 +27,7 @@ import org.kie.api.runtime.rule.FactHandle;
 public class SignalAdapter extends AbstractLinkedListNode<SignalAdapter> {
     private SignalProcessor output;
     private int             signalBitIndex;
+    private final long      signalBitMask;
     private int             filterIndex;
     private SequenceMemory  memory;
     // Above every stamp and every mark the node issues: an adapter that is on no filter receives no event.
@@ -39,6 +40,7 @@ public class SignalAdapter extends AbstractLinkedListNode<SignalAdapter> {
     public SignalAdapter(SignalProcessor output, int signalBitIndex, int filterIndex, SequenceMemory memory) {
         this.output         = output;
         this.signalBitIndex = signalBitIndex;
+        this.signalBitMask  = 1L << (signalBitIndex - 1);
         this.filterIndex    = filterIndex;
         this.memory         = memory;
     }
@@ -86,6 +88,6 @@ public class SignalAdapter extends AbstractLinkedListNode<SignalAdapter> {
 
     public void receive(ValueResolver reteEvaluator, FactHandle factHandle) {
         memory.setData(filterIndex, factHandle);
-        output.consume(signalBitIndex, memory, reteEvaluator);
+        output.consume(signalBitMask, memory, reteEvaluator);
     }
 }

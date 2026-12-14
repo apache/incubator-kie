@@ -88,7 +88,7 @@ final class Support {
     static final class CountingSink extends SignalProcessor {
         long count;
         public void consume(SequenceMemory memory, ValueResolver valueResolver) { count++; }
-        public void consume(int signalBitIndex, SequenceMemory memory, ValueResolver valueResolver) { throw new UnsupportedOperationException(); }
+        public void consume(long signalBitMask, SequenceMemory memory, ValueResolver valueResolver) { throw new UnsupportedOperationException(); }
         protected void reset(SequenceMemory memory, ValueResolver valueResolver) { }
     }
 
@@ -144,7 +144,7 @@ final class Support {
 
         public void consume(SequenceMemory memory, ValueResolver valueResolver) { throw new UnsupportedOperationException(); }
 
-        public void consume(int signalBitIndex, SequenceMemory memory, ValueResolver valueResolver) {
+        public void consume(long signalBitIndex, SequenceMemory memory, ValueResolver valueResolver) {
             long currentMatched = memory.getLogicGateMemory()[gateIndex] | (1L << (signalBitIndex - 1));
             memory.getLogicGateMemory()[gateIndex] = currentMatched;
 
@@ -209,7 +209,7 @@ final class Support {
 
         public void consume(SequenceMemory memory, ValueResolver valueResolver) { throw new UnsupportedOperationException(); }
 
-        public void consume(int signalBitIndex, SequenceMemory memory, ValueResolver valueResolver) {
+        public void consume(long signalBitIndex, SequenceMemory memory, ValueResolver valueResolver) {
             long currentMatched = memory.getLogicGateMemory()[gateIndex] | (1L << (signalBitIndex - 1));
             memory.getLogicGateMemory()[gateIndex] = currentMatched;
 
@@ -283,7 +283,7 @@ final class Support {
             }
         }
 
-        public void consume(int signalBitIndex, SequenceMemory memory, ValueResolver vr) { throw new UnsupportedOperationException(); }
+        public void consume(long signalBitMask, SequenceMemory memory, ValueResolver vr) { throw new UnsupportedOperationException(); }
         protected void reset(SequenceMemory memory, ValueResolver vr) { }
     }
 
@@ -313,7 +313,7 @@ final class Support {
             }
         }
 
-        public void consume(int signalBitIndex, SequenceMemory memory, ValueResolver vr) { throw new UnsupportedOperationException(); }
+        public void consume(long signalBitMask, SequenceMemory memory, ValueResolver vr) { throw new UnsupportedOperationException(); }
         protected void reset(SequenceMemory memory, ValueResolver vr) { }
     }
 

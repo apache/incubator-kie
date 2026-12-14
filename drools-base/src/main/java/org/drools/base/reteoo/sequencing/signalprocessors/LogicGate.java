@@ -143,8 +143,8 @@ public class LogicGate extends SignalProcessor {
     }
 
     @Override
-    public void consume(int signalBitIndex, SequenceMemory memory, ValueResolver valueResolver) {
-        long currentMatched = memory.getLogicGateMemory()[gateIndex] | (1L << (signalBitIndex - 1));
+    public void consume(long signalBitMask, SequenceMemory memory, ValueResolver valueResolver) {
+        long currentMatched = memory.getLogicGateMemory()[gateIndex] | signalBitMask;
         memory.getLogicGateMemory()[gateIndex] = currentMatched;
 
         boolean matched = matches(currentMatched);
