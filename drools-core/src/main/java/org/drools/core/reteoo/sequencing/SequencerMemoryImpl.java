@@ -111,8 +111,7 @@ public class SequencerMemoryImpl implements SequencerMemory {
             long[] counterMemory = new long[0];
 
             sequenceMemory  = new SequenceMemory(this, sequence, newData,
-                                                  new SignalAdapter[signalAdapters], new SignalAdapter[signalAdapters],
-                                                  gateMemory, counterMemory);
+                                                  new SignalAdapter[signalAdapters], gateMemory, counterMemory);
 
             sequenceMemories[sequence.getSequenceIndex()] = sequenceMemory;
         }
@@ -156,10 +155,5 @@ public class SequencerMemoryImpl implements SequencerMemory {
     @Override
     public long getRegistrationStamp() {
         return nodeMemory.nextRegistrationStamp();
-    }
-
-    @Override
-    public void removeActiveFilter(DynamicFilter filter) {
-        nodeMemory.removeActiveFilter(filter);
     }
 }

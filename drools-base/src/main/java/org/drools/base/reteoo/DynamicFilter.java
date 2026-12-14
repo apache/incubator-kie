@@ -29,6 +29,7 @@ import org.kie.api.runtime.rule.FactHandle;
 public class DynamicFilter {
     private AlphaNodeFieldConstraint  constraint;
     private int                       adapterIndex;
+    private final long[]              activeMask;
     private final long                activeBit;
 
     private final boolean                      hasDeclarations;
@@ -46,15 +47,16 @@ public class DynamicFilter {
     private int                       registered;
     private int                       lowestFreed = -1;
 
-    public DynamicFilter(DynamicFilterProto proto, long activeBit) {
-        this(proto, null, null, activeBit);
+    public DynamicFilter(DynamicFilterProto proto, long[] activeMask, long activeBit) {
+        this(proto, null, null, activeMask, activeBit);
     }
 
-    public DynamicFilter(DynamicFilterProto proto, int[] delivering, boolean[] pendingRemoval, long activeBit) {
+    public DynamicFilter(DynamicFilterProto proto, int[] delivering, boolean[] pendingRemoval, long[] activeMask, long activeBit) {
         this.constraint     = proto.getConstraint();
         this.adapterIndex   = proto.getAdapterIndex();
         this.delivering     = delivering;
         this.pendingRemoval = pendingRemoval;
+        this.activeMask     = activeMask;
         this.activeBit      = activeBit;
         this.hasDeclarations = constraint.getRequiredDeclarations().length > 0;
         if (!hasDeclarations) {
@@ -68,20 +70,18 @@ public class DynamicFilter {
         }
     }
 
-    public int getAdapterIndex() {
-        return adapterIndex;
-    }
-
     public long getActiveBit() {
         return activeBit;
     }
 
     // Appended, so that it lies beyond the end of every walk in progress.
-    public void addSignalAdapter(SignalAdapter signalAdapter, long registrationStamp) {
+    public void addSignalAdapter(SignalAdapter signalAdapter) {
+        if (registered == 0) {
+            activeMask[adapterIndex] |= activeBit;
+        }
         if (size == adapters.length) {
             adapters = Arrays.copyOf(adapters, size << 1);
         }
-        signalAdapter.registered(registrationStamp);
         signalAdapter.slot = size;
         adapters[size++] = signalAdapter;
         registered++;
@@ -90,8 +90,12 @@ public class DynamicFilter {
     // While an event is being delivered to this filter's object type, a walk may hold positions: no adapter moves.
     // The slot is freed, and closed by sweepRetired() when the last delivery in progress ends.
     public void removeSignalAdapter(SignalAdapter signalAdapter) {
-        signalAdapter.unregistered();
         registered--;
+        // On registered, not size, and during a delivery too: the filter is inactive at once although its freed
+        // slots are closed only when the delivery ends. Each walk of the mask drops it at its next re-read.
+        if (registered == 0) {
+            activeMask[adapterIndex] &= ~activeBit;
+        }
         int slot = signalAdapter.slot;
         if (delivering != null && delivering[adapterIndex] > 0) {
             adapters[slot] = null;

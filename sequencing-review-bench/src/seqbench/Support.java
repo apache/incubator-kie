@@ -28,7 +28,7 @@ final class Support {
 
     static SequenceMemory memory(SequencerMemory sequencerMemory, int gates, int adapters) {
         return new SequenceMemory(sequencerMemory, null, new CircularArrayList<>(Object.class, 8),
-                                  new SignalAdapter[adapters], new SignalAdapter[adapters], new long[gates], new long[0]);
+                                  new SignalAdapter[adapters], new long[gates], new long[0]);
     }
 
     static final class KeyHandle implements FactHandle {
@@ -81,7 +81,6 @@ final class Support {
         public long getRegistrationStamp() { return -1L; }
         public void match(ValueResolver valueResolver) { }
         public DynamicFilter getActiveDynamicFilter(int filterIndex) { return filters[filterIndex]; }
-        public void removeActiveFilter(DynamicFilter filter) { }
     }
 
     /** Terminal sink: counts gate completions without transitioning a step. */
@@ -315,16 +314,5 @@ final class Support {
 
         public void consume(long signalBitMask, SequenceMemory memory, ValueResolver vr) { throw new UnsupportedOperationException(); }
         protected void reset(SequenceMemory memory, ValueResolver vr) { }
-    }
-
-    /** Adapter that holds its filter and its own active flag (finding PERF-8). */
-    static final class FilterAdapter extends SignalAdapter {
-        final DynamicFilter filter;
-        boolean active;
-
-        FilterAdapter(SignalProcessor output, int signalBitIndex, int filterIndex, SequenceMemory memory, DynamicFilter filter) {
-            super(output, signalBitIndex, filterIndex, memory);
-            this.filter = filter;
-        }
     }
 }

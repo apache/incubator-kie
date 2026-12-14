@@ -231,7 +231,7 @@ public class LogicGate extends SignalProcessor {
 
     public void deactivate(SequenceMemory memory, ValueResolver valueResolver) {
         for (int i = 0; i < filterIndexes.length; i++) {
-            memory.deactivateSignalAdapter(filterIndexes[i], signalAdapterIndexes[i]);
+            memory.deactivateSignalAdapter(signalAdapterIndexes[i]);
         }
         if (propagationTimer != null) {
             propagationTimer.failed(memory, valueResolver);

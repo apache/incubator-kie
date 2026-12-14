@@ -100,7 +100,7 @@ public class TestMemories extends AbstractPhreakSequencerSubsequenceTest {
         assertThat(nodeMemory.getFilters()).usingRecursiveComparison().isEqualTo(new DynamicFilter[3]);
         assertThat(nodeMemory.getActiveFilterMask()).containsExactly(0L, 0L, 0L);
         assertThat(nodeMemory.getActiveFilterMask()).containsExactly(0L, 0L, 0L);
-        assertThat(sequenceMemory.getActiveSignalAdapters()).usingRecursiveComparison().isEqualTo(new SignalAdapter[4]);
+        assertThat(sequenceMemory.getSignalAdapters()).allMatch(adapter -> adapter == null || !adapter.isActive());
         assertThat(sequenceMemory.getSignalAdapters()).usingRecursiveComparison().isEqualTo(new SignalAdapter[4]);
         assertThat(getCurrentStep(sequencerMemory)).isEqualTo(0);
     }

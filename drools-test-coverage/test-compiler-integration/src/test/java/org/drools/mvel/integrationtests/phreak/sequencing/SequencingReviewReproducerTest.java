@@ -1034,6 +1034,39 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
         assertThat(f0.adapterAt(1).getAnchorTuple()).isSameAs(secondAnchor.getFirstLeftTuple());
     }
 
+    @Test
+    public void bug11_filterEmptiedDuringADeliveryIsInactiveBeforeItsSlotsAreClosed() {
+        initKBaseWithEmptyRule();
+        TaskOutput output = new TaskOutput(false);
+        LogicGate step0 = gate(output, 0);
+        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
+        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1))),
+                bEventPattern(b -> b.getText().equals("x")),
+                bEventPattern(b -> b.getText().equals("end")));
+
+        createSession();                                   // A(0), step 0: only F0 active
+        SequenceMemory tuple = memoryOf(fhA0);
+        DynamicFilter f0 = nodeMemory.getFilters()[0];
+        assertThat(nodeMemory.getActiveFilterMask()[0]).isEqualTo(f0.getActiveBit());
+        long[] maskInsideTheDelivery = {-1L};
+        int[] f0SlotsInUseInsideTheDelivery = {-1};
+
+        output.arm(() -> {
+            maskInsideTheDelivery[0] = nodeMemory.getActiveFilterMask()[0];
+            f0SlotsInUseInsideTheDelivery[0] = f0.slotsInUse();
+        });
+        session.insert(new BEvent(0, "x"));
+        session.fireAllRules();
+
+        DynamicFilter f1 = nodeMemory.getFilters()[1];
+        assertThat(tuple.getStep()).isEqualTo(1);
+        assertThat(f0SlotsInUseInsideTheDelivery[0]).as("F0's freed slot still open inside the delivery").isEqualTo(1);
+        assertThat(maskInsideTheDelivery[0] & f0.getActiveBit()).as("F0 inactive inside the delivery").isZero();
+        assertThat(maskInsideTheDelivery[0]).as("only F1, which step 1 activated").isEqualTo(f1.getActiveBit());
+        assertThat(f0.slotsInUse()).as("closed when the delivery ends").isZero();
+        assertThat(nodeMemory.getActiveFilterMask()[0]).isEqualTo(f1.getActiveBit());
+    }
+
     private static void assertSlotsClosed(DynamicFilter filter, int slotsInUse) throws ReflectiveOperationException {
         assertThat(filter.slotsInUse()).isEqualTo(slotsInUse);
         for (int slot = 0; slot < slotsInUse; slot++) {

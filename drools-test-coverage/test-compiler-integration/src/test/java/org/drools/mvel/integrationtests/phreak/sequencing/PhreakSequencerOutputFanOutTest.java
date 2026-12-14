@@ -142,7 +142,7 @@ public class PhreakSequencerOutputFanOutTest {
     }
 
     private static SequenceMemory memoryForGates(int gates) {
-        return new SequenceMemory(null, null, null, new SignalAdapter[1], new SignalAdapter[1], new long[gates], new long[0]);
+        return new SequenceMemory(null, null, null, new SignalAdapter[1], new long[gates], new long[0]);
     }
 
     private static List<Integer> lastToFirst(int targets) {

@@ -25,46 +25,55 @@ import org.kie.api.runtime.rule.FactHandle;
 
 public class SignalAdapter {
     private SignalProcessor output;
-    private int             signalBitIndex;
     private final long      signalBitMask;
     private int             filterIndex;
     private SequenceMemory  memory;
-    // Above every stamp and every mark the node issues: an adapter that is on no filter receives no event.
-    public static final long UNREGISTERED = Long.MAX_VALUE;
+    private final DynamicFilter filter;
+    private boolean         active;
 
     // The number the node issued when this adapter was registered on its filter. Each registration has its own;
-    // a swap-remove moves adapters, so a filter's slots are not in order of it.
-    private long            registrationStamp = UNREGISTERED;
+    // a swap-remove moves adapters, so a filter's slots are not in order of it. Kept on deactivation: a removed
+    // adapter is in no slot, so no walk reads it.
+    private long            registrationStamp;
 
     // Written by the filter it is registered on, which reads it to remove the adapter without a search.
     int                     slot;
 
-    public SignalAdapter(SignalProcessor output, int signalBitIndex, int filterIndex, SequenceMemory memory) {
+    public SignalAdapter(SignalProcessor output, int signalBitIndex, int filterIndex, SequenceMemory memory, DynamicFilter filter) {
         this.output         = output;
-        this.signalBitIndex = signalBitIndex;
         this.signalBitMask  = 1L << (signalBitIndex - 1);
         this.filterIndex    = filterIndex;
         this.memory         = memory;
+        this.filter         = filter;
     }
 
     public BaseTuple getAnchorTuple() {
         return memory.getSequencerMemory().getLeftTuple();
     }
 
-    public boolean isRegistered() {
-        return registrationStamp != UNREGISTERED;
-    }
-
     public long getRegistrationStamp() {
         return registrationStamp;
     }
 
-    public void registered(long registrationStamp) {
-        this.registrationStamp = registrationStamp;
+    public boolean isActive() {
+        return active;
     }
 
-    public void unregistered() {
-        this.registrationStamp = UNREGISTERED;
+    public void activate(long registrationStamp) {
+        if (active) {
+            throw new IllegalStateException("signal adapter is already active");
+        }
+        active = true;
+        this.registrationStamp = registrationStamp;
+        filter.addSignalAdapter(this);
+    }
+
+    public void deactivate() {
+        if (!active) {
+            return;
+        }
+        active = false;
+        filter.removeSignalAdapter(this);
     }
 
     public void receive(ValueResolver reteEvaluator, FactHandle factHandle) {

@@ -272,12 +272,6 @@ public class SequenceNode extends LeftTupleSource
             this.pendingRemoval = new boolean[adapterFilterIndexes.length];
         }
 
-        // At once, during a delivery too: each walk keeps what it has still to visit in a local and drops this
-        // filter at its next re-read of the mask.
-        public void removeActiveFilter(DynamicFilter filter) {
-            activeFilterMask[filter.getAdapterIndex()] &= ~filter.getActiveBit();
-        }
-
         // Returns the mark of the event. A delivery can begin while another is in progress: the caller reads the
         // epoch and the mark of that outer delivery first and hands them back to endDelivery().
         long beginDelivery(int adapterIdx, long epoch) {
@@ -333,10 +327,6 @@ public class SequenceNode extends LeftTupleSource
             return filters;
         }
 
-        public void setFilters(DynamicFilter[] filters) {
-            this.filters = filters;
-        }
-
         public TupleMemory getLeftTupleMemory() {
             return leftTupleMemory;
         }
@@ -385,10 +375,9 @@ public class SequenceNode extends LeftTupleSource
 
             if (filter == null) {
                 DynamicFilterProto proto = node.getDynamicFilters()[filterIndex];
-                filter = new DynamicFilter(proto, delivering, pendingRemoval, 1L << filterPosition[filterIndex]);
+                filter = new DynamicFilter(proto, delivering, pendingRemoval, activeFilterMask, 1L << filterPosition[filterIndex]);
                 filters[filterIndex] = filter;
             }
-            activeFilterMask[filter.getAdapterIndex()] |= filter.getActiveBit();
 
             return filter;
         }

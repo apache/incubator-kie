@@ -27,7 +27,6 @@ import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.annotations.Warmup;
 import seqbench.Support.CountingSink;
 import seqbench.Support.FastPathOutput;
-import seqbench.Support.FilterAdapter;
 import seqbench.Support.KeyConstraint;
 import seqbench.Support.KeyHandle;
 import seqbench.Support.PlanSwitchOutput;
@@ -139,13 +138,13 @@ public class ReviewBenchmarks {
                 leafA.setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(parent, 1)));
                 leafB.setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(parent, 2)));
                 parent.setOutput(sink);
-                a = new SignalAdapter(leafA, 1, 0, memory);
-                b = new SignalAdapter(leafB, 1, 1, memory);
+                a = new SignalAdapter(leafA, 1, 0, memory, null);
+                b = new SignalAdapter(leafB, 1, 1, memory, null);
             } else {
                 LogicGate gate = new LogicGate(predicateType(0), 0, new int[]{0, 1}, new int[]{0, 1}, 0);
                 gate.setOutput(sink);
-                a = new SignalAdapter(gate, 1, 0, memory);
-                b = new SignalAdapter(gate, 2, 1, memory);
+                a = new SignalAdapter(gate, 1, 0, memory, null);
+                b = new SignalAdapter(gate, 2, 1, memory, null);
             }
         }
     }
@@ -209,7 +208,7 @@ public class ReviewBenchmarks {
         @Setup
         public void setup() {
             sink = new CountingSink();
-            filter = new DynamicFilter(new DynamicFilterProto(new KeyConstraint(), 0), 1L);
+            filter = new DynamicFilter(new DynamicFilterProto(new KeyConstraint(), 0), new long[1], 1L);
             LogicGate gate = new LogicGate(Gates::and, 0, new int[]{0}, new int[]{0}, 0);
             gate.setOutput(sink);
 
@@ -220,8 +219,8 @@ public class ReviewBenchmarks {
             events = new KeyHandle[tuples];
             for (int i = 0; i < tuples; i++) {
                 SequencerMemory sequencerMemory = new StubSequencerMemory(i, null);
-                SignalAdapter adapter = new SignalAdapter(gate, 1, 0, Support.memory(sequencerMemory, 1, 1));
-                filter.addSignalAdapter(adapter, -1L);
+                SignalAdapter adapter = new SignalAdapter(gate, 1, 0, Support.memory(sequencerMemory, 1, 1), filter);
+                adapter.activate(-1L);
                 int slot = slot(i);
                 while (byKey[slot] != null) {
                     slot = (slot + 1) & tableMask;
@@ -263,29 +262,20 @@ public class ReviewBenchmarks {
         return s.sink.count;
     }
 
-    /** PERF-8: activating and deactivating a two-adapter step, as in the PR and with the adapter holding its filter. */
+    /** PERF-8: activating and deactivating a two-adapter step. */
     @State(Scope.Thread)
     public static class StepTransition {
-        @Param({"pr", "adapter-holds-filter"})
-        public String variant;
-
         SequenceMemory memory;
-        StubSequencerMemory sequencerMemory;
         LogicGate gate;
-        FilterAdapter[] adapters;
 
         @Setup
         public void setup() {
             DynamicFilter[] filters = {
-                new DynamicFilter(new DynamicFilterProto(new KeyConstraint(), 0), 1L),
-                new DynamicFilter(new DynamicFilterProto(new KeyConstraint(), 0), 1L)};
-            sequencerMemory = new StubSequencerMemory(0, filters);
-            memory = Support.memory(sequencerMemory, 1, 2);
+                new DynamicFilter(new DynamicFilterProto(new KeyConstraint(), 0), new long[1], 1L),
+                new DynamicFilter(new DynamicFilterProto(new KeyConstraint(), 0), new long[1], 1L)};
+            memory = Support.memory(new StubSequencerMemory(0, filters), 1, 2);
             gate = new LogicGate(Gates::and, 0, new int[]{0, 1}, new int[]{0, 1}, 0);
             gate.setOutput(new CountingSink());
-            adapters = new FilterAdapter[]{
-                new FilterAdapter(gate, 1, 0, memory, filters[0]),
-                new FilterAdapter(gate, 2, 1, memory, filters[1])};
         }
     }
 
@@ -293,34 +283,7 @@ public class ReviewBenchmarks {
     public void stepTransitionPr(StepTransition s) {
         s.memory.activateSignalAdapter(0, s.gate, 0, 1);
         s.memory.activateSignalAdapter(1, s.gate, 1, 2);
-        s.memory.deactivateSignalAdapter(0, 0);
-        s.memory.deactivateSignalAdapter(1, 1);
-    }
-
-    @Benchmark
-    public void stepTransitionAdapterHoldsFilter(StepTransition s) {
-        activate(s.adapters[0]);
-        activate(s.adapters[1]);
-        deactivate(s.adapters[0], s.sequencerMemory);
-        deactivate(s.adapters[1], s.sequencerMemory);
-    }
-
-    private static void activate(FilterAdapter adapter) {
-        if (adapter.active) {
-            throw new IllegalStateException();
-        }
-        adapter.active = true;
-        adapter.filter.addSignalAdapter(adapter, -1L);
-    }
-
-    private static void deactivate(FilterAdapter adapter, SequencerMemory sequencerMemory) {
-        if (!adapter.active) {
-            return;
-        }
-        adapter.active = false;
-        adapter.filter.removeSignalAdapter(adapter);
-        if (adapter.filter.isEmpty()) {
-            sequencerMemory.removeActiveFilter(adapter.filter);
-        }
+        s.memory.deactivateSignalAdapter(0);
+        s.memory.deactivateSignalAdapter(1);
     }
 }

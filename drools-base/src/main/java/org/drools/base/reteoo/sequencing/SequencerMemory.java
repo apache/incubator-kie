@@ -54,6 +54,4 @@ public interface SequencerMemory {
      * begun does not reach an adapter stamped since.
      */
     long getRegistrationStamp();
-
-    void removeActiveFilter(DynamicFilter filter);
 }

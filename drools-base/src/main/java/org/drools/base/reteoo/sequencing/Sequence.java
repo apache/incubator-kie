@@ -19,7 +19,6 @@
 package org.drools.base.reteoo.sequencing;
 
 import org.drools.base.base.ValueResolver;
-import org.drools.base.reteoo.DynamicFilter;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
 import org.drools.base.reteoo.sequencing.steps.LogicCircuitStep;
 import org.drools.base.reteoo.sequencing.steps.Step;
@@ -253,8 +252,6 @@ public class Sequence implements RuleConditionElement {
 
         private final SignalAdapter[] signalAdapters;
 
-        private final SignalAdapter[] activeSignalAdapters;
-
         private final long[] gateMemory;
 
         private final boolean[] gateMatched;
@@ -268,13 +265,11 @@ public class Sequence implements RuleConditionElement {
         private JobHandle[] jobHandles;
 
         public SequenceMemory(SequencerMemory sequencerMemory, Sequence sequence, CircularArrayList<Object> data,
-                              SignalAdapter[] signalAdapters, SignalAdapter[] activeSignalAdapters,
-                              long[] gateMemory, long[] counterMemories) {
+                              SignalAdapter[] signalAdapters, long[] gateMemory, long[] counterMemories) {
             this.sequencerMemory      = sequencerMemory;
             this.data                 = data;
             this.sequence             = sequence;
             this.signalAdapters       = signalAdapters;
-            this.activeSignalAdapters = activeSignalAdapters;
             this.gateMemory           = gateMemory;
             this.gateMatched          = new boolean[gateMemory.length + counterMemories.length];
         }
@@ -297,10 +292,6 @@ public class Sequence implements RuleConditionElement {
 
         public SignalAdapter[] getSignalAdapters() {
             return signalAdapters;
-        }
-
-        public SignalAdapter[] getActiveSignalAdapters() {
-            return activeSignalAdapters;
         }
 
         public long[] getLogicGateMemory() {
@@ -349,40 +340,23 @@ public class Sequence implements RuleConditionElement {
             data.clearSlots();
         }
 
-        public SignalAdapter activateSignalAdapter(int filterIndex, LogicGate gate, int signalAdapterIndex, int signalBitIndex) {
-            if (activeSignalAdapters[signalAdapterIndex] != null) {
-                throw new RuntimeException("Defensive coding, this should not be re-entrant");
-            }
-
+        public void activateSignalAdapter(int filterIndex, LogicGate gate, int signalAdapterIndex, int signalBitIndex) {
             SignalAdapter signalAdapter = signalAdapters[signalAdapterIndex];
 
             if (signalAdapter == null) {
-                signalAdapter = new SignalAdapter(gate, signalBitIndex, filterIndex, this);
+                signalAdapter = new SignalAdapter(gate, signalBitIndex, filterIndex, this, sequencerMemory.getActiveDynamicFilter(filterIndex));
                 signalAdapters[signalAdapterIndex] = signalAdapter;
             }
 
-            activeSignalAdapters[signalAdapterIndex] = signalAdapter;
-
-            DynamicFilter filter = sequencerMemory.getActiveDynamicFilter(filterIndex);
-            filter.addSignalAdapter(signalAdapter, sequencerMemory.getRegistrationStamp());
-
-            return signalAdapter;
+            signalAdapter.activate(sequencerMemory.getRegistrationStamp());
         }
 
-        public void deactivateSignalAdapter(int filterIndex, int signalAdapterIndex) {
-            SignalAdapter signalAdapter = activeSignalAdapters[signalAdapterIndex];
+        public void deactivateSignalAdapter(int signalAdapterIndex) {
+            SignalAdapter signalAdapter = signalAdapters[signalAdapterIndex];
             if (signalAdapter == null) {
-                // Already deactivated — no-op to prevent a double-remove from the filter.
                 return;
             }
-            activeSignalAdapters[signalAdapterIndex] = null;
-
-            DynamicFilter filter = sequencerMemory.getActiveDynamicFilter(filterIndex);
-            filter.removeSignalAdapter(signalAdapter);
-
-            if (filter.isEmpty()) {
-                sequencerMemory.removeActiveFilter(filter);
-            }
+            signalAdapter.deactivate();
         }
 
         public void resetLogicGateMemory(int gateIndex, ValueResolver valueResolver) {

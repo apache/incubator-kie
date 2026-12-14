@@ -86,7 +86,7 @@ public class PhreakSequencerActivateDeactivateStepTest extends AbstractPhreakSeq
         SignalAdapter signal0 = sequenceMemory.getSignalAdapters()[0];
         SignalAdapter signal1 = sequenceMemory.getSignalAdapters()[1];
         assertThat(sequenceMemory.getSignalAdapters()).usingRecursiveComparison().isEqualTo(new SignalAdapter[] {signal0, signal1, null, null });
-        assertThat(sequenceMemory.getActiveSignalAdapters()).usingRecursiveComparison().isEqualTo(new SignalAdapter[] {signal0, signal1, null, null });
+        assertThat(activeFlags(sequenceMemory)).containsExactly(true, true, false, false);
     }
 
     @Test
@@ -118,7 +118,7 @@ public class PhreakSequencerActivateDeactivateStepTest extends AbstractPhreakSeq
         SignalAdapter signal3 = sequenceMemory.getSignalAdapters()[3];
 
         assertThat(sequenceMemory.getSignalAdapters()).usingRecursiveComparison().isEqualTo(new SignalAdapter[] {signal0, signal1, signal2, signal3 });
-        assertThat(sequenceMemory.getActiveSignalAdapters()).usingRecursiveComparison().isEqualTo(new SignalAdapter[] {null, null, signal2, signal3 }); // 0 and 1 are no longer active
+        assertThat(activeFlags(sequenceMemory)).containsExactly(false, false, true, true); // 0 and 1 are no longer active
     }
 
     @Test
@@ -133,7 +133,7 @@ public class PhreakSequencerActivateDeactivateStepTest extends AbstractPhreakSeq
         assertThat(getCurrentStep(sequencerMemory)).isEqualTo(-1); // Now step -1, which means it's finished.
 
         // make sure there are no active SignalAapters or active Filters.
-        assertThat(sequenceMemory.getActiveSignalAdapters()).usingRecursiveComparison().isEqualTo(new SignalAdapter[] {null, null, null, null }); // 0 and 1 are no longer active
+        assertThat(activeFlags(sequenceMemory)).containsExactly(false, false, false, false); // 0 and 1 are no longer active
         assertThat(nodeMemory.getActiveFilterMask()[0]).isEqualTo(0L);
         assertThat(nodeMemory.getActiveFilterMask()[1]).isEqualTo(0L);
         assertThat(nodeMemory.getActiveFilterMask()[2]).isEqualTo(0L);
@@ -153,5 +153,14 @@ public class PhreakSequencerActivateDeactivateStepTest extends AbstractPhreakSeq
         session.fireAllRules();
 
         assertThat(getCurrentStep(sequencerMemory)).isEqualTo(0);
+    }
+
+    private static boolean[] activeFlags(SequenceMemory sequenceMemory) {
+        SignalAdapter[] adapters = sequenceMemory.getSignalAdapters();
+        boolean[] active = new boolean[adapters.length];
+        for (int i = 0; i < adapters.length; i++) {
+            active[i] = adapters[i] != null && adapters[i].isActive();
+        }
+        return active;
     }
 }
