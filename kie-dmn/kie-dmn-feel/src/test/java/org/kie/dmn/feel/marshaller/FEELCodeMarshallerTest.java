@@ -134,7 +134,7 @@ public class FEELCodeMarshallerTest {
 
     @Test
     void stringWithSpecialCharactersRoundTrips() {
-        for (final String value : new String[]{"a\"b", "a\\", "say \"hi\" + \"bye\"", "line1\nline2\ttab", "\u0001\u007f"}) {
+        for (final String value : new String[]{"a\"b", "a\\", "say \"hi\" + \"bye\"", "line1\nline2\ttab", "\u0001\u007f", "\u0085\u2028\u2029"}) {
             assertThat(FEELCodeMarshaller.INSTANCE.unmarshall(null, FEELCodeMarshaller.INSTANCE.marshall(value)))
                     .as("Round trip of: '" + value + "'").isEqualTo(value);
         }

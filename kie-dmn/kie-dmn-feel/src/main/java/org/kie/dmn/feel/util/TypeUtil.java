@@ -179,7 +179,7 @@ public final class TypeUtil {
                 case '\f' -> sb.append("\\f");
                 case '\r' -> sb.append("\\r");
                 default -> {
-                    if (c < 0x20 || c == 0x7f) {
+                    if (isControlCharacter(c)) {
                         // remaining control characters are written as backslash-u-0-0 plus two hex digits (always < 0x80):
                         // c >> 4 is the high nibble (first hex digit), c & 0xF is the low nibble (second one)
                         sb.append("\\u00").append(HEX_DIGITS[c >> 4]).append(HEX_DIGITS[c & 0xF]);
@@ -193,9 +193,13 @@ public final class TypeUtil {
     }
 
     private static boolean needsEscaping(final char c) {
-        // backslash and double quote would break the string literal;
+        // backslash and double quote would break the string literal
+        return c == '\\' || c == '"' || isControlCharacter(c);
+    }
+
+    private static boolean isControlCharacter(final char c) {
         // below 0x20 are the ASCII control characters (newline, tab, ...) and 0x7f is DEL
-        return c == '\\' || c == '"' || c < 0x20 || c == 0x7f;
+        return c < 0x20 || c == 0x7f;
     }
 
     /**
