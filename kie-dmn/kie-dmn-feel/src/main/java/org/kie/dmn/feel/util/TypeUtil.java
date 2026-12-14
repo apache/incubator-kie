@@ -147,10 +147,73 @@ public final class TypeUtil {
 
     public static String formatString(final String value, final boolean wrapForCodeUsage) {
         if (wrapForCodeUsage) {
-            return "\"" + value + "\"";
+            return "\"" + escapeForFeelStringLiteral(value) + "\"";
         } else {
             return value;
         }
+    }
+
+    /**
+     * Escapes backslashes, double quotes and control characters so that the value can be embedded
+     * between double quotes in FEEL code and decoded back to the original value.
+     */
+    private static String escapeForFeelStringLiteral(final String value) {
+        int firstToEscape = 0;
+        while (firstToEscape < value.length() && !needsEscaping(value.charAt(firstToEscape))) {
+            firstToEscape++;
+        }
+        if (firstToEscape == value.length()) {
+            return value; // fast path: nothing to escape, no allocation
+        }
+        final StringBuilder sb = new StringBuilder(value.length() + 8);
+        sb.append(value, 0, firstToEscape);
+        for (int i = firstToEscape; i < value.length(); i++) {
+            final char c = value.charAt(i);
+            switch (c) {
+                case '\\' -> sb.append("\\\\");
+                case '"' -> sb.append("\\\"");
+                case '\b' -> sb.append("\\b");
+                case '\t' -> sb.append("\\t");
+                case '\n' -> sb.append("\\n");
+                case '\f' -> sb.append("\\f");
+                case '\r' -> sb.append("\\r");
+                default -> {
+                    if (c < 0x20 || c == 0x7f) {
+                        sb.append(String.format("\\u%04x", (int) c));
+                    } else {
+                        sb.append(c);
+                    }
+                }
+            }
+        }
+        return sb.toString();
+    }
+
+    private static boolean needsEscaping(final char c) {
+        return c == '\\' || c == '"' || c < 0x20 || c == 0x7f;
+    }
+
+    /**
+     * Context keys made only of letters, digits, underscores and single inner spaces are emitted as plain FEEL
+     * names; any other key is emitted as an escaped, quoted string key.
+     */
+    private static boolean isPlainContextKey(final String key) {
+        if (key.isEmpty() || key.charAt(0) == ' ' || key.charAt(key.length() - 1) == ' ') {
+            return false;
+        }
+        boolean previousSpace = false;
+        for (int i = 0; i < key.length(); i++) {
+            final char c = key.charAt(i);
+            final boolean space = c == ' ';
+            if (space && previousSpace) {
+                return false;
+            }
+            if (!space && c != '_' && !Character.isLetterOrDigit(c)) {
+                return false;
+            }
+            previousSpace = space;
+        }
+        return !Character.isDigit(key.charAt(0));
     }
 
     public static String formatList(final List list, final boolean wrapDateTimeValuesInFunctions) {
@@ -179,8 +242,12 @@ public final class TypeUtil {
             if (count > 0) {
                 sb.append(", ");
             }
-            // keys should always be strings, so do not call recursivelly to avoid the "
-            sb.append(val.getKey());
+            final String key = String.valueOf(val.getKey());
+            if (!wrapDateTimeValuesInFunctions || isPlainContextKey(key)) {
+                sb.append(key);
+            } else {
+                sb.append('"').append(escapeForFeelStringLiteral(key)).append('"');
+            }
             sb.append(" : ");
             sb.append(formatValue(val.getValue(), wrapDateTimeValuesInFunctions));
             count++;

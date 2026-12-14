@@ -130,6 +130,24 @@ public class FEELCodeMarshallerTest {
         }
     }
 
+    @org.junit.jupiter.api.Test
+    void stringWithSpecialCharactersRoundTrips() {
+        for (final String value : new String[]{"a\"b", "a\\", "say \"hi\" + \"bye\"", "line1\nline2\ttab", "\u0001\u007f"}) {
+            assertThat(FEELCodeMarshaller.INSTANCE.unmarshall(null, FEELCodeMarshaller.INSTANCE.marshall(value)))
+                    .as("Round trip of: '" + value + "'").isEqualTo(value);
+        }
+    }
+
+    @org.junit.jupiter.api.Test
+    void contextKeyWithSpecialCharactersRoundTrips() {
+        for (final String key : new String[]{"x: 1, y", "a\"b", "a-b", "1st", "first/last", ""}) {
+            final java.util.Map<String, Object> map = new LinkedHashMap<>();
+            map.put(key, BigDecimal.valueOf(2));
+            assertThat(FEELCodeMarshaller.INSTANCE.unmarshall(null, FEELCodeMarshaller.INSTANCE.marshall(map)))
+                    .as("Round trip of key: '" + key + "'").isEqualTo(map);
+        }
+    }
+
     public void initFEELCodeMarshallerTest(Object value, String result) {
         this.value = value;
         this.result = result;
