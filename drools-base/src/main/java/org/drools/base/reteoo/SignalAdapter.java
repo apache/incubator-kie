@@ -29,6 +29,8 @@ public class SignalAdapter {
     private int             filterIndex;
     private SequenceMemory  memory;
     private final DynamicFilter filter;
+    // The left tuple of the sequencer memory, which never changes: the beta walk reads it for every waiting tuple.
+    private final BaseTuple anchorTuple;
     private boolean         active;
 
     // The number the node issued when this adapter was registered on its filter. Each registration has its own;
@@ -45,10 +47,11 @@ public class SignalAdapter {
         this.filterIndex    = filterIndex;
         this.memory         = memory;
         this.filter         = filter;
+        this.anchorTuple    = memory.getSequencerMemory().getLeftTuple();
     }
 
     public BaseTuple getAnchorTuple() {
-        return memory.getSequencerMemory().getLeftTuple();
+        return anchorTuple;
     }
 
     public long getRegistrationStamp() {
