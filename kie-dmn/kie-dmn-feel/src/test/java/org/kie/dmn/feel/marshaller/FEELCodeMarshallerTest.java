@@ -130,6 +130,27 @@ public class FEELCodeMarshallerTest {
         }
     }
 
+    private static final String PAYLOAD = "(function(x) external {java: {class: \"java.lang.System\", \"method signature\": \"exit(int)\"}})(0)";
+
+    @org.junit.jupiter.api.Test
+    void stringInjectionRoundTripsAsData() {
+        final String malicious = "a\" + " + PAYLOAD + " + \"b";
+        final String code = FEELCodeMarshaller.INSTANCE.marshall(malicious);
+        assertThat(FEELCodeMarshaller.INSTANCE.unmarshall(null, code)).isEqualTo(malicious);
+        final String trailingBackslash = "a\\";
+        assertThat(FEELCodeMarshaller.INSTANCE.unmarshall(null, FEELCodeMarshaller.INSTANCE.marshall(trailingBackslash)))
+                .isEqualTo(trailingBackslash);
+    }
+
+    @org.junit.jupiter.api.Test
+    void contextKeyInjectionRoundTripsAsData() {
+        final String maliciousKey = "x: 1, pwned: " + PAYLOAD + ", y";
+        final java.util.Map<String, Object> map = new LinkedHashMap<>();
+        map.put(maliciousKey, BigDecimal.valueOf(2));
+        final String code = FEELCodeMarshaller.INSTANCE.marshall(map);
+        assertThat(FEELCodeMarshaller.INSTANCE.unmarshall(null, code)).isEqualTo(map);
+    }
+
     public void initFEELCodeMarshallerTest(Object value, String result) {
         this.value = value;
         this.result = result;
