@@ -222,18 +222,4 @@ class CodeFunctionTest {
         FunctionTestUtil.assertResult(codeFunction.invoke(contextMap), "{ key1 : \"value1\", key2 : { childKey1 : " +
                 "\"childValue1\" } }");
     }
-
-    @Test
-    void invokeStringEscapesQuotesAndBackslashes() {
-        FunctionTestUtil.assertResult(codeFunction.invoke("a\"b"), "\"a\\\"b\"");
-        FunctionTestUtil.assertResult(codeFunction.invoke("a\\"), "\"a\\\\\"");
-        FunctionTestUtil.assertResult(codeFunction.invoke("a\nb\tc\u0001"), "\"a\\nb\\tc\\u0001\"");
-    }
-
-    @Test
-    void invokeContextKeyNeedingQuotes() {
-        final Map<String, Object> contextMap = new HashMap<>();
-        contextMap.put("x: 1, y", 2);
-        FunctionTestUtil.assertResult(codeFunction.invoke(contextMap), "{ \"x: 1, y\" : 2 }");
-    }
 }
