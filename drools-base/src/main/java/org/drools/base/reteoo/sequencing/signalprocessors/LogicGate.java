@@ -32,6 +32,8 @@ public class LogicGate extends SignalProcessor {
 
     protected long allMatched;
 
+    private long matchedBit;
+
     private SignalProcessor output;
 
     private SignalProcessor reversionOutput;
@@ -113,6 +115,14 @@ public class LogicGate extends SignalProcessor {
         return gateIndex;
     }
 
+    public final long getMatchedBit() {
+        return matchedBit;
+    }
+
+    void assignMatchedBit(long bit) {
+        this.matchedBit = bit;
+    }
+
     public boolean isStatusCanRevert() {
         return statusCanRevert;
     }
@@ -150,17 +160,17 @@ public class LogicGate extends SignalProcessor {
 
         boolean matched = matches(currentMatched);
 
-        if (matched && !memory.isLogicGateMatched(gateIndex)) {
-            memory.setLogicGateMatched(gateIndex, true);
+        if (matched && !memory.isLogicGateMatched(this)) {
+            memory.setLogicGateMatched(this, true);
             if (propagationTimer != null) {
                 propagationTimer.matched(memory, valueResolver);
             } else {
                 propagate(memory, valueResolver);
             }
         } else if (!matched && statusCanRevert) {
-            if (memory.isLogicGateMatched(gateIndex)) {
+            if (memory.isLogicGateMatched(this)) {
                 // Gate was previously MATCHED and is now reverting.
-                memory.setLogicGateMatched(gateIndex, false);
+                memory.setLogicGateMatched(this, false);
                 if (reversionOutput != null) {
                     // Dedicated reversion handler (e.g. VetoSignalProcessor for XOR) — takes
                     // priority over the default clearParentBit path.
@@ -179,14 +189,14 @@ public class LogicGate extends SignalProcessor {
         long currentMatched = gateMemory[gateIndex] & ~(1L << (signalBitIndex - 1));
         gateMemory[gateIndex] = currentMatched;
 
-        boolean wasMatched = memory.isLogicGateMatched(gateIndex);
+        boolean wasMatched = memory.isLogicGateMatched(this);
         boolean matched = matches(currentMatched);
 
         if (!wasMatched && matched) {
-            memory.setLogicGateMatched(gateIndex, true);
+            memory.setLogicGateMatched(this, true);
             propagate(memory, valueResolver);
         } else if (wasMatched && !matched) {
-            memory.setLogicGateMatched(gateIndex, false);
+            memory.setLogicGateMatched(this, false);
             if (output instanceof LogicGateOutputSignalProcessor) {
                 ((LogicGateOutputSignalProcessor) output).clearParentBit(memory, valueResolver);
             }
@@ -204,7 +214,7 @@ public class LogicGate extends SignalProcessor {
         }
 
         if (!statusCanRevert) {
-            memory.resetLogicGateMemory(gateIndex, valueResolver);
+            memory.resetLogicGateMemory(this);
         }
     }
 
@@ -217,8 +227,8 @@ public class LogicGate extends SignalProcessor {
         for (int i = 0; i < filterIndexes.length; i++) {
             memory.activateSignalAdapter(filterIndexes[i], this, signalAdapterIndexes[i], i + 1); // bit indexes start at 1
         }
-        if (!memory.isLogicGateMatched(gateIndex) && matches(memory.getLogicGateMemory()[gateIndex])) {
-            memory.setLogicGateMatched(gateIndex, true);
+        if (!memory.isLogicGateMatched(this) && matches(memory.getLogicGateMemory()[gateIndex])) {
+            memory.setLogicGateMatched(this, true);
             if (propagationTimer != null) {
                 propagationTimer.matched(memory, valueResolver);
             } else {
@@ -237,7 +247,7 @@ public class LogicGate extends SignalProcessor {
             propagationTimer.failed(memory, valueResolver);
         }
 
-        memory.resetLogicGateMemory(gateIndex, valueResolver);
+        memory.resetLogicGateMemory(this);
     }
 
     /**
@@ -380,7 +390,7 @@ public class LogicGate extends SignalProcessor {
             sequenceMemory.clearJobHandle(gate.getGateIndex());
 
             // Match-monotonicity: if the gate already matched (step advanced), do nothing.
-            if (!sequenceMemory.isLogicGateMatched(gate.getGateIndex())) {
+            if (!sequenceMemory.isLogicGateMatched(gate)) {
                 // Timeout: fail the sequence silently.
                 sequenceMemory.getSequence().fail(sequenceMemory, valueResolver);
             }

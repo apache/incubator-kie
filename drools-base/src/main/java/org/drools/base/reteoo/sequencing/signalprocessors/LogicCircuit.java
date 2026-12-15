@@ -22,9 +22,15 @@ public class LogicCircuit {
 
     private final LogicGate[] gates;
 
-    public LogicCircuit(LogicGate... gates) {
-        this.gates = gates;
-    }
+        public LogicCircuit(LogicGate... gates) {
+            if (gates.length > Long.SIZE) {
+                throw new IllegalArgumentException("LogicCircuit supports at most 64 gates; got " + gates.length);
+            }
+            for (int i = 0; i < gates.length; i++) {
+                gates[i].assignMatchedBit(1L << i);
+            }
+            this.gates = gates;
+        }
 
     public LogicGate[] getGates() {
         return gates;

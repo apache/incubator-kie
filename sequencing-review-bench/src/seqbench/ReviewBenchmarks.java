@@ -30,9 +30,7 @@ import seqbench.Support.FastPathOutput;
 import seqbench.Support.KeyConstraint;
 import seqbench.Support.KeyHandle;
 import seqbench.Support.PlanSwitchOutput;
-import seqbench.Support.PredicateGate;
 import seqbench.Support.StubSequencerMemory;
-import seqbench.Support.SwitchGate;
 
 /**
  * Micro-benchmarks behind the "needs measurement" findings in SEQUENCING-REVIEW-FINDINGS.md.
@@ -55,12 +53,12 @@ public class ReviewBenchmarks {
         }
     }
 
-    /** PERF-1: the gate predicate call site with 1, 2 and 4 predicate classes, and the opcode-switch prototype. */
+    /** PERF-1: the gate predicate call site with 1, 2 and 4 predicate classes, and the opcode switch of 6.20 with 4 ops. */
     @State(Scope.Thread)
     public static class GatePredicate {
         static final int GATES = 8;
 
-        @Param({"real-1type", "real-2types", "real-4types", "real-4ops", "copy-4types", "switch-4ops"})
+        @Param({"real-1type", "real-2types", "real-4types", "real-4ops"})
         public String variant;
 
         SignalProcessor[] gates;
@@ -88,17 +86,6 @@ public class ReviewBenchmarks {
                         gate.setOutput(sink);
                         gates[i] = gate;
                         break;
-                    }
-                    case "copy-4types": {
-                        PredicateGate gate = new PredicateGate(predicateType(i), i, 1);
-                        gate.output = sink;
-                        gates[i] = gate;
-                        break;
-                    }
-                    default: {
-                        SwitchGate gate = new SwitchGate(i & 3, i, 1);
-                        gate.output = sink;
-                        gates[i] = gate;
                     }
                 }
             }

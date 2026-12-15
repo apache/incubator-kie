@@ -26,6 +26,7 @@ import org.drools.base.base.ValueResolver;
 import org.drools.base.reteoo.SignalAdapter;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
+import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.LongBiPredicate;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGateOutputSignalProcessor;
@@ -52,13 +53,14 @@ public class PhreakSequencerOutputFanOutTest {
         LogicGateOutputSignalProcessor output = new LogicGateOutputSignalProcessor(SignalIndex.of(leftParent, 1),
                                                                                    SignalIndex.of(rightParent, 2));
         LogicGate child = child(output);
+        circuit(child, leftParent, rightParent);
 
         child.consume(1, memory, null);
 
         assertThat(memory.getLogicGateMemory()[1]).isEqualTo(0b01L);
         assertThat(memory.getLogicGateMemory()[2]).isEqualTo(0b10L);
-        assertThat(memory.isLogicGateMatched(1)).isFalse();
-        assertThat(memory.isLogicGateMatched(2)).isFalse();
+        assertThat(memory.isLogicGateMatched(leftParent)).isFalse();
+        assertThat(memory.isLogicGateMatched(rightParent)).isFalse();
         assertThat(propagated).isEmpty();
 
         output.clearParentBit(memory, null);
@@ -90,8 +92,10 @@ public class PhreakSequencerOutputFanOutTest {
         // NOR parents with one input: the delivered bit unmatches each, clearing it matches and propagates
         SequenceMemory memory = memoryForGates(targets + 1);
         List<Integer> propagated = new ArrayList<>();
-        LogicGateOutputSignalProcessor output = fanOut(Gates::nor, targets, propagated);
+        LogicGate[] parents = parents(Gates::nor, targets, propagated);
+        LogicGateOutputSignalProcessor output = fanOut(parents);
         LogicGate child = child(output);
+        circuit(child, parents);
 
         child.consume(1, memory, null);
         for (int gate = 1; gate <= targets; gate++) {
@@ -105,27 +109,44 @@ public class PhreakSequencerOutputFanOutTest {
         // a parent without statusCanRevert resets its own register when it propagates
         for (int gate = 1; gate <= targets; gate++) {
             assertThat(memory.getLogicGateMemory()[gate]).as("parent gate %d", gate).isZero();
-            assertThat(memory.isLogicGateMatched(gate)).as("parent gate %d", gate).isFalse();
+            assertThat(memory.isLogicGateMatched(parents[gate - 1])).as("parent gate %d", gate).isFalse();
         }
     }
 
     private static List<Integer> consumeOrder(int targets) {
         SequenceMemory memory = memoryForGates(targets + 1);
         List<Integer> propagated = new ArrayList<>();
-        LogicGate child = child(fanOut(Gates::or, targets, propagated));
+        LogicGate[] parents = parents(Gates::or, targets, propagated);
+        LogicGate child = child(fanOut(parents));
+        circuit(child, parents);
 
         child.consume(1, memory, null);
 
         return propagated;
     }
 
-    private static LogicGateOutputSignalProcessor fanOut(LongBiPredicate predicate,
-                                                         int targets, List<Integer> propagated) {
-        SignalIndex[] signalIndexes = new SignalIndex[targets];
+    private static LogicGate[] parents(LongBiPredicate predicate, int targets, List<Integer> propagated) {
+        LogicGate[] parents = new LogicGate[targets];
         for (int i = 0; i < targets; i++) {
-            signalIndexes[i] = SignalIndex.of(parent(predicate, i + 1, 1, propagated), 1);
+            parents[i] = parent(predicate, i + 1, 1, propagated);
+        }
+        return parents;
+    }
+
+    private static LogicGateOutputSignalProcessor fanOut(LogicGate[] parents) {
+        SignalIndex[] signalIndexes = new SignalIndex[parents.length];
+        for (int i = 0; i < parents.length; i++) {
+            signalIndexes[i] = SignalIndex.of(parents[i], 1);
         }
         return new LogicGateOutputSignalProcessor(signalIndexes);
+    }
+
+    // Since 2.3 a gate's matched bit is its position in its circuit; a gate in no circuit is never seen as matched.
+    private static void circuit(LogicGate child, LogicGate... parents) {
+        LogicGate[] gates = new LogicGate[parents.length + 1];
+        gates[0] = child;
+        System.arraycopy(parents, 0, gates, 1, parents.length);
+        new LogicCircuit(gates);
     }
 
     private static LogicGate parent(LongBiPredicate predicate,

@@ -254,7 +254,9 @@ public class Sequence implements RuleConditionElement {
 
         private final long[] gateMemory;
 
-        private final boolean[] gateMatched;
+        private long matchedMask;
+
+        private long counterMatchedMask;
 
         private CircularArrayList<Object> data;
 
@@ -271,7 +273,6 @@ public class Sequence implements RuleConditionElement {
             this.sequence             = sequence;
             this.signalAdapters       = signalAdapters;
             this.gateMemory           = gateMemory;
-            this.gateMatched          = new boolean[gateMemory.length + counterMemories.length];
         }
 
         public Sequence getSequence() {
@@ -282,12 +283,16 @@ public class Sequence implements RuleConditionElement {
             return sequencerMemory;
         }
 
-        public boolean isLogicGateMatched(int index) {
-            return gateMatched[index];
+        public boolean isLogicGateMatched(LogicGate gate) {
+            return (matchedMask & gate.getMatchedBit()) != 0;
         }
 
-        public void setLogicGateMatched(int index, boolean matched) {
-            gateMatched[index] = matched;
+        public void setLogicGateMatched(LogicGate gate, boolean matched) {
+            if (matched) {
+                matchedMask |= gate.getMatchedBit();
+            } else {
+                matchedMask &= ~gate.getMatchedBit();
+            }
         }
 
         public SignalAdapter[] getSignalAdapters() {
@@ -298,8 +303,11 @@ public class Sequence implements RuleConditionElement {
             return gateMemory;
         }
 
+        // A matched bit is a gate's position in its step, so the next step's gates reuse the bits.
         public int incrementStep() {
             stepEpoch++;
+            matchedMask = 0;
+            counterMatchedMask = 0;
             return ++step;
         }
 
@@ -309,6 +317,8 @@ public class Sequence implements RuleConditionElement {
 
         public void setStep(int step) {
             stepEpoch++;
+            matchedMask = 0;
+            counterMatchedMask = 0;
             this.step = step;
         }
 
@@ -359,9 +369,10 @@ public class Sequence implements RuleConditionElement {
             signalAdapter.deactivate();
         }
 
-        public void resetLogicGateMemory(int gateIndex, ValueResolver valueResolver) {
-            gateMemory[gateIndex]     = 0;
-            gateMatched[gateIndex]    = false;
+        // This gate's bit only: resetPrior resets the inputs of a reverting parent whose own bit must survive (Plan 2.3).
+        public void resetLogicGateMemory(LogicGate gate) {
+            gateMemory[gate.getGateIndex()] = 0;
+            matchedMask &= ~gate.getMatchedBit();
         }
 
         // ---- whole-sequence timeout job handle ----
