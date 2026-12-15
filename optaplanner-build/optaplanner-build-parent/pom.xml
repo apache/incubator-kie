@@ -220,7 +220,7 @@
         <artifactId>log4j-to-slf4j</artifactId>
         <version>${version.org.apache.logging.log4j}</version>
       </dependency>
-      <!-- CVE fix: quarkus-bom:3.33.4 manages h2 at 2.4.240 (vulnerable); override to version.com.h2database (2.5.252).
+      <!-- CVE fix: quarkus-bom (3.33.x) manages h2 at 2.4.240 (vulnerable); override to version.com.h2database (2.5.252).
            Remove once quarkus-bom manages h2 >= 2.5.252. -->
       <dependency>
         <groupId>com.h2database</groupId>

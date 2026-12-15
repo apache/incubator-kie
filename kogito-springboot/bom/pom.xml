@@ -94,11 +94,13 @@
         <type>pom</type>
         <scope>import</scope>
       </dependency>
-      <!-- Logback security upgrade: spring-boot-dependencies (4.1.1 now, 4.1.2 after the planned Spring Boot upgrade)
-           manages logback-classic/logback-core at 1.5.38 (vulnerable), reached both directly and transitively via
-           spring-boot-starter-logging. Override to version.ch.qos.logback (1.6.8, inherited from kie-parent).
-           This entry must precede the spring-boot-dependencies import (first declaration wins).
-           Remove when spring-boot-dependencies manages logback >= 1.6.8. -->
+      <!-- Logback security upgrade: spring-boot-dependencies manages logback-classic/logback-core at 1.5.38 (vulnerable),
+           reached both directly and transitively via spring-boot-starter-logging. Override to version.ch.qos.logback
+           (inherited from kie-parent).
+           A dependency declared directly in this dependencyManagement block takes precedence over the same artifact
+           managed by an imported BOM, regardless of its position. These entries are kept together above the
+           spring-boot-dependencies import so the overrides are easy to find.
+           Remove when spring-boot-dependencies manages logback >= version.ch.qos.logback. -->
       <dependency>
         <groupId>ch.qos.logback</groupId>
         <artifactId>logback-classic</artifactId>
@@ -124,6 +126,25 @@
         <artifactId>bson-record-codec</artifactId>
         <version>${version.mongodb-driver-sync}</version>
       </dependency>
+      <!-- Tomcat is not published with a BOM, and spring-boot-dependencies drives all of its Tomcat artifacts from a single
+           tomcat.version property that cannot be overridden from an importing POM. Every Tomcat artifact it manages is
+           therefore overridden here to version.tomcat.embed.core so that the whole Tomcat set stays on one version.
+           Remove when spring-boot-dependencies manages Tomcat >= version.tomcat.embed.core. -->
+      <dependency>
+        <groupId>org.apache.tomcat</groupId>
+        <artifactId>tomcat-annotations-api</artifactId>
+        <version>${version.tomcat.embed.core}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.tomcat</groupId>
+        <artifactId>tomcat-jdbc</artifactId>
+        <version>${version.tomcat.embed.core}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.tomcat</groupId>
+        <artifactId>tomcat-jsp-api</artifactId>
+        <version>${version.tomcat.embed.core}</version>
+      </dependency>
       <dependency>
         <groupId>org.apache.tomcat.embed</groupId>
         <artifactId>tomcat-embed-core</artifactId>
@@ -132,6 +153,11 @@
       <dependency>
         <groupId>org.apache.tomcat.embed</groupId>
         <artifactId>tomcat-embed-el</artifactId>
+        <version>${version.tomcat.embed.core}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.tomcat.embed</groupId>
+        <artifactId>tomcat-embed-jasper</artifactId>
         <version>${version.tomcat.embed.core}</version>
       </dependency>
       <dependency>
