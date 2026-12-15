@@ -1471,7 +1471,6 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
 
         @Override
         protected void reset(SequenceMemory memory, ValueResolver valueResolver) {
-            throw new UnsupportedOperationException();
         }
     }
 

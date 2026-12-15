@@ -27,6 +27,7 @@ import org.drools.base.base.ValueResolver;
 import org.drools.base.reteoo.BaseTuple;
 import org.drools.base.reteoo.sequencing.Sequence;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
+import org.drools.base.reteoo.sequencing.signalprocessors.ConditionalSignalCounter;
 import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
@@ -119,6 +120,51 @@ public class ZeroAllocationTest extends AbstractPhreakSequencerSubsequenceTest {
         assertThat(pctx.propagationNumber).isEqualTo(WARM_UP_SIGNALS + MEASURED_SIGNALS);
         assertThat(sequenceMemory.getStep()).isEqualTo(0);
         assertThat(sequenceMemory.getLogicGateMemory()[0]).isEqualTo(0b01L);
+    }
+
+    @Test
+    public void alphaSignalsThroughAnInputCounterThatNeverMatchesAllocateNothing() {
+        initKBaseWithEmptyRule();
+
+        // 1-step sequence: one AND gate over filter 0 (B, counted by atLeast(1_000_000), so the counter never hands the
+        // gate its bit) and filter 1 (C), which never arrives. Every signal goes through the counter's count.
+        LogicGate bAndCGate = new LogicGate(LogicGate.AND, 0, new int[] {0, 1}, new int[] {0, 1}, 0);
+        ConditionalSignalCounter bCounter = new ConditionalSignalCounter(0, 1L, ConditionalSignalCounter.atLeast(1_000_000));
+        bCounter.setOutput(bAndCGate);
+        bAndCGate.setInputCounters(new ConditionalSignalCounter[] {bCounter, null});
+        bAndCGate.setOutput(TerminatingSignalProcessor.get());
+        seq0 = new Sequence(0, Step.of(new LogicCircuit(bAndCGate)));
+        seq0.setFilters(new Pattern[] {bpattern, cpattern});
+        rule.addSequence(seq0);
+        kbase.addPackage(pkg);
+        createSession();
+
+        SequenceMemory sequenceMemory = sequencerMemory.getSequenceMemory(seq0);
+        InternalFactHandle bHandle = (InternalFactHandle) session.insert(new BEvent(0, "b"));
+        AlphaAdapter bAdapter = alphaAdapterOf(BEvent.class);
+        CountingPropagationContext pctx = new CountingPropagationContext();
+
+        assertThat(sequenceMemory.getCounterMemories()[0]).isEqualTo(1);
+        assertThat(sequenceMemory.getLogicGateMemory()[0]).isZero();
+
+        for (int i = 0; i < WARM_UP_SIGNALS; i++) {
+            bAdapter.assertObject(bHandle, pctx, session);
+        }
+        System.gc();
+
+        long before = THREADS.getCurrentThreadAllocatedBytes();
+        for (int i = 0; i < MEASURED_SIGNALS; i++) {
+            bAdapter.assertObject(bHandle, pctx, session);
+        }
+        long after = THREADS.getCurrentThreadAllocatedBytes();
+
+        assertThat(after - before).as("bytes allocated by %d signals through an input counter", MEASURED_SIGNALS).isZero();
+
+        assertThat(pctx.propagationNumber).isEqualTo(WARM_UP_SIGNALS + MEASURED_SIGNALS);
+        assertThat(sequenceMemory.getCounterMemories()[0]).isEqualTo(1 + WARM_UP_SIGNALS + MEASURED_SIGNALS);
+        assertThat(sequenceMemory.isCounterMatched(bCounter)).isFalse();
+        assertThat(sequenceMemory.getStep()).isEqualTo(0);
+        assertThat(sequenceMemory.getLogicGateMemory()[0]).isZero();
     }
 
     @Test

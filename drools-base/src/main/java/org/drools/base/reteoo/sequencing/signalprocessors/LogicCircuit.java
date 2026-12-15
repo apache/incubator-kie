@@ -26,6 +26,20 @@ public class LogicCircuit {
             if (gates.length > Long.SIZE) {
                 throw new IllegalArgumentException("LogicCircuit supports at most 64 gates; got " + gates.length);
             }
+            int counters = 0;
+            for (LogicGate gate : gates) {
+                for (ConditionalSignalCounter counter : gate.getInputCounters()) {
+                    if (counter != null) {
+                        counters++;
+                    }
+                }
+                if (gate.getOutput() instanceof ConditionalSignalCounter) {
+                    counters++;
+                }
+            }
+            if (counters > Long.SIZE) {
+                throw new IllegalArgumentException("LogicCircuit supports at most 64 counters; got " + counters);
+            }
             for (int i = 0; i < gates.length; i++) {
                 gates[i].assignMatchedBit(1L << i);
             }

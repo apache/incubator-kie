@@ -28,12 +28,12 @@ import org.drools.core.common.TupleSetsImpl;
 import org.drools.core.reteoo.LeftTupleSink;
 import org.drools.core.reteoo.PathMemory;
 import org.drools.core.reteoo.SegmentMemory;
-import org.drools.core.reteoo.SequenceNode;
 import org.drools.core.reteoo.SequenceNode.SequenceNodeMemory;
 import org.drools.base.reteoo.SignalAdapter;
 import org.drools.core.reteoo.TupleFactory;
 import org.drools.core.reteoo.TupleImpl;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
+import org.drools.base.reteoo.sequencing.signalprocessors.ConditionalSignalCounter;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
 import org.drools.base.util.CircularArrayList;
 
@@ -102,15 +102,25 @@ public class SequencerMemoryImpl implements SequencerMemory {
         if (sequenceMemory == null) {
 
             int signalAdapters = 0;
+            int counters = 0;
 
             for (LogicGate gate : sequence.getGates()) {
                 signalAdapters = signalAdapters + gate.getSignalAdapterIndexes().length;
+                for (ConditionalSignalCounter counter : gate.getInputCounters()) {
+                    if (counter != null) {
+                        counters++;
+                    }
+                }
+                if (gate.getOutput() instanceof ConditionalSignalCounter) {
+                    counters++;
+                }
             }
 
             long[] gateMemory    = new long[sequence.getGates().length];
 
             sequenceMemory  = new SequenceMemory(this, sequence, newData,
-                                                  new SignalAdapter[signalAdapters], gateMemory, null);
+                                                  new SignalAdapter[signalAdapters], gateMemory,
+                                                  counters == 0 ? null : new long[counters]);
 
             sequenceMemories[sequence.getSequenceIndex()] = sequenceMemory;
         }

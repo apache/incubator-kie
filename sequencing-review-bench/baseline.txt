@@ -43,3 +43,15 @@ ReviewBenchmarks.stepTransitionAdapterHoldsFilter       N/A                    p
 ReviewBenchmarks.stepTransitionAdapterHoldsFilter       N/A  adapter-holds-filter   avgt   10       10.914 ±     0.100  ns/op
 ReviewBenchmarks.stepTransitionPr                       N/A                    pr   avgt   10       15.812 ±     0.346  ns/op
 ReviewBenchmarks.stepTransitionPr                       N/A  adapter-holds-filter   avgt   10       15.579 ±     0.111  ns/op
+
+added by 2.1b
+Recorded 2026-12-15 on chunk 2.1b (uncommitted, on 6bca45b2b5d), same JDK, machine and run.sh; JMH defaults of the annotations
+(2 forks, 3 warm-up x 1 s, 5 measurement x 1 s). Command: bash sequencing-review-bench/run.sh 'counterOverhead|signalThroughput'.
+counterOverhead is the three steps of signalThroughput hand-wired with SessionSupport; "none" has no counter, "any" an ANY counter
+on every filter input, so "none" is the reference of "any". signalThroughput, run in the same invocation as a control of machine
+state, read 705924.865 ± 8619.257 ops/s (baseline above: 670617.420 ± 61650.465). Earlier runs the same day under load (average 13
+on 8 cores) gave bimodal forks and are not recorded. G10 compares counterOverhead against these figures from the next phase gate.
+
+Benchmark                            (variant)   Mode  Cnt       Score       Error  Units
+EndToEndBenchmarks.counterOverhead        none  thrpt   10  977093.111 ± 30478.952  ops/s
+EndToEndBenchmarks.counterOverhead         any  thrpt   10  989874.706 ± 14677.293  ops/s

@@ -47,6 +47,8 @@ public class LogicGate extends SignalProcessor {
 
     private LogicGate[] inputGates = EMPTY_INPUT_GATES;
 
+    private ConditionalSignalCounter[] inputCounters = EMPTY_INPUT_COUNTERS;
+
     private final int[] filterIndexes;
 
     private int[] signalAdapterIndexes;
@@ -54,6 +56,8 @@ public class LogicGate extends SignalProcessor {
     private boolean statusCanRevert;
 
     private static final LogicGate[] EMPTY_INPUT_GATES = new LogicGate[0];
+
+    private static final ConditionalSignalCounter[] EMPTY_INPUT_COUNTERS = new ConditionalSignalCounter[0];
 
     private PropagationTimer propagationTimer;
 
@@ -140,6 +144,22 @@ public class LogicGate extends SignalProcessor {
         this.inputGates = inputGates;
     }
 
+    public ConditionalSignalCounter[] getInputCounters() {
+        return inputCounters;
+    }
+
+    public void setInputCounters(ConditionalSignalCounter[] inputCounters) {
+        if (inputCounters.length != filterIndexes.length) {
+            throw new IllegalArgumentException("LogicGate " + gateIndex + " has " + filterIndexes.length +
+                                               " filter inputs; got " + inputCounters.length + " input counters");
+        }
+        this.inputCounters = inputCounters;
+    }
+
+    public SignalProcessor getOutput() {
+        return output;
+    }
+
     public void setOutput(SignalProcessor output) {
         this.output = output;
     }
@@ -213,6 +233,11 @@ public class LogicGate extends SignalProcessor {
         for (LogicGate gate : inputGates) {
             gate.reset(memory, valueResolver);
         }
+        for (ConditionalSignalCounter counter : inputCounters) {
+            if (counter != null) {
+                memory.resetCounterMemory(counter);
+            }
+        }
 
         if (!statusCanRevert) {
             memory.resetLogicGateMemory(this);
@@ -226,7 +251,8 @@ public class LogicGate extends SignalProcessor {
 
     public void activate(SequenceMemory memory, ValueResolver valueResolver) {
         for (int i = 0; i < filterIndexes.length; i++) {
-            memory.activateSignalAdapter(filterIndexes[i], this, signalAdapterIndexes[i], i + 1); // bit indexes start at 1
+            SignalProcessor adapterOutput = inputCounters.length == 0 || inputCounters[i] == null ? this : inputCounters[i];
+            memory.activateSignalAdapter(filterIndexes[i], adapterOutput, signalAdapterIndexes[i], i + 1); // bit indexes start at 1
         }
         if (!memory.isLogicGateMatched(this) && matches(memory.getLogicGateMemory()[gateIndex])) {
             memory.setLogicGateMatched(this, true);
@@ -249,6 +275,12 @@ public class LogicGate extends SignalProcessor {
         }
 
         memory.resetLogicGateMemory(this);
+        for (ConditionalSignalCounter counter : inputCounters) {
+            if (counter != null) {
+                memory.resetCounterMemory(counter);
+            }
+        }
+        output.reset(memory, valueResolver);
     }
 
     /**

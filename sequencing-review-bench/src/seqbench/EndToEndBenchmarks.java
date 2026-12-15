@@ -2,6 +2,15 @@ package seqbench;
 
 import java.util.concurrent.TimeUnit;
 
+import org.drools.base.base.ClassObjectType;
+import org.drools.base.reteoo.sequencing.Sequence;
+import org.drools.base.reteoo.sequencing.signalprocessors.ConditionalSignalCounter;
+import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
+import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
+import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
+import org.drools.base.reteoo.sequencing.steps.Step;
+import org.drools.base.rule.Pattern;
+import org.drools.core.common.InternalFactHandle;
 import org.drools.model.Model;
 import org.drools.model.Rule;
 import org.drools.model.Variable;
@@ -23,10 +32,12 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.annotations.TearDown;
 import org.openjdk.jmh.annotations.Warmup;
+import seqbench.SessionSupport.AlphaConstraint;
 import seqbench.SessionSupport.BEvent;
 import seqbench.SessionSupport.CEvent;
 import seqbench.SessionSupport.DEvent;
 import seqbench.SessionSupport.Driver;
+import seqbench.SessionSupport.Event;
 
 import static org.drools.model.DSL.declarationOf;
 import static org.drools.model.DSL.execute;
@@ -207,5 +218,71 @@ public class EndToEndBenchmarks {
         s.session.fireAllRules();
         s.operations++;
         return s.completions.count;
+    }
+
+    @State(Scope.Thread)
+    public static class CounterOverhead {
+        @Param({"none", "any"})
+        public String variant;
+
+        KieSession session;
+        FactHandle driver;
+        Driver     driverFact;
+        long       completions;
+        long       operations;
+
+        @Setup(Level.Trial)
+        public void setup() {
+            LogicGate bGate = stepGate(0);
+            LogicGate cGate = stepGate(1);
+            LogicGate dGate = stepGate(2);
+            Sequence sequence = new Sequence(0, Step.of(new LogicCircuit(bGate)), Step.of(new LogicCircuit(cGate)),
+                                             Step.of(new LogicCircuit(dGate)));
+            session = SessionSupport.session(sequence, filter(BEvent.class, "b"), filter(CEvent.class, "c"),
+                                             filter(DEvent.class, "d"));
+            driver = session.getFactHandles().iterator().next();
+            driverFact = (Driver) ((InternalFactHandle) driver).getObject();
+        }
+
+        // Gate, filter and adapter index are the step's; a counter's bit is 1, its position among its step's counters.
+        LogicGate stepGate(int step) {
+            LogicGate gate = new LogicGate(LogicGate.AND, step, new int[]{step}, new int[]{step}, 0);
+            if ("any".equals(variant)) {
+                ConditionalSignalCounter counter = new ConditionalSignalCounter(step, 1L, ConditionalSignalCounter.ANY);
+                counter.setOutput(gate);
+                gate.setInputCounters(new ConditionalSignalCounter[]{counter});
+            }
+            gate.setOutput(TerminatingSignalProcessor.get());
+            return gate;
+        }
+
+        static Pattern filter(Class<? extends Event> type, String text) {
+            Pattern pattern = new Pattern(0, new ClassObjectType(type), text);
+            pattern.addConstraint(new AlphaConstraint((SessionSupport.Predicate1<Event>) e -> text.equals(e.getText())));
+            return pattern;
+        }
+
+        @TearDown(Level.Trial)
+        public void tearDown() {
+            session.dispose();
+            if (completions != operations) {
+                throw new IllegalStateException("operations " + operations + ", completions " + completions);
+            }
+        }
+    }
+
+    @Benchmark
+    public long counterOverhead(CounterOverhead s) {
+        FactHandle b = s.session.insert(new BEvent(0, "b"));
+        FactHandle c = s.session.insert(new CEvent(0, "c"));
+        FactHandle d = s.session.insert(new DEvent(0, "d"));
+        s.completions += s.session.fireAllRules();
+        s.session.delete(b);
+        s.session.delete(c);
+        s.session.delete(d);
+        s.session.update(s.driver, s.driverFact);
+        s.session.fireAllRules();
+        s.operations++;
+        return s.completions;
     }
 }

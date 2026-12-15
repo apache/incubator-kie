@@ -378,11 +378,11 @@ public class Sequence implements RuleConditionElement {
             data.clearSlots();
         }
 
-        public void activateSignalAdapter(int filterIndex, LogicGate gate, int signalAdapterIndex, int signalBitIndex) {
+        public void activateSignalAdapter(int filterIndex, SignalProcessor output, int signalAdapterIndex, int signalBitIndex) {
             SignalAdapter signalAdapter = signalAdapters[signalAdapterIndex];
 
             if (signalAdapter == null) {
-                signalAdapter = new SignalAdapter(gate, signalBitIndex, filterIndex, this, sequencerMemory.getActiveDynamicFilter(filterIndex));
+                signalAdapter = new SignalAdapter(output, signalBitIndex, filterIndex, this, sequencerMemory.getActiveDynamicFilter(filterIndex));
                 signalAdapters[signalAdapterIndex] = signalAdapter;
             }
 

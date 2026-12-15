@@ -25,8 +25,6 @@ import org.drools.base.reteoo.sequencing.Sequence.FailureCause;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 
 public class ConditionalSignalCounter extends SignalProcessor {
-    public static final LongPredicate ONE = c -> c == 1;
-
     public static final LongPredicate ANY = c -> true;
 
     private final int counterIndex;
