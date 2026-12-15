@@ -40,6 +40,7 @@
     <module>drools-drl-extensions</module>
     <module>drools-drl-parser</module>
     <module>drools-drl-parser-tests</module>
+    <module>drools-drl10-migration-cli</module>
   </modules>
 
 
