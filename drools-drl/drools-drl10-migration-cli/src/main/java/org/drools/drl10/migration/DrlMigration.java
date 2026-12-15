@@ -26,6 +26,17 @@ import java.util.List;
  */
 public class DrlMigration implements DrlRewriter {
 
+    /**
+     * Rewrites nothing: only parses, failing on syntax errors.
+     */
+    private static final BaseDrlRewriter SYNTAX_CHECK = new BaseDrlRewriter() {
+        @Override
+        public String rewrite(String drl) {
+            return rewriteWithParser(drl, (parser, cu, tokens, rewriter) -> {
+            });
+        }
+    };
+
     private final List<DrlRewriter> rewriters = List.of(
             new AgendaGroupRewriter(),
             new HalfConstraintRewriter(),
@@ -33,11 +44,27 @@ public class DrlMigration implements DrlRewriter {
             new PrefixCustomOperatorRewriter(),
             new LhsAnnotationRewriter());
 
+    /**
+     * @throws DrlParseException if {@code drl} has syntax errors, or if the migration would produce DRL with syntax
+     *         errors; {@link DrlParseException#isIntroducedByMigration()} tells the two apart
+     */
     @Override
     public String rewrite(String drl) {
         String result = drl;
-        for (DrlRewriter rewriter : rewriters) {
-            result = rewriter.rewrite(result);
+        for (int i = 0; i < rewriters.size(); i++) {
+            try {
+                result = rewriters.get(i).rewrite(result);
+            } catch (DrlParseException e) {
+                // the first rewriter parses the input as is, the later ones parse what the previous rewriters produced
+                throw new DrlParseException(e.getMessage(), i > 0);
+            }
+        }
+        if (!result.equals(drl)) {
+            try {
+                SYNTAX_CHECK.rewrite(result);
+            } catch (DrlParseException e) {
+                throw new DrlParseException(e.getMessage(), true);
+            }
         }
         return result;
     }

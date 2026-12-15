@@ -36,6 +36,7 @@ import java.util.Locale;
 import java.util.concurrent.Callable;
 
 import org.drools.drl10.migration.DrlMigration;
+import org.drools.drl10.migration.DrlParseException;
 import org.slf4j.MDC;
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
@@ -107,6 +108,10 @@ public class Migrate implements Callable<Integer> {
                 }
             } catch (MalformedInputException e) {
                 err.println("Skipped (not valid UTF-8): " + file);
+                skipped.add(file);
+            } catch (DrlParseException e) {
+                String reason = e.isIntroducedByMigration() ? "migration produced invalid DRL" : "cannot parse";
+                err.println("Skipped (" + reason + "): " + file + ": " + e.getMessage());
                 skipped.add(file);
             } catch (IOException | RuntimeException e) {
                 reportFailure(err, file, e);

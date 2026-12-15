@@ -18,48 +18,96 @@
  */
 package org.drools.drl10.migration.antlr;
 
+import java.util.Set;
+
 import org.antlr.v4.runtime.CharStream;
-import org.antlr.v4.runtime.misc.Interval;
+import org.antlr.v4.runtime.IntStream;
 
 /**
- * Minimal stub to satisfy generated DRL6 lexer dependency.
- * For our token-rewrite use cases we only need a placeholder implementation.
+ * Decides where the RHS of a rule ends, for the lexer's RHS mode. Same logic as the DRL10 parser's
+ * {@code org.drools.drl.parser.antlr4.LexerHelper}, with the keywords inlined so that this module does not depend on
+ * drools-drl-parser: {@code end} ends the RHS when it is followed, after semicolons, white space and comments, by the
+ * end of the file or by a statement or rule attribute keyword.
  */
 public class LexerHelper {
+
+    private static final String END = "end";
+    private static final Set<Character> SEMI_AND_WS = Set.of(';', ' ', '\t', '\n', '\r');
+    private static final Set<Character> DELIMITERS = Set.of(';', ' ', '\t', '\n', '\r', '"', '\'');
+    private static final Set<String> STATEMENT_KEYWORDS = Set.of("package", "unit", "import", "global", "declare", "function", "rule", "query");
+    private static final Set<String> ATTRIBUTE_KEYWORDS = Set.of("salience", "enabled", "no-loop", "auto-focus", "lock-on-active",
+            "agenda-group", "activation-group", "ruleflow-group", "date-effective", "date-expires", "dialect", "calendars", "timer", "duration");
+
     private final CharStream input;
+    private int lookAheadCounter = 1;
 
     public LexerHelper(CharStream input) {
         this.input = input;
     }
 
     public boolean isRhsDrlEnd() {
-        int idx = input.index();
-        if (idx < 0 || idx >= input.size()) {
+        if (!captureNextToken().equals(END)) {
             return false;
         }
+        skipSemiAndWSAndComment();
+        return validateEOForNextStatement();
+    }
 
-        // Require only whitespace between start of line and "end"
-        int scan = idx - 1;
-        while (scan >= 0) {
-            char ch = input.getText(new Interval(scan, scan)).charAt(0);
-            if (ch == '\n' || ch == '\r') {
+    private String captureNextToken() {
+        StringBuilder sb = new StringBuilder();
+        while (true) {
+            int la = input.LA(lookAheadCounter);
+            if (la == IntStream.EOF || DELIMITERS.contains((char) la)) {
                 break;
             }
-            if (!Character.isWhitespace(ch)) {
-                return false;
-            }
-            scan--;
+            sb.append((char) la);
+            lookAheadCounter++;
         }
+        return sb.toString();
+    }
 
-        int end = Math.min(input.size() - 1, idx + 6);
-        String ahead = input.getText(new Interval(idx, end)).toLowerCase();
-        if (!ahead.startsWith("end")) {
-            return false;
+    private void skipSemiAndWSAndComment() {
+        do {
+            skipSemiAndWS();
+        } while (skipComment());
+    }
+
+    private void skipSemiAndWS() {
+        while (SEMI_AND_WS.contains((char) input.LA(lookAheadCounter))) {
+            lookAheadCounter++;
         }
-        if (ahead.length() == 3) {
+    }
+
+    /**
+     * @return true if a comment was found and skipped
+     */
+    private boolean skipComment() {
+        int la1 = input.LA(lookAheadCounter);
+        int la2 = input.LA(lookAheadCounter + 1);
+        if (la1 == '/' && la2 == '/') {
+            while (input.LA(lookAheadCounter) != '\n' && input.LA(lookAheadCounter) != IntStream.EOF) {
+                lookAheadCounter++;
+            }
             return true;
         }
-        char next = ahead.charAt(3);
-        return Character.isWhitespace(next) || next == ';';
+        if (la1 == '/' && la2 == '*') {
+            while (input.LA(lookAheadCounter) != IntStream.EOF) {
+                if (input.LA(lookAheadCounter) == '*' && input.LA(lookAheadCounter + 1) == '/') {
+                    lookAheadCounter += 2;
+                    break;
+                }
+                lookAheadCounter++;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private boolean validateEOForNextStatement() {
+        if (input.LA(lookAheadCounter) == IntStream.EOF) {
+            return true;
+        }
+        String nextToken = captureNextToken();
+        return STATEMENT_KEYWORDS.contains(nextToken) || ATTRIBUTE_KEYWORDS.contains(nextToken);
     }
 }

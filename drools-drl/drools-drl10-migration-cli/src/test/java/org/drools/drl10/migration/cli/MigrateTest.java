@@ -255,6 +255,31 @@ class MigrateTest {
     }
 
     @Test
+    void skipsFileThatCannotBeParsed() throws IOException {
+        String broken = "rule R\nwhen\n    Person(name == \"Mark\" ||\nthen\nend\n";
+        Path file = Files.writeString(rules.resolve("broken.drl"), broken);
+
+        Result result = run("migrate", rules.toString());
+
+        assertThat(result.exitCode).isEqualTo(1);
+        assertThat(file).hasContent(broken);
+        assertThat(result.err).contains("Skipped (cannot parse): " + file + ": line ");
+        assertThat(result.out).contains("Changed: 2 file(s)", "Skipped: 1 file(s)");
+    }
+
+    @Test
+    void skipsFileWhoseMigrationWouldBeInvalid() throws IOException {
+        String drl = "rule R\nwhen\n    Person( age ((> 30 && < 40) || (> 10 && < 20)) )\nthen\nend\n";
+        Path file = Files.writeString(rules.resolve("nested.drl"), drl);
+
+        Result result = run("migrate", rules.toString());
+
+        assertThat(result.exitCode).isEqualTo(1);
+        assertThat(file).hasContent(drl);
+        assertThat(result.err).contains("Skipped (migration produced invalid DRL): " + file + ": line ");
+    }
+
+    @Test
     void keepsBom() throws IOException {
         byte[] bom = { (byte) 0xEF, (byte) 0xBB, (byte) 0xBF };
         Path file = rules.resolve(CUSTOMERS);

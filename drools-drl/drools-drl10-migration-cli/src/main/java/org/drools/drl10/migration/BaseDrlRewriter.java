@@ -18,8 +18,11 @@
  */
 package org.drools.drl10.migration;
 
+import org.antlr.v4.runtime.BaseErrorListener;
 import org.antlr.v4.runtime.CharStreams;
 import org.antlr.v4.runtime.CommonTokenStream;
+import org.antlr.v4.runtime.RecognitionException;
+import org.antlr.v4.runtime.Recognizer;
 import org.antlr.v4.runtime.TokenStreamRewriter;
 import org.drools.drl10.migration.antlr.DRLLexer;
 import org.drools.drl10.migration.antlr.DRLParser;
@@ -31,14 +34,38 @@ import org.drools.drl10.migration.antlr.DRLParser;
  */
 abstract class BaseDrlRewriter implements DrlRewriter {
 
+    /**
+     * @throws DrlParseException if the source has syntax errors: rewriting an error-recovered parse tree could
+     *         produce wrong DRL, so nothing is rewritten
+     */
     protected String rewriteWithParser(String source, ParserProcessor processor) {
+        SyntaxErrors errors = new SyntaxErrors();
         DRLLexer lexer = new DRLLexer(CharStreams.fromString(source));
+        lexer.removeErrorListeners();
+        lexer.addErrorListener(errors);
         CommonTokenStream tokens = new CommonTokenStream(lexer);
         DRLParser parser = new DRLParser(tokens);
+        parser.removeErrorListeners();
+        parser.addErrorListener(errors);
         DRLParser.CompilationUnitContext cu = parser.compilationUnit();
+        if (errors.first != null) {
+            throw new DrlParseException(errors.first, false);
+        }
         TokenStreamRewriter rewriter = new TokenStreamRewriter(tokens);
         processor.process(parser, cu, tokens, rewriter);
         return rewriter.getText();
+    }
+
+    private static class SyntaxErrors extends BaseErrorListener {
+
+        private String first;
+
+        @Override
+        public void syntaxError(Recognizer<?, ?> recognizer, Object offendingSymbol, int line, int charPositionInLine, String msg, RecognitionException e) {
+            if (first == null) {
+                first = "line " + line + ":" + charPositionInLine + " " + msg;
+            }
+        }
     }
 
     protected interface ParserProcessor {

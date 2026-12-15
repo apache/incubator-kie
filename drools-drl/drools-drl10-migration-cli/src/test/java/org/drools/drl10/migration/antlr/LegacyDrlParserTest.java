@@ -41,4 +41,35 @@ class LegacyDrlParserTest {
         parser.compilationUnit();
         assertThat(parser.getNumberOfSyntaxErrors()).isZero();
     }
+
+    @Test
+    void parsesThenAndEndOnOneLine() {
+        String drl = """
+                rule one when
+                then  end
+
+                rule two when
+                    Person()
+                then
+                end
+                """;
+        DRLParser parser = new DRLParser(new CommonTokenStream(new DRLLexer(CharStreams.fromString(drl))));
+        DRLParser.CompilationUnitContext cu = parser.compilationUnit();
+        assertThat(parser.getNumberOfSyntaxErrors()).isZero();
+        assertThat(cu.drlStatementdef()).as("both rules are recognized").hasSize(2);
+    }
+
+    @Test
+    void endInsideRhsCodeIsNotTheEndOfTheRule() {
+        String drl = """
+                rule one when
+                then
+                    int end = 0;
+                    end = 1;
+                end
+                """;
+        DRLParser parser = new DRLParser(new CommonTokenStream(new DRLLexer(CharStreams.fromString(drl))));
+        parser.compilationUnit();
+        assertThat(parser.getNumberOfSyntaxErrors()).isZero();
+    }
 }

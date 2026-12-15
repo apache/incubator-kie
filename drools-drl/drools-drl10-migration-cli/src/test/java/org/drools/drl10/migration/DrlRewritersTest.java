@@ -20,6 +20,8 @@ package org.drools.drl10.migration;
 
 import org.junit.jupiter.api.Test;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.drools.drl10.migration.RewriteAssertions.assertRewrite;
 import static org.drools.drl10.migration.RewriteAssertions.assertUnchanged;
 
@@ -281,6 +283,56 @@ class DrlRewritersTest {
                     boolean b = s.charAt(0) == '\\\\';
                 end
                 """);
+    }
+
+    @Test
+    void migratesRulesAfterThenAndEndOnOneLine() {
+        assertRewrite(new DrlMigration(),
+                """
+                rule one when
+                then  end
+
+                rule two when
+                    Person(name == "Mark" || == "Mario")
+                then
+                end
+                """,
+                """
+                rule one when
+                then  end
+
+                rule two when
+                    Person(name == "Mark" || name == "Mario")
+                then
+                end
+                """);
+    }
+
+    @Test
+    void rejectsDrlThatCannotBeParsed() {
+        assertThatThrownBy(() -> new DrlMigration().rewrite("""
+                rule R
+                when
+                    Person(name == "Mark" ||
+                then
+                end
+                """))
+                .isInstanceOfSatisfying(DrlParseException.class, e -> {
+                    assertThat(e.isIntroducedByMigration()).isFalse();
+                    assertThat(e.getMessage()).startsWith("line ");
+                });
+    }
+
+    @Test
+    void rejectsMigrationThatProducesInvalidDrl() {
+        assertThatThrownBy(() -> new DrlMigration().rewrite("""
+                rule R
+                when
+                    Person( age ((> 30 && < 40) || (> 10 && < 20)), hair == "red" || == "blue" )
+                then
+                end
+                """))
+                .isInstanceOfSatisfying(DrlParseException.class, e -> assertThat(e.isIntroducedByMigration()).isTrue());
     }
 
     @Test

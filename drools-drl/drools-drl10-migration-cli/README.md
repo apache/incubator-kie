@@ -48,6 +48,12 @@ Command line tool that rewrites legacy DRL syntax into syntax accepted by DRL10.
 
 The rest of the file is left byte for byte as it is.
 
+A file is not modified, and is reported as skipped, when:
+
+- it has syntax errors (`Skipped (cannot parse): <file>: <line:column message>`): fix them first, the tool only rewrites DRL it can fully parse;
+- the migration would produce DRL with syntax errors (`Skipped (migration produced invalid DRL): <file>: ...`), for example
+  half constraints nested in parentheses such as `age ((> 30 && < 40) || (> 10 && < 20))`: migrate these by hand.
+
 ## Usage
 
 Get `org.drools:drools-drl10-migration-cli` from Maven Central, then run:
@@ -95,7 +101,7 @@ still migrated. Warnings, such as dropped annotations, are printed on stderr wit
 | Exit status | Meaning |
 | --- | --- |
 | `0` | success |
-| `1` | some files were skipped because they are not valid UTF-8, or could not be read or written |
+| `1` | some files were skipped (not valid UTF-8, syntax errors, or invalid migration result), or could not be read or written |
 | `2` | invalid arguments, or the target does not exist |
 
 ## Build from source
