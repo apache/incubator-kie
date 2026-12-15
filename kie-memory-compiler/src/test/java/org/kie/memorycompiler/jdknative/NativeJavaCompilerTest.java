@@ -57,6 +57,19 @@ public class NativeJavaCompilerTest {
 	 */
 	@Test
 	public void compileAgainstClassesInExplodedDirectory(@TempDir Path classesDir) throws Exception {
+		assertCompilesAgainstExplodedDirectory(classesDir);
+	}
+
+	/**
+	 * A directory whose path contains characters that are percent-encoded in a file URL (e.g. a space) must be
+	 * decoded before it is tested for being a directory.
+	 */
+	@Test
+	public void compileAgainstClassesInExplodedDirectoryWithSpaceInPath(@TempDir Path tempDir) throws Exception {
+		assertCompilesAgainstExplodedDirectory(Files.createDirectories(tempDir.resolve("dir with space")));
+	}
+
+	private void assertCompilesAgainstExplodedDirectory(Path classesDir) throws Exception {
 		Map<String, byte[]> dependency = KieMemoryCompiler.compileNoLoad(
 				singletonMap("extdir.Dependency", "package extdir; public class Dependency { public int value() { return 42; } }"),
 				getClass().getClassLoader());
