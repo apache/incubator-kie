@@ -152,13 +152,13 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     public void bug2_staleStepTimeoutActionDoesNotFailAnAdvancedSequence() {
         initKBaseWithEmptyRule();
         LogicGate step0 = terminatingGate(Gates::and, 0, new int[]{0}, new int[]{0});
-        step0.setPropagationTimer(new TimeoutTimer(step0, new DurationTimer(5_000L)));
+        step0.setPropagationTimer(new TimeoutTimer(new DurationTimer(5_000L)));
         LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
         install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1))), bpattern, cpattern);
 
         createSession();
         SequenceMemory memory = memoryOf(fhA0);
-        LogicGateTimerAction queuedBeforeTheMatch = new LogicGateTimerAction(new LogicGateTimerJobContext(session, step0, memory));
+        LogicGateTimerAction queuedBeforeTheMatch = new LogicGateTimerAction(new LogicGateTimerJobContext(session, step0, memory, LogicGate.TIMEOUT));
 
         session.insert(new BEvent(0, "b"));                // step 0 matches within its deadline
         session.fireAllRules();
@@ -614,7 +614,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
         initKBaseWithEmptyRule();
         TaskOutput output = new TaskOutput(true);
         LogicGate step0 = gate(output, 0);
-        step0.setPropagationTimer(new TimeoutTimer(step0, new DurationTimer(5_000L)));
+        step0.setPropagationTimer(new TimeoutTimer(new DurationTimer(5_000L)));
         LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
         install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1))),
                 bEventPattern(b -> b.getText().equals("x")),
@@ -1152,7 +1152,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     public void defined_threadSafeSession_timeoutBeforeTheFlushFailsASequenceWhoseEventIsQueued() {
         initKBaseWithEmptyRule();
         LogicGate step0 = terminatingGate(Gates::and, 0, new int[]{0}, new int[]{0});
-        step0.setPropagationTimer(new TimeoutTimer(step0, new DurationTimer(5_000L)));
+        step0.setPropagationTimer(new TimeoutTimer(new DurationTimer(5_000L)));
         LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
         install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1))), bpattern, cpattern);
 
@@ -1178,7 +1178,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
         initKBaseWithEmptyRule();
         TaskOutput output = new TaskOutput(true);
         LogicGate step0 = gate(output, 0);
-        step0.setPropagationTimer(new TimeoutTimer(step0, new DurationTimer(5_000L)));
+        step0.setPropagationTimer(new TimeoutTimer(new DurationTimer(5_000L)));
         LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
         install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1))),
                 bEventPattern(b -> b.getText().equals("x")),
@@ -1387,7 +1387,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     public void defined_marshallingFailsWhileASequenceTimeoutIsScheduled() throws Exception {
         initKBaseWithEmptyRule();
         LogicGate step0 = terminatingGate(Gates::and, 0, new int[]{0}, new int[]{0});
-        step0.setPropagationTimer(new TimeoutTimer(step0, new DurationTimer(5_000L)));
+        step0.setPropagationTimer(new TimeoutTimer(new DurationTimer(5_000L)));
         install(new Sequence(0, Step.of(new LogicCircuit(step0))), bpattern);
         createSession();
 

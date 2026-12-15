@@ -643,7 +643,7 @@ public class KiePackagesBuilder {
                                                                positiveGates, gateCounter, seqIdx, signalAdapterCounter);
                 positiveRoot.setOutput(TerminatingSignalProcessor.get());
                 if (positiveTimeoutMillis != null) {
-                    positiveRoot.setPropagationTimer(new TimeoutTimer(positiveRoot, new DurationTimer(positiveTimeoutMillis)));
+                    positiveRoot.setPropagationTimer(new TimeoutTimer(new DurationTimer(positiveTimeoutMillis)));
                 }
 
                 // Combine: all veto leaf gates + all positive gates into one LogicCircuit.
@@ -656,7 +656,7 @@ public class KiePackagesBuilder {
                 final LogicGate root = buildStepGate(ctx, group, step, filters, stepGates, gateCounter, seqIdx, signalAdapterCounter);
                 root.setOutput(TerminatingSignalProcessor.get());
                 if (stepTimeoutMillis != null) {
-                    root.setPropagationTimer(new TimeoutTimer(root, new DurationTimer(stepTimeoutMillis)));
+                    root.setPropagationTimer(new TimeoutTimer(new DurationTimer(stepTimeoutMillis)));
                 }
                 stepFactoryList.add(Step.of(new LogicCircuit(stepGates.toArray(new LogicGate[0]))));
             }

@@ -31,6 +31,8 @@ import org.drools.base.time.impl.Timer;
 public class LogicGate extends SignalProcessor {
     public static final int AND = 0, OR = 1, XOR = 2, XNOR = 3, NOR = 4, NAND = 5, CUSTOM = 6;
 
+    public static final int TIMEOUT = 0, DELAY = 1, DELAY_FROM_MATCH = 2;
+
     protected long allMatched;
 
     private long matchedBit;
@@ -182,12 +184,7 @@ public class LogicGate extends SignalProcessor {
         boolean matched = matches(currentMatched);
 
         if (matched && !memory.isLogicGateMatched(this)) {
-            memory.setLogicGateMatched(this, true);
-            if (propagationTimer != null) {
-                propagationTimer.matched(memory, valueResolver);
-            } else {
-                propagate(memory, valueResolver);
-            }
+            onMatched(memory, valueResolver);
         } else if (!matched && statusCanRevert) {
             if (memory.isLogicGateMatched(this)) {
                 // Gate was previously MATCHED and is now reverting.
@@ -214,14 +211,34 @@ public class LogicGate extends SignalProcessor {
         boolean matched = matches(currentMatched);
 
         if (!wasMatched && matched) {
-            memory.setLogicGateMatched(this, true);
-            propagate(memory, valueResolver);
+            onMatched(memory, valueResolver);
         } else if (wasMatched && !matched) {
             memory.setLogicGateMatched(this, false);
             if (output instanceof LogicGateOutputSignalProcessor) {
                 ((LogicGateOutputSignalProcessor) output).clearParentBit(memory, valueResolver);
             }
         }
+    }
+
+    private void onMatched(SequenceMemory memory, ValueResolver valueResolver) {
+        memory.setLogicGateMatched(this, true);
+        if (propagationTimer == null) {
+            propagate(memory, valueResolver);
+            return;
+        }
+        propagationTimer.matched(this, memory, valueResolver);
+        if (!propagationTimer.holdsMatch() || !memory.hasJobHandle(gateIndex)) {
+            propagate(memory, valueResolver);
+        }
+    }
+
+    void schedule(Timer timer, int kind, SequenceMemory memory, ValueResolver valueResolver) {
+        memory.cancelJobHandle(gateIndex, valueResolver);
+        Trigger trigger = timer.createTrigger(valueResolver.getTimerService().getCurrentTime(), null, null);
+        LogicGateTimerJobContext ctx = new LogicGateTimerJobContext(valueResolver, this, memory, kind);
+        JobHandle jobHandle = valueResolver.getTimerService().scheduleJob(LogicGateJob.getInstance(), ctx, trigger);
+        memory.setJobHandle(gateIndex, jobHandle);
+        ctx.setJobHandle(jobHandle);
     }
 
     public void propagate(SequenceMemory memory, ValueResolver valueResolver) {
@@ -254,15 +271,11 @@ public class LogicGate extends SignalProcessor {
             SignalProcessor adapterOutput = inputCounters.length == 0 || inputCounters[i] == null ? this : inputCounters[i];
             memory.activateSignalAdapter(filterIndexes[i], adapterOutput, signalAdapterIndexes[i], i + 1); // bit indexes start at 1
         }
+        if (propagationTimer != null) {
+            propagationTimer.activated(this, memory, valueResolver);
+        }
         if (!memory.isLogicGateMatched(this) && matches(memory.getLogicGateMemory()[gateIndex])) {
-            memory.setLogicGateMatched(this, true);
-            if (propagationTimer != null) {
-                propagationTimer.matched(memory, valueResolver);
-            } else {
-                propagate(memory, valueResolver);
-            }
-        } else if (propagationTimer != null) {
-            propagationTimer.activated(memory, valueResolver);
+            onMatched(memory, valueResolver);
         }
     }
 
@@ -271,7 +284,7 @@ public class LogicGate extends SignalProcessor {
             memory.deactivateSignalAdapter(signalAdapterIndexes[i]);
         }
         if (propagationTimer != null) {
-            propagationTimer.failed(memory, valueResolver);
+            propagationTimer.failed(this, memory, valueResolver);
         }
 
         memory.resetLogicGateMemory(this);
@@ -288,13 +301,13 @@ public class LogicGate extends SignalProcessor {
      * matched within a deadline.  Used to implement {@code within(Duration, step)}.
      */
     public interface PropagationTimer {
-        default void activated(SequenceMemory memory, ValueResolver valueResolver) {}
+        void activated(LogicGate gate, SequenceMemory memory, ValueResolver valueResolver);
 
-        default void matched(SequenceMemory memory, ValueResolver valueResolver) {
-            // no default behaviour: an implementation must propagate, as TimeoutTimer.matched does
-        }
+        boolean holdsMatch();
 
-        default void failed(SequenceMemory memory, ValueResolver valueResolver) {}
+        void matched(LogicGate gate, SequenceMemory memory, ValueResolver valueResolver);
+
+        void failed(LogicGate gate, SequenceMemory memory, ValueResolver valueResolver);
     }
 
     /**
@@ -303,30 +316,29 @@ public class LogicGate extends SignalProcessor {
      * If the deadline fires first, the sequence fails.
      */
     public static class TimeoutTimer implements PropagationTimer {
-        private final LogicGate gate;
-        private final Timer     timer;
+        private final Timer timer;
 
-        public TimeoutTimer(LogicGate gate, Timer timer) {
-            this.gate  = gate;
+        public TimeoutTimer(Timer timer) {
             this.timer = timer;
         }
 
         @Override
-        public void activated(SequenceMemory memory, ValueResolver valueResolver) {
-            Trigger trigger = timer.createTrigger(valueResolver.getTimerService().getCurrentTime(), null, null);
-            LogicGateTimerJobContext ctx = new LogicGateTimerJobContext(valueResolver, gate, memory);
-            JobHandle jobHandle = valueResolver.getTimerService().scheduleJob(LogicGateJob.getInstance(), ctx, trigger);
-            memory.setJobHandle(gate.getGateIndex(), jobHandle);
+        public void activated(LogicGate gate, SequenceMemory memory, ValueResolver valueResolver) {
+            gate.schedule(timer, TIMEOUT, memory, valueResolver);
         }
 
         @Override
-        public void matched(SequenceMemory memory, ValueResolver valueResolver) {
+        public boolean holdsMatch() {
+            return false;
+        }
+
+        @Override
+        public void matched(LogicGate gate, SequenceMemory memory, ValueResolver valueResolver) {
             memory.cancelJobHandle(gate.getGateIndex(), valueResolver);
-            gate.propagate(memory, valueResolver);
         }
 
         @Override
-        public void failed(SequenceMemory memory, ValueResolver valueResolver) {
+        public void failed(LogicGate gate, SequenceMemory memory, ValueResolver valueResolver) {
             memory.cancelJobHandle(gate.getGateIndex(), valueResolver);
         }
     }
@@ -360,17 +372,23 @@ public class LogicGate extends SignalProcessor {
         private final LogicGate     gate;
         private final SequenceMemory sequenceMemory;
         private final int           stepEpoch;
+        private final int           kind;
 
         public LogicGateTimerJobContext(ValueResolver valueResolver,
-                                        LogicGate gate, SequenceMemory sequenceMemory) {
+                                        LogicGate gate, SequenceMemory sequenceMemory, int kind) {
             this.valueResolver  = valueResolver;
             this.gate           = gate;
             this.sequenceMemory = sequenceMemory;
             this.stepEpoch      = sequenceMemory.getStepEpoch();
+            this.kind           = kind;
         }
 
         public int getStepEpoch() {
             return stepEpoch;
+        }
+
+        public int getKind() {
+            return kind;
         }
 
         @Override
@@ -419,7 +437,11 @@ public class LogicGate extends SignalProcessor {
                 return;
             }
 
-            // Clear the handle first — the job is firing, not being cancelled.
+            // Not the gate's current job: it was cancelled or replaced after it fired, and the slot may hold a newer handle.
+            if (sequenceMemory.getJobHandle(gate.getGateIndex()) != jobCtx.getJobHandle()) {
+                return;
+            }
+
             sequenceMemory.clearJobHandle(gate.getGateIndex());
 
             // Match-monotonicity: if the gate already matched (step advanced), do nothing.

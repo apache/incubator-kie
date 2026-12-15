@@ -266,10 +266,8 @@ public class Sequence implements RuleConditionElement {
 
         private CircularArrayList<Object> data;
 
-        /** Whole-sequence deadline job handle, set by {@link TimeoutController}. */
         private JobHandle jobHandle;
 
-        /** Per-gate timeout job handles, lazily created by {@link LogicGate.TimeoutTimer}. */
         private JobHandle[] jobHandles;
 
         public SequenceMemory(SequencerMemory sequencerMemory, Sequence sequence, CircularArrayList<Object> data,
@@ -436,6 +434,14 @@ public class Sequence implements RuleConditionElement {
             if (jobHandles != null) {
                 jobHandles[gateIndex] = null;
             }
+        }
+
+        public boolean hasJobHandle(int gateIndex) {
+            return jobHandles != null && jobHandles[gateIndex] != null;
+        }
+
+        public JobHandle getJobHandle(int gateIndex) {
+            return jobHandles == null ? null : jobHandles[gateIndex];
         }
 
         @Override
