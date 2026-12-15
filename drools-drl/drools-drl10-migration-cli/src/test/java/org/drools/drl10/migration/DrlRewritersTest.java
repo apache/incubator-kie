@@ -452,6 +452,45 @@ class DrlRewritersTest {
     }
 
     @Test
+    void halfConstraintNextToAndKeepsItsGrouping() {
+        // The legacy parser reads "age > 18 && city == "A" || == "B"" as "age > 18 && (city == "A" || city == "B")"
+        assertRewrite(new HalfConstraintRewriter(),
+                lhs("Person(age > 18 && city == \"A\" || == \"B\")"),
+                lhs("Person(age > 18 && (city == \"A\" || city == \"B\"))"));
+        assertRewrite(new HalfConstraintRewriter(),
+                lhs("Person(city == \"A\" || == \"B\" && age > 18)"),
+                lhs("Person((city == \"A\" || city == \"B\") && age > 18)"));
+        assertRewrite(new HalfConstraintRewriter(),
+                lhs("Person(age > 18 && (city == \"A\" || == \"B\"))"),
+                lhs("Person(age > 18 && (city == \"A\" || city == \"B\"))"));
+        assertRewrite(new HalfConstraintRewriter(),
+                lhs("Person(x == 1 || age > 30 && < 40)"),
+                lhs("Person(x == 1 || age > 30 && age < 40)"));
+    }
+
+    @Test
+    void requiresManualMigrationOfHalfConstraintsThatCannotKeepTheirGrouping() {
+        // "(...)" around "$c : city == ..." would bind $c to the whole expression
+        assertThatThrownBy(() -> new HalfConstraintRewriter().rewrite(lhs("Person(age > 18 && $c : city == \"A\" || == \"B\")")))
+                .isInstanceOf(ManualMigrationRequiredException.class);
+        // The legacy parser reads it as "(countries contains "UK" || countries not contains "US") && active == true"
+        assertThatThrownBy(() -> new HalfConstraintRewriter().rewrite(lhs("Person(countries contains \"UK\" || not contains \"US\" && active == true)")))
+                .isInstanceOf(ManualMigrationRequiredException.class);
+        // The legacy parser reads it as "countries ((contains "UK" && not contains "US") || contains "FR")"
+        assertThatThrownBy(() -> new HalfConstraintRewriter().rewrite(lhs("Person(countries contains \"UK\" && not contains \"US\" || contains \"FR\")")))
+                .isInstanceOf(ManualMigrationRequiredException.class);
+    }
+
+    @Test
+    void halfConstraintWithValueInParentheses() {
+        // The grammar reads "|| contains ("US")" as a call of a method contains(); the legacy parser, as a half constraint
+        assertRewrite(new HalfConstraintRewriter(),
+                lhs("Person(countries contains \"UK\" || contains (\"US\"))"),
+                lhs("Person(countries contains \"UK\" || countries contains (\"US\"))"));
+        assertUnchanged(new HalfConstraintRewriter(), lhs("Person(contains (\"US\"))"));
+    }
+
+    @Test
     void halfConstraintsInParentheses() {
         assertRewrite(new HalfConstraintRewriter(), lhs("Person( age > 10 || (< 5) )"), lhs("Person( age > 10 || (age < 5) )"));
         assertRewrite(new HalfConstraintRewriter(),
@@ -573,6 +612,28 @@ class DrlRewritersTest {
                 package p
                 ruleflow-group "p"
                 """);
+    }
+
+    @Test
+    void droppingAgendaGroupKeepsLineCommentsEnded() {
+        assertRewrite(new AgendaGroupRewriter(),
+                "rule R ruleflow-group \"r\" // note\n    agenda-group \"g\" when\nthen\nend\n",
+                "rule R ruleflow-group \"r\" // note\n when\nthen\nend\n");
+    }
+
+    @Test
+    void reportsLinesOfTheOriginalFile() {
+        assertThatThrownBy(() -> new DrlMigration().rewrite("""
+                rule R
+                    agenda-group "a"
+                    ruleflow-group "b"
+                when
+                    Person( age ((> 30) || (< 5)) )
+                then
+                end
+                """))
+                .isInstanceOf(ManualMigrationRequiredException.class)
+                .hasMessageStartingWith("line 5:");
     }
 
     /**

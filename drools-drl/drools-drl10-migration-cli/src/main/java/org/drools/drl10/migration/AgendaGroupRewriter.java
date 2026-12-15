@@ -76,11 +76,17 @@ public class AgendaGroupRewriter extends BaseDrlRewriter {
 
     /**
      * Deletes the whitespace and commas next to a dropped attribute, going in the given direction until another token or a comment.
+     * Going backwards, a line break is kept: it may end a line comment.
      */
     private static void deleteSeparators(CommonTokenStream tokens, TokenStreamRewriter rewriter, int from, int direction) {
         for (int i = from; i >= 0 && i < tokens.size(); i += direction) {
             Token token = tokens.get(i);
             if (token.getType() != DRL6Lexer.WS && token.getType() != DRL6Lexer.COMMA) {
+                return;
+            }
+            int lineBreak = token.getText().lastIndexOf('\n');
+            if (direction < 0 && lineBreak >= 0) {
+                rewriter.replace(token, token.getText().substring(0, lineBreak + 1));
                 return;
             }
             rewriter.delete(token);

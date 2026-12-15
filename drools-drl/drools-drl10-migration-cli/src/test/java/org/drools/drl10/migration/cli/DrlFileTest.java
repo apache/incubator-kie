@@ -25,12 +25,18 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.util.Set;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class DrlFileTest {
 
@@ -38,6 +44,46 @@ class DrlFileTest {
 
     @TempDir
     Path dir;
+
+    @Test
+    void writeKeepsPermissions() throws IOException {
+        Path file = write("old".getBytes(StandardCharsets.UTF_8));
+        assumeTrue(Files.getFileAttributeView(file, PosixFileAttributeView.class) != null, "POSIX permissions");
+        Set<PosixFilePermission> permissions = PosixFilePermissions.fromString("rwxr-x---");
+        Files.setPosixFilePermissions(file, permissions);
+
+        DrlFile.read(file).write("new");
+
+        assertThat(file).hasContent("new");
+        assertThat(Files.getPosixFilePermissions(file)).isEqualTo(permissions);
+    }
+
+    @Test
+    void writesThroughSymbolicLink() throws IOException {
+        Path file = write("old".getBytes(StandardCharsets.UTF_8));
+        Path link = dir.resolve("link.drl");
+        try {
+            Files.createSymbolicLink(link, file);
+        } catch (UnsupportedOperationException | IOException e) {
+            assumeTrue(false, "symbolic links are not supported: " + e);
+        }
+
+        DrlFile.read(link).write("new");
+
+        assertThat(Files.isSymbolicLink(link)).isTrue();
+        assertThat(file).hasContent("new");
+    }
+
+    @Test
+    void writeLeavesNoTemporaryFile() throws IOException {
+        Path file = write("old".getBytes(StandardCharsets.UTF_8));
+
+        DrlFile.read(file).write("new");
+
+        try (Stream<Path> files = Files.list(dir)) {
+            assertThat(files).containsExactly(file);
+        }
+    }
 
     @Test
     void readsPlainUtf8() throws IOException {

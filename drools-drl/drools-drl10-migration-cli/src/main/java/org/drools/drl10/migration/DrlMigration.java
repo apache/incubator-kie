@@ -21,8 +21,9 @@ package org.drools.drl10.migration;
 import java.util.List;
 
 /**
- * Applies all the DRL10 migrations, in order: agenda-group, half constraints, LHS logical operators,
- * custom operators, LHS operator annotations.
+ * Applies all the DRL10 migrations, in order: half constraints, LHS logical operators, custom operators, LHS operator
+ * annotations, agenda-group. Only the last one can remove line breaks, so the line numbers the others report are the
+ * ones of the input.
  */
 public class DrlMigration implements DrlRewriter {
 
@@ -41,11 +42,11 @@ public class DrlMigration implements DrlRewriter {
 
     public DrlMigration() {
         this(List.of(
-                new AgendaGroupRewriter(),
                 new HalfConstraintRewriter(),
                 new LhsLogicalOperatorRewriter(),
                 new PrefixCustomOperatorRewriter(),
-                new LhsAnnotationRewriter()));
+                new LhsAnnotationRewriter(),
+                new AgendaGroupRewriter()));
     }
 
     DrlMigration(List<DrlRewriter> rewriters) {

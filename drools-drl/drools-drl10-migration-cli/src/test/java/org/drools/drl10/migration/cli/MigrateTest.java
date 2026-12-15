@@ -121,7 +121,8 @@ class MigrateTest {
         Result result = run("migrate", rules.toString(), "--backup-dir", backupDir.toString());
 
         assertThat(result.exitCode).isZero();
-        assertThat(backupDir.resolve(CUSTOMERS)).hasContent(customersBefore);
+        assertThat(findBackups(backupDir, "rules/" + CUSTOMERS)).singleElement()
+                .satisfies(backup -> assertThat(Files.readString(backup)).isEqualTo(customersBefore));
         assertThat(tmp.resolve(".drl10-migration-backups")).doesNotExist();
     }
 
@@ -130,12 +131,16 @@ class MigrateTest {
         String customersBefore = read(CUSTOMERS);
         Path backupDir = tmp.resolve("bk");
         run("migrate", rules.toString(), "--backup-dir", backupDir.toString());
-        Files.writeString(rules.resolve(CUSTOMERS), customersBefore);
+        String otherLegacy = customersBefore.replace("rule \"", "rule \"other ");
+        Files.writeString(rules.resolve(CUSTOMERS), otherLegacy);
 
         Result result = run("migrate", rules.toString(), "--backup-dir", backupDir.toString());
 
         assertThat(result.exitCode).isZero();
-        assertThat(read(CUSTOMERS)).isEqualTo(migrate(customersBefore));
+        assertThat(read(CUSTOMERS)).isEqualTo(migrate(otherLegacy));
+        assertThat(findBackups(backupDir, "rules/" + CUSTOMERS)).map(Files::readString)
+                .as("the second run must keep the backups of the first one")
+                .containsExactlyInAnyOrder(customersBefore, otherLegacy);
     }
 
     @Test
@@ -160,16 +165,16 @@ class MigrateTest {
     }
 
     @Test
-    void refusesBackupThatWouldBeTheFileItself() throws IOException {
+    void backupDirNextToTheFile() throws IOException {
         Path file = rules.resolve(CUSTOMERS);
         String customersBefore = Files.readString(file);
 
         Result result = run("migrate", file.toString(), "--backup-dir", file.getParent().toString());
 
-        assertThat(result.exitCode).isEqualTo(1);
-        assertThat(file).hasContent(customersBefore);
-        assertThat(result.err).contains("Failed: " + file);
-        assertThat(result.out).contains("Changed: 0 file(s)", "Failed: 1 file(s)");
+        assertThat(result.exitCode).isZero();
+        assertThat(file).hasContent(migrate(customersBefore));
+        assertThat(findBackups(file.getParent(), file.getFileName().toString())).singleElement()
+                .satisfies(backup -> assertThat(Files.readString(backup)).isEqualTo(customersBefore));
     }
 
     @Test
@@ -231,8 +236,9 @@ class MigrateTest {
 
         Result result = run("migrate", rules.toString(), "--backup-dir", backupDir.toString());
 
-        assertThat(backupDir.resolve(CUSTOMERS)).hasContent(customersBefore);
-        assertThat(backupDir.resolve("bk")).doesNotExist();
+        assertThat(findBackups(backupDir, "rules/" + CUSTOMERS)).hasSize(2)
+                .allSatisfy(backup -> assertThat(Files.readString(backup)).isEqualTo(customersBefore));
+        assertThat(findBackups(backupDir, "rules/bk")).isEmpty();
         assertThat(result.out).contains("Scanned: 4 file(s)", "Changed: 1 file(s)");
     }
 

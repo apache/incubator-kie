@@ -28,7 +28,11 @@ Command line tool that rewrites legacy DRL syntax into syntax accepted by DRL10.
   also with named and negated operators: `Person(countries not contains "UK" || not contains "US")` →
   `Person(countries not contains "UK" || countries not contains "US")`. A binding is not repeated:
   `Person($age : age > 21 || < 10)` → `Person($age : age > 21 || age < 10)`. In parentheses:
-  `Person(age > 10 || (< 5 && > 1))` → `Person(age > 10 || (age < 5 && age > 1))`.
+  `Person(age > 10 || (< 5 && > 1))` → `Person(age > 10 || (age < 5 && age > 1))`. With a value in parentheses:
+  `Person(countries contains "UK" || contains ("US"))` → `Person(countries contains "UK" || countries contains ("US"))`;
+  custom operators cannot be told apart from method calls there, so `|| supersetOf ($a)` is left as it is.
+  The legacy engine reads a half constraint as one group: next to `&&`, it is put in parentheses to keep that meaning,
+  `Person(age > 18 && city == "A" || == "B")` → `Person(age > 18 && (city == "A" || city == "B"))`.
 - `agenda-group` → `ruleflow-group`. When the rule or its package already sets `ruleflow-group`, which the legacy
   engine lets win, the `agenda-group` is removed instead, with a warning.
 - `&&` / `||` connecting patterns in the LHS, including in `accumulate` and `groupby`, → `and` / `or`:
@@ -59,8 +63,10 @@ A file is not modified, and is reported as skipped, when:
 - it has syntax errors (`Skipped (cannot parse): <file>: <line:column message>`): fix them first, the tool only rewrites DRL it can fully parse;
 - it has legacy syntax that cannot be migrated without risking a change of meaning
   (`Skipped (needs manual migration): <file>: <line:column reason>`): migrate that part by hand, then run the tool again.
-  These are half constraints starting with parentheses, such as `age ((> 30 && < 40) || (> 10 && < 20))`, and negated
-  half constraints following a `&&`, such as `age > 1 && countries contains "UK" || not contains "US"`;
+  These are half constraints whose legacy grouping cannot be kept: starting with parentheses, such as
+  `age ((> 30 && < 40) || (> 10 && < 20))`; with a binding next to `&&`, such as `age > 18 && $c : city == "A" || == "B"`;
+  negated ones mixed with `&&`, such as `age > 1 && countries contains "UK" || not contains "US"` or
+  `countries contains "UK" || not contains "US" && active`;
 - the migration would produce DRL with syntax errors (`Skipped (migration produced invalid DRL): <file>: ...`).
 
 ## Getting the tool
@@ -112,10 +118,11 @@ Requires Java 17 or later.
 
 - `--dry-run`: report the files that would be rewritten, without modifying them
 - `--no-backup`: rewrite files in place without creating backups
-- `--backup-dir <dir>`: store backups under the given directory
+- `--backup-dir <dir>`: store backups under the given directory instead of `.drl10-migration-backups`
 
-By default, the original files are backed up next to the target. For a directory target, the backups keep the
-directory structure:
+By default, the original files are backed up in `.drl10-migration-backups` next to the target. Each run uses a new
+timestamp directory, so earlier backups are never overwritten. For a directory target, the backups keep the directory
+structure:
 
 ```text
 .drl10-migration-backups/<timestamp>/<target-directory-name>/...
@@ -137,13 +144,12 @@ Files that are not valid UTF-8 (for example Shift_JIS) are not modified: they ar
 
 The tool prints one line per rewritten file, then a summary of the scanned, changed, skipped and failed files and of the
 backup location. A file or directory that cannot be read or written is reported as `Failed: <file>: <reason>` and the
-other files are still migrated. So is a file whose backup would be the file itself, as with `--backup-dir` set to the
-directory of the target file; that file is not modified. Warnings, such as dropped annotations, are printed on stderr with the name of the file they are about.
+other files are still migrated; a file that fails while being written is left as it was. Warnings, such as dropped annotations, are printed on stderr with the name of the file they are about.
 
 | Exit status | Meaning |
 | --- | --- |
 | `0` | success |
-| `1` | some files were skipped (not valid UTF-8, syntax errors, or invalid migration result), or failed (could not be read or written) |
+| `1` | some files were skipped (not valid UTF-8, syntax errors, legacy syntax needing manual migration, or invalid migration result), or failed (could not be read or written) |
 | `2` | invalid arguments, the target does not exist or is a file without the `.drl` extension, or the target has no parent directory for the default backups |
 
 ## Build from source

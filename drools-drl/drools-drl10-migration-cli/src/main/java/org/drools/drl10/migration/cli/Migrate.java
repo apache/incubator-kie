@@ -21,6 +21,7 @@ package org.drools.drl10.migration.cli;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.charset.MalformedInputException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -109,16 +110,36 @@ public class Migrate implements Callable<Integer> {
             return 0;
         }
 
-        List<Rewrite> rewrites = new ArrayList<>();
+        // Each file is backed up and written right after it is read, so that an edit made meanwhile is not overwritten
+        Path root = Files.isDirectory(normalizedTarget) ? normalizedTarget : normalizedTarget.getParent();
+        Path backupRoot = null;
         List<Path> skipped = new ArrayList<>();
+        int changed = 0;
         for (Path file : drlFiles) {
             MDC.put(MDC_FILE_KEY, file.toString());
             try {
                 DrlFile drl = DrlFile.read(file);
                 String migrated = migration.rewrite(drl.content());
-                if (!migrated.equals(drl.content())) {
-                    rewrites.add(new Rewrite(drl, migrated));
+                if (migrated.equals(drl.content())) {
+                    continue;
                 }
+                if (dryRun) {
+                    out.println("Would rewrite: " + file);
+                    changed++;
+                    continue;
+                }
+                if (!noBackup) {
+                    if (backupRoot == null) {
+                        backupRoot = createBackupRoot(normalizedBackupDir != null ? normalizedBackupDir : normalizedTarget.getParent().resolve(DEFAULT_BACKUP_DIR_NAME),
+                                                      normalizedTarget);
+                    }
+                    Path backupFile = backupRoot.resolve(root.relativize(file)).normalize();
+                    Files.createDirectories(backupFile.getParent());
+                    Files.copy(file, backupFile, StandardCopyOption.COPY_ATTRIBUTES);
+                }
+                drl.write(migrated);
+                out.println("Rewrote: " + file);
+                changed++;
             } catch (MalformedInputException e) {
                 err.println("Skipped (not valid UTF-8): " + file);
                 skipped.add(file);
@@ -137,42 +158,9 @@ public class Migrate implements Callable<Integer> {
             }
         }
 
-        if (rewrites.isEmpty() && skipped.isEmpty() && failed.isEmpty()) {
+        if (changed == 0 && skipped.isEmpty() && failed.isEmpty()) {
             out.println("Scanned " + drlFiles.size() + " DRL file(s). No changes needed.");
             return 0;
-        }
-
-        Path root = Files.isDirectory(normalizedTarget) ? normalizedTarget : normalizedTarget.getParent();
-        Path backupRoot = null;
-        if (!dryRun && !noBackup && !rewrites.isEmpty()) {
-            backupRoot = normalizedBackupDir != null ? normalizedBackupDir : defaultBackupRoot(normalizedTarget);
-            Files.createDirectories(backupRoot);
-        }
-
-        int changed = 0;
-        for (Rewrite rewrite : rewrites) {
-            Path file = rewrite.drl().path();
-            if (dryRun) {
-                out.println("Would rewrite: " + file);
-                changed++;
-                continue;
-            }
-            try {
-                if (backupRoot != null) {
-                    Path backupFile = backupRoot.resolve(root.relativize(file)).normalize();
-                    Files.createDirectories(backupFile.getParent());
-                    if (Files.exists(backupFile) && Files.isSameFile(file, backupFile)) {
-                        throw new IOException("the backup would be the file itself: " + backupFile);
-                    }
-                    Files.copy(file, backupFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
-                }
-                rewrite.drl().write(rewrite.migrated());
-                out.println("Rewrote: " + file);
-                changed++;
-            } catch (IOException e) {
-                reportFailure(err, file, e);
-                failed.add(file);
-            }
         }
 
         out.println();
@@ -251,14 +239,20 @@ public class Migrate implements Callable<Integer> {
     }
 
     /**
-     * {@code <parent of target>/.drl10-migration-backups/<timestamp>/}, followed by the directory name when the target is a directory.
+     * Creates {@code <base>/<timestamp>/}, new to this run so that no earlier backup is overwritten, and returns it followed
+     * by the directory name when the target is a directory.
      */
-    private static Path defaultBackupRoot(Path target) {
+    private static Path createBackupRoot(Path base, Path target) throws IOException {
         String timestamp = new SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date());
-        Path timestampDir = target.getParent().resolve(DEFAULT_BACKUP_DIR_NAME).resolve(timestamp);
-        return Files.isDirectory(target) ? timestampDir.resolve(target.getFileName()) : timestampDir;
-    }
-
-    private record Rewrite(DrlFile drl, String migrated) {
+        Files.createDirectories(base);
+        for (int i = 0; ; i++) {
+            Path timestampDir = base.resolve(i == 0 ? timestamp : timestamp + "-" + i);
+            try {
+                Files.createDirectory(timestampDir);
+            } catch (FileAlreadyExistsException e) { // another run in the same second
+                continue;
+            }
+            return Files.isDirectory(target) ? timestampDir.resolve(target.getFileName()) : timestampDir;
+        }
     }
 }

@@ -22,11 +22,18 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
+import org.drools.drl.ast.descr.BaseDescr;
+import org.drools.drl.ast.descr.BindingDescr;
+import org.drools.drl.ast.descr.ConstraintConnectiveDescr;
+import org.drools.drl.ast.descr.RelationalExprDescr;
+import org.drools.drl.parser.DrlExprParser;
+import org.drools.drl.parser.DrlExprParserFactory;
 import org.drools.drl.parser.antlr4.DRL10ParserWrapper;
 import org.drools.drl.parser.impl.Operator;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.kie.internal.builder.conf.LanguageLevelOption;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -81,6 +88,58 @@ class Drl10CompatibilityTest {
 
         DRL10ParserWrapper parser = parse(migrated);
         assertThat(parser.hasErrors()).as("%s%n%s", parser.getErrorMessages(), migrated).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "name == \"Mark\" || == \"Mario\"",
+            "age > 18 && city == \"A\" || == \"B\"",
+            "city == \"A\" || == \"B\" && age > 18",
+            "x == 1 || age > 30 && < 40",
+            "age > 30 || < 20 && > 10",
+            "age > 10 || (< 5 && > 1)",
+            "$age : age > 21 || < 10",
+            "countries not contains \"UK\" || not contains \"US\"",
+            "countries contains \"UK\" || not contains \"US\" || contains \"FR\"",
+            "firstName not soundslike \"John\" && not soundslike \"Paul\"",
+            "countries contains \"UK\" || contains (\"US\")",
+            "a == 1 || contains (\"x\")",
+            "a == 1 && contains (\"x\")",
+            "this not before[1, 10] $b || after[1, 10] $c && this after[1, 5] $d" })
+    void migratedConstraintKeepsItsLegacyMeaning(String constraint) {
+        String migrated = new DrlMigration().rewrite("rule R\nwhen\n    Person(" + constraint + ")\nthen\nend\n");
+        String migratedConstraint = migrated.substring(migrated.indexOf("Person(") + "Person(".length(), migrated.lastIndexOf(")\nthen"));
+
+        assertThat(structureOf(migratedConstraint, LanguageLevelOption.DRL10))
+                .as("%s migrated to %s", constraint, migratedConstraint)
+                .isEqualTo(structureOf(constraint, LanguageLevelOption.DRL6));
+    }
+
+    /**
+     * The constraint as the given parser understands it: its connectives and relations, ignoring the spelling.
+     */
+    private static String structureOf(String constraint, LanguageLevelOption languageLevel) {
+        DrlExprParser parser = DrlExprParserFactory.getDrlExprParser(languageLevel);
+        BaseDescr descr = parser.parse(constraint);
+        assertThat(parser.hasErrors()).as("%s: %s", constraint, parser.getErrors()).isFalse();
+        return structureOf(descr);
+    }
+
+    private static String structureOf(BaseDescr descr) {
+        if (descr instanceof ConstraintConnectiveDescr connective) {
+            if (connective.getDescrs().size() == 1) {
+                return structureOf(connective.getDescrs().get(0));
+            }
+            return connective.getConnective().toString() + connective.getDescrs().stream().map(Drl10CompatibilityTest::structureOf).toList();
+        }
+        if (descr instanceof RelationalExprDescr relation) {
+            return "(" + structureOf(relation.getLeft()) + (relation.isNegated() ? " not " : " ") + relation.getOperator() + " "
+                    + structureOf(relation.getRight()) + ")";
+        }
+        if (descr instanceof BindingDescr binding) {
+            return binding.getExpression().replace(" ", "");
+        }
+        return String.valueOf(descr).replace(" ", "");
     }
 
     private static DRL10ParserWrapper parse(String drl) {

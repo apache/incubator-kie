@@ -23,8 +23,12 @@ import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.PosixFileAttributeView;
 import java.util.Arrays;
 
 /**
@@ -58,6 +62,37 @@ public record DrlFile(Path path, String content, boolean hasBom) {
             System.arraycopy(encoded, 0, withBom, UTF8_BOM.length, encoded.length);
             encoded = withBom;
         }
-        Files.write(path, encoded);
+        writeAtomically(path.toRealPath(), encoded); // through a symbolic link, to the file it links to
+    }
+
+    /**
+     * Writes to a temporary file next to the target and moves it over the target, so that a failed write does not leave
+     * the target truncated. The target keeps its permissions; a file that is not writable stays unchanged.
+     */
+    private static void writeAtomically(Path target, byte[] bytes) throws IOException {
+        if (!Files.isWritable(target)) {
+            throw new AccessDeniedException(target.toString());
+        }
+        Path temp;
+        try {
+            temp = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".tmp");
+        } catch (IOException e) { // a directory where no file can be created: write in place
+            Files.write(target, bytes);
+            return;
+        }
+        try {
+            Files.write(temp, bytes);
+            PosixFileAttributeView permissions = Files.getFileAttributeView(target, PosixFileAttributeView.class);
+            if (permissions != null) {
+                Files.setPosixFilePermissions(temp, permissions.readAttributes().permissions());
+            }
+            try {
+                Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temp);
+        }
     }
 }
