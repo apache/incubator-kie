@@ -270,6 +270,20 @@ class DrlRewritersTest {
     }
 
     @Test
+    void preservesSingleQuotedLiterals() {
+        assertUnchanged(new DrlMigration(),
+                """
+                rule R
+                when
+                    Person(name == 'O"Brien' || name == '')
+                then
+                    char sep = '\\n';
+                    boolean b = s.charAt(0) == '\\\\';
+                end
+                """);
+    }
+
+    @Test
     void preservesCrlfLineEndings() {
         String before = """
                 rule R

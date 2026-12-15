@@ -21,16 +21,7 @@ lexer grammar DRLLexer;
 import JavaLexer;
 
 @members {
-    public String normalizeString( String input ) {
-        if( input != null && (input.length() == 2 || input.length() >= 4) ) {
-            input = input.substring( 1, input.length() - 1 );
-            input = input.replaceAll( "\'", "'" );
-            input = input.replaceAll( "\"", "\\\"" );
-            input = "\"" + input + "\"";
-        }
-        return input;
-    }
-
+    // String literals keep their original text: the migration must leave everything it does not rewrite as it is
     public boolean isRhsDrlEnd() {
         return new org.drools.drl10.migration.antlr.LexerHelper(_input).isRhsDrlEnd();
     }
@@ -141,7 +132,7 @@ TIME_INTERVAL
 
 DRL_STRING_LITERAL
     :  ('"' ( DrlEscapeSequence | ~('\\'|'"') )* '"')
-    |  ('\'' ( DrlEscapeSequence | ~('\\'|'\'') )* '\'') { setText( normalizeString( getText() ) ); }
+    |  ('\'' ( DrlEscapeSequence | ~('\\'|'\'') )* '\'')
     ;
 
 DRL_BIG_DECIMAL_LITERAL
@@ -200,7 +191,7 @@ DRL_RHS_END : {isRhsDrlEnd()}? DRL_END -> popMode;
 RHS_STRING_LITERAL
       // cannot reuse DRL_STRING_LITERAL because Actions are ignored in referenced rules
     : ('"' ( DrlEscapeSequence | ~('\\'|'"') )* '"')
-    | ('\'' ( DrlEscapeSequence | ~('\\'|'\'') )* '\'') { setText( normalizeString( getText() ) ); }
+    | ('\'' ( DrlEscapeSequence | ~('\\'|'\'') )* '\'')
     ;
 
 RHS_NAMED_CONSEQUENCE_THEN : DRL_THEN LBRACK IDENTIFIER RBRACK ;
