@@ -20,6 +20,7 @@ package org.drools.base.reteoo.sequencing.signalprocessors;
 
 import org.drools.base.base.ValueResolver;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.LongBiPredicate;
+import org.drools.base.reteoo.sequencing.Sequence.FailureCause;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 import org.drools.base.time.Job;
 import org.drools.base.time.JobContext;
@@ -392,7 +393,7 @@ public class LogicGate extends SignalProcessor {
             // Match-monotonicity: if the gate already matched (step advanced), do nothing.
             if (!sequenceMemory.isLogicGateMatched(gate)) {
                 // Timeout: fail the sequence silently.
-                sequenceMemory.getSequence().fail(sequenceMemory, valueResolver);
+                sequenceMemory.getSequence().fail(sequenceMemory, FailureCause.STEP_TIMEOUT, gate, valueResolver);
             }
         }
     }

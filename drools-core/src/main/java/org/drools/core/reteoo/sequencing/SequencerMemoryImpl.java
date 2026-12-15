@@ -108,10 +108,9 @@ public class SequencerMemoryImpl implements SequencerMemory {
             }
 
             long[] gateMemory    = new long[sequence.getGates().length];
-            long[] counterMemory = new long[0];
 
             sequenceMemory  = new SequenceMemory(this, sequence, newData,
-                                                  new SignalAdapter[signalAdapters], gateMemory, counterMemory);
+                                                  new SignalAdapter[signalAdapters], gateMemory, null);
 
             sequenceMemories[sequence.getSequenceIndex()] = sequenceMemory;
         }

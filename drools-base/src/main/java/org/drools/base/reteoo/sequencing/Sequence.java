@@ -19,7 +19,9 @@
 package org.drools.base.reteoo.sequencing;
 
 import org.drools.base.base.ValueResolver;
+import org.drools.base.reteoo.sequencing.signalprocessors.ConditionalSignalCounter;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
+import org.drools.base.reteoo.sequencing.signalprocessors.SignalProcessor;
 import org.drools.base.reteoo.sequencing.steps.LogicCircuitStep;
 import org.drools.base.reteoo.sequencing.steps.Step;
 import org.drools.base.reteoo.sequencing.steps.Step.StepFactory;
@@ -170,7 +172,7 @@ public class Sequence implements RuleConditionElement {
      * (step == steps.length) without firing the consequence.
      * Called by timeout jobs when a deadline expires before the sequence completes.
      */
-    public void fail(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
+    public void fail(SequenceMemory sequenceMemory, FailureCause cause, SignalProcessor source, ValueResolver valueResolver) {
         sequenceMemory.cancelDeadline(valueResolver);
         int step = sequenceMemory.getStep();
         if (step < steps.length) {
@@ -183,6 +185,8 @@ public class Sequence implements RuleConditionElement {
     public void restart(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
         controller.restart(sequenceMemory, valueResolver);
     }
+
+    public enum FailureCause { DEADLINE, STEP_TIMEOUT, DELAY, COUNTER }
 
     public interface SequenceController {
         default void start(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
@@ -258,6 +262,8 @@ public class Sequence implements RuleConditionElement {
 
         private long counterMatchedMask;
 
+        private final long[] counterMemories;
+
         private CircularArrayList<Object> data;
 
         /** Whole-sequence deadline job handle, set by {@link TimeoutController}. */
@@ -273,6 +279,7 @@ public class Sequence implements RuleConditionElement {
             this.sequence             = sequence;
             this.signalAdapters       = signalAdapters;
             this.gateMemory           = gateMemory;
+            this.counterMemories      = counterMemories;
         }
 
         public Sequence getSequence() {
@@ -301,6 +308,27 @@ public class Sequence implements RuleConditionElement {
 
         public long[] getLogicGateMemory() {
             return gateMemory;
+        }
+
+        public long[] getCounterMemories() {
+            return counterMemories;
+        }
+
+        public boolean isCounterMatched(ConditionalSignalCounter counter) {
+            return (counterMatchedMask & counter.getMatchedBit()) != 0;
+        }
+
+        public void setCounterMatched(ConditionalSignalCounter counter, boolean matched) {
+            if (matched) {
+                counterMatchedMask |= counter.getMatchedBit();
+            } else {
+                counterMatchedMask &= ~counter.getMatchedBit();
+            }
+        }
+
+        public void resetCounterMemory(ConditionalSignalCounter counter) {
+            counterMemories[counter.getCounterIndex()] = 0;
+            counterMatchedMask &= ~counter.getMatchedBit();
         }
 
         // A matched bit is a gate's position in its step, so the next step's gates reuse the bits.
@@ -541,7 +569,7 @@ public class Sequence implements RuleConditionElement {
 
             // Match-monotonicity: if the sequence already completed, do nothing.
             if (sequenceMemory.getStep() < sequenceMemory.getSequence().getSteps().length) {
-                sequenceMemory.getSequence().fail(sequenceMemory, valueResolver);
+                sequenceMemory.getSequence().fail(sequenceMemory, FailureCause.DEADLINE, null, valueResolver);
             }
         }
     }
