@@ -37,16 +37,25 @@ public class DrlMigration implements DrlRewriter {
         }
     };
 
-    private final List<DrlRewriter> rewriters = List.of(
-            new AgendaGroupRewriter(),
-            new HalfConstraintRewriter(),
-            new LhsLogicalOperatorRewriter(),
-            new PrefixCustomOperatorRewriter(),
-            new LhsAnnotationRewriter());
+    private final List<DrlRewriter> rewriters;
+
+    public DrlMigration() {
+        this(List.of(
+                new AgendaGroupRewriter(),
+                new HalfConstraintRewriter(),
+                new LhsLogicalOperatorRewriter(),
+                new PrefixCustomOperatorRewriter(),
+                new LhsAnnotationRewriter()));
+    }
+
+    DrlMigration(List<DrlRewriter> rewriters) {
+        this.rewriters = rewriters;
+    }
 
     /**
      * @throws DrlParseException if {@code drl} has syntax errors, or if the migration would produce DRL with syntax
      *         errors; {@link DrlParseException#isIntroducedByMigration()} tells the two apart
+     * @throws ManualMigrationRequiredException if {@code drl} has legacy syntax that must be migrated by hand
      */
     @Override
     public String rewrite(String drl) {

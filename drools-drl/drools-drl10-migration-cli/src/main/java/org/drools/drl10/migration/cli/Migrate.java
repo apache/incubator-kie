@@ -38,6 +38,7 @@ import java.util.function.BiConsumer;
 
 import org.drools.drl10.migration.DrlMigration;
 import org.drools.drl10.migration.DrlParseException;
+import org.drools.drl10.migration.ManualMigrationRequiredException;
 import org.slf4j.MDC;
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
@@ -88,6 +89,14 @@ public class Migrate implements Callable<Integer> {
             err.println("Target does not exist: " + normalizedTarget);
             return 2;
         }
+        if (Files.isRegularFile(normalizedTarget) && !isDrlFile(normalizedTarget)) {
+            err.println("Not a .drl file: " + normalizedTarget);
+            return 2;
+        }
+        if (!dryRun && !noBackup && backupDir == null && normalizedTarget.getParent() == null) {
+            err.println("No directory to put the backups next to " + normalizedTarget + ": use --backup-dir or --no-backup");
+            return 2;
+        }
 
         Path normalizedBackupDir = backupDir != null ? backupDir.toAbsolutePath().normalize() : null;
         List<Path> failed = new ArrayList<>();
@@ -116,6 +125,9 @@ public class Migrate implements Callable<Integer> {
             } catch (DrlParseException e) {
                 String reason = e.isIntroducedByMigration() ? "migration produced invalid DRL" : "cannot parse";
                 err.println("Skipped (" + reason + "): " + file + ": " + e.getMessage());
+                skipped.add(file);
+            } catch (ManualMigrationRequiredException e) {
+                err.println("Skipped (needs manual migration): " + file + ": " + e.getMessage());
                 skipped.add(file);
             } catch (IOException | RuntimeException e) {
                 reportFailure(err, file, e);
@@ -188,32 +200,46 @@ public class Migrate implements Callable<Integer> {
     }
 
     /**
-     * Finds the .drl files under the target, leaving out the backups of earlier runs.
+     * Finds the .drl files under the target, leaving out the backups of earlier runs. When the target is a symbolic link,
+     * the files are found under the directory it links to, and named through the link.
      */
     private static List<Path> findDrlFiles(Path target, Path backupDir, BiConsumer<Path, IOException> onFailure) throws IOException {
         if (Files.isRegularFile(target)) {
             return isDrlFile(target) ? List.of(target) : List.of();
         }
+        Path start = Files.isSymbolicLink(target) ? target.toRealPath() : target;
         List<Path> drlFiles = new ArrayList<>();
-        Files.walkFileTree(target, new SimpleFileVisitor<>() {
+        Files.walkFileTree(start, new SimpleFileVisitor<>() {
             @Override
             public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
                 boolean isBackup = dir.getFileName() != null && dir.getFileName().toString().equals(DEFAULT_BACKUP_DIR_NAME);
-                return isBackup || dir.equals(backupDir) ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
+                return isBackup || throughTarget(dir).equals(backupDir) ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
             }
 
             @Override
             public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
                 if (attrs.isRegularFile() && isDrlFile(file)) {
-                    drlFiles.add(file);
+                    drlFiles.add(throughTarget(file));
                 }
                 return FileVisitResult.CONTINUE;
             }
 
             @Override
             public FileVisitResult visitFileFailed(Path file, IOException e) {
-                onFailure.accept(file, e);
+                onFailure.accept(throughTarget(file), e);
                 return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult postVisitDirectory(Path dir, IOException e) {
+                if (e != null) { // listing the directory failed part way
+                    onFailure.accept(throughTarget(dir), e);
+                }
+                return FileVisitResult.CONTINUE;
+            }
+
+            private Path throughTarget(Path path) {
+                return target.resolve(start.relativize(path));
             }
         });
         drlFiles.sort(Comparator.naturalOrder());

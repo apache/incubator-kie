@@ -30,15 +30,11 @@ import org.antlr.v4.runtime.tree.ParseTree;
 import org.antlr.v4.runtime.tree.ParseTreeWalker;
 import org.drools.drl10.migration.antlr.DRL6Parser;
 import org.drools.drl10.migration.antlr.DRL6ParserBaseListener;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Token-based half-constraint normalization that scopes changes to LHS (between when/then).
  */
 public class HalfConstraintRewriter extends BaseDrlRewriter {
-
-    private static final Logger LOG = LoggerFactory.getLogger(HalfConstraintRewriter.class);
 
     @Override
     public String rewrite(String drl) {
@@ -60,12 +56,14 @@ public class HalfConstraintRewriter extends BaseDrlRewriter {
 
             @Override
             public void enterRelationalExpression(DRL6Parser.RelationalExpressionContext ctx) {
+                if (startsWithParentheses(ctx)) {
+                    // "age ((age > 30 && age < 40) || ...)" would be a valid call of a method age()
+                    throw manualMigration(ctx, "half constraints starting with parentheses", tokens);
+                }
                 if (isNegatedHalfConstraint(ctx)) {
                     String operand = operandOf(ctx, tokens);
                     if (operand == null) {
-                        LOG.warn("Cannot tell which operand the negated half constraint at line {}, column {} applies to; complete it by hand: {}",
-                                 ctx.getStart().getLine(), ctx.getStart().getCharPositionInLine(), textOf(ctx.getStart(), ctx.getStop(), tokens));
-                        return;
+                        throw manualMigration(ctx, "negated half constraint whose operand cannot be repeated without changing the precedence", tokens);
                     }
                     rewriter.insertBefore(ctx.getStart(), operand + " ");
                 }
@@ -75,7 +73,9 @@ public class HalfConstraintRewriter extends BaseDrlRewriter {
 
     private void rewriteOrRestriction(DRL6Parser.OrRestrictionContext ctx, CommonTokenStream tokens, TokenStreamRewriter rewriter, java.util.Set<ParserRuleContext> processed) {
         List<DRL6Parser.AndRestrictionContext> parts = ctx.andRestriction();
-        if (parts == null || parts.size() < 2) {
+        // In parentheses, as in "age > 10 || (< 5 && > 1)", every restriction is a half constraint
+        boolean inParentheses = ctx.getParent() instanceof DRL6Parser.SingleRestrictionContext;
+        if (parts == null || (parts.size() < 2 && !inParentheses)) {
             return; // half-constraint exists in the multiple children case only
         }
         DRL6Parser.AndRestrictionContext anchor = parts.get(0); // the first part is a full constraint
@@ -84,7 +84,7 @@ public class HalfConstraintRewriter extends BaseDrlRewriter {
             return;
         }
 
-        for (int i = 1; i < parts.size(); i++) { // skip the first part which is not half-constraint
+        for (int i = inParentheses ? 0 : 1; i < parts.size(); i++) { // skip the first part which is not half-constraint
             for (DRL6Parser.SingleRestrictionContext target : parts.get(i).singleRestriction()) {
                 rewriteHalfConstraints(target, leftOperand, tokens, rewriter, processed);
             }
@@ -119,6 +119,15 @@ public class HalfConstraintRewriter extends BaseDrlRewriter {
 
     private static String textOf(Token start, Token stop, CommonTokenStream tokens) {
         return tokens.getTokenSource().getInputStream().getText(Interval.of(start.getStartIndex(), stop.getStopIndex()));
+    }
+
+    private static boolean startsWithParentheses(DRL6Parser.RelationalExpressionContext rel) {
+        return !rel.orRestriction().isEmpty() && rel.orRestriction(0).andRestriction(0).singleRestriction(0).op == null;
+    }
+
+    private static ManualMigrationRequiredException manualMigration(ParserRuleContext ctx, String reason, CommonTokenStream tokens) {
+        return new ManualMigrationRequiredException("line " + ctx.getStart().getLine() + ":" + ctx.getStart().getCharPositionInLine()
+                + " " + reason + ": " + textOf(ctx.getStart(), ctx.getStop(), tokens));
     }
 
     /**

@@ -18,6 +18,8 @@
  */
 package org.drools.drl10.migration;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -325,14 +327,18 @@ class DrlRewritersTest {
 
     @Test
     void rejectsMigrationThatProducesInvalidDrl() {
-        assertThatThrownBy(() -> new DrlMigration().rewrite("""
-                rule R
-                when
-                    Person( age ((> 30 && < 40) || (> 10 && < 20)), hair == "red" || == "blue" )
-                then
-                end
-                """))
+        DrlMigration migration = new DrlMigration(List.of(drl -> drl.replace("Person()", "Person(")));
+
+        assertThatThrownBy(() -> migration.rewrite(lhs("Person()")))
                 .isInstanceOfSatisfying(DrlParseException.class, e -> assertThat(e.isIntroducedByMigration()).isTrue());
+    }
+
+    @Test
+    void requiresManualMigrationOfHalfConstraintsStartingWithParentheses() {
+        // Completing them would give "age ((age > 30 && ...))", a valid call of a method age() with another meaning
+        assertThatThrownBy(() -> new DrlMigration().rewrite(lhs("Person( age ((> 30 && < 40) || (> 10 && < 20)), hair == \"red\" || == \"blue\" )")))
+                .isInstanceOf(ManualMigrationRequiredException.class)
+                .hasMessageStartingWith("line 3:");
     }
 
     @Test
@@ -446,6 +452,14 @@ class DrlRewritersTest {
     }
 
     @Test
+    void halfConstraintsInParentheses() {
+        assertRewrite(new HalfConstraintRewriter(), lhs("Person( age > 10 || (< 5) )"), lhs("Person( age > 10 || (age < 5) )"));
+        assertRewrite(new HalfConstraintRewriter(),
+                lhs("Person( age > 10 || (< 5 && > 1) || (== 7) )"),
+                lhs("Person( age > 10 || (age < 5 && age > 1) || (age == 7) )"));
+    }
+
+    @Test
     void negatedHalfConstraints() {
         // The grammar reads "|| not contains x" as a constraint on a field named "not": the operand comes from the previous constraint
         assertRewrite(new HalfConstraintRewriter(),
@@ -460,9 +474,16 @@ class DrlRewritersTest {
     }
 
     @Test
-    void negatedHalfConstraintWhoseOperandIsAmbiguousIsLeftAlone() {
+    void requiresManualMigrationOfNegatedHalfConstraintWithAmbiguousOperand() {
         // The legacy parser applies "|| not contains" to countries only: repeating the operand would change the precedence
-        assertUnchanged(new HalfConstraintRewriter(), lhs("Person(age > 1 && countries contains \"UK\" || not contains \"US\")"));
+        assertThatThrownBy(() -> new HalfConstraintRewriter().rewrite(lhs("Person(age > 1 && countries contains \"UK\" || not contains \"US\")")))
+                .isInstanceOf(ManualMigrationRequiredException.class)
+                .hasMessageStartingWith("line 3:");
+    }
+
+    @Test
+    void annotationRemovalKeepsTokensApart() {
+        assertRewrite(new LhsAnnotationRewriter(), lhs("( Double() or@Annot String() )"), lhs("( Double() or String() )"));
     }
 
     @Test
@@ -493,6 +514,65 @@ class DrlRewritersTest {
     void prefixesCustomOperatorThatDiffersFromBuiltInOnlyByCase() {
         assertRewrite(new PrefixCustomOperatorRewriter(), lhs("Person(name Contains \"x\")"), lhs("Person(name ##Contains \"x\")"));
         assertRewrite(new PrefixCustomOperatorRewriter(), lhs("Person(name not Contains \"x\")"), lhs("Person(name not ##Contains \"x\")"));
+    }
+
+    @Test
+    void dropsAgendaGroupOverriddenByRuleflowGroup() {
+        // The legacy engine ignores agenda-group when ruleflow-group is set: renaming it would move the rule to another group
+        assertRewrite(new AgendaGroupRewriter(),
+                "rule R ruleflow-group \"b\" agenda-group \"a\"\nwhen\nthen\nend\n",
+                "rule R ruleflow-group \"b\"\nwhen\nthen\nend\n");
+        assertRewrite(new AgendaGroupRewriter(),
+                "rule R ruleflow-group \"b\", agenda-group \"a\"\nwhen\nthen\nend\n",
+                "rule R ruleflow-group \"b\"\nwhen\nthen\nend\n");
+        assertRewrite(new AgendaGroupRewriter(),
+                """
+                rule R
+                    agenda-group "a" // legacy
+                    ruleflow-group "b"
+                when
+                then
+                end
+                """,
+                """
+                rule R
+                    // legacy
+                    ruleflow-group "b"
+                when
+                then
+                end
+                """);
+    }
+
+    @Test
+    void dropsAgendaGroupOverriddenByPackageRuleflowGroup() {
+        assertRewrite(new AgendaGroupRewriter(),
+                """
+                package p
+                ruleflow-group "p"
+                rule R agenda-group "a"
+                when
+                then
+                end
+                """,
+                """
+                package p
+                ruleflow-group "p"
+                rule R
+                when
+                then
+                end
+                """);
+        assertRewrite(new AgendaGroupRewriter(),
+                """
+                package p
+                agenda-group "a"
+                ruleflow-group "p"
+                """,
+                """
+                package p
+                ruleflow-group "p"
+                """);
     }
 
     /**

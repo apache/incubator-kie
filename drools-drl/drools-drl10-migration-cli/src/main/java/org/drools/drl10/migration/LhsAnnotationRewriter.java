@@ -66,7 +66,10 @@ public class LhsAnnotationRewriter extends BaseDrlRewriter {
                         annotation.getStart().getLine(),
                         annotation.getStart().getCharPositionInLine(),
                         annotation.getText());
-                rewriter.delete(tokens.get(startIdx), tokens.get(endIdx));
+                boolean touchesBefore = startIdx > 0 && tokens.get(startIdx - 1).getType() != DRL6Lexer.WS;
+                boolean touchesAfter = endIdx + 1 < tokens.size() && tokens.get(endIdx + 1).getType() != DRL6Lexer.WS;
+                // keep "or@Annot String()" from becoming "orString()"
+                rewriter.replace(tokens.get(startIdx), tokens.get(endIdx), touchesBefore && touchesAfter ? " " : "");
             }
         }
     }

@@ -193,6 +193,25 @@ class MigrateTest {
     }
 
     @Test
+    void migratesDirectoryThroughSymbolicLink() throws IOException {
+        Path link = tmp.resolve("rules-link");
+        try {
+            Files.createSymbolicLink(link, rules);
+        } catch (UnsupportedOperationException | IOException e) {
+            assumeTrue(false, "symbolic links are not supported: " + e);
+        }
+        String customersBefore = read(CUSTOMERS);
+
+        Result result = run("migrate", link.toString());
+
+        assertThat(result.exitCode).isZero();
+        assertThat(read(CUSTOMERS)).isEqualTo(migrate(customersBefore));
+        assertThat(result.out).contains("Rewrote: " + link.resolve(CUSTOMERS));
+        assertThat(findBackups(tmp.resolve(".drl10-migration-backups"), "rules-link/" + CUSTOMERS)).singleElement()
+                .satisfies(backup -> assertThat(Files.readString(backup)).isEqualTo(customersBefore));
+    }
+
+    @Test
     void doesNotMigrateDefaultBackups() throws IOException {
         String customersBefore = read(CUSTOMERS);
         run("migrate", rules.toString());
@@ -303,7 +322,7 @@ class MigrateTest {
     }
 
     @Test
-    void skipsFileWhoseMigrationWouldBeInvalid() throws IOException {
+    void skipsFileThatNeedsManualMigration() throws IOException {
         String drl = "rule R\nwhen\n    Person( age ((> 30 && < 40) || (> 10 && < 20)) )\nthen\nend\n";
         Path file = Files.writeString(rules.resolve("nested.drl"), drl);
 
@@ -311,7 +330,7 @@ class MigrateTest {
 
         assertThat(result.exitCode).isEqualTo(1);
         assertThat(file).hasContent(drl);
-        assertThat(result.err).contains("Skipped (migration produced invalid DRL): " + file + ": line ");
+        assertThat(result.err).contains("Skipped (needs manual migration): " + file + ": line 3:");
     }
 
     @Test
@@ -348,6 +367,16 @@ class MigrateTest {
 
         assertThat(result.exitCode).isEqualTo(2);
         assertThat(result.err).contains("Target does not exist: ");
+    }
+
+    @Test
+    void fileTargetWithoutDrlExtensionIsError() throws IOException {
+        Path file = Files.writeString(rules.resolve("legacy.rule"), read(CUSTOMERS));
+
+        Result result = run("migrate", file.toString());
+
+        assertThat(result.exitCode).isEqualTo(2);
+        assertThat(result.err).contains("Not a .drl file: " + file);
     }
 
     private record Result(int exitCode, String out, String err) {

@@ -18,17 +18,26 @@
  */
 package org.drools.drl10.migration;
 
+import java.util.List;
+
 import org.antlr.v4.runtime.CommonTokenStream;
 import org.antlr.v4.runtime.Token;
 import org.antlr.v4.runtime.TokenStreamRewriter;
 import org.antlr.v4.runtime.tree.ParseTreeWalker;
+import org.drools.drl10.migration.antlr.DRL6Lexer;
 import org.drools.drl10.migration.antlr.DRL6Parser;
 import org.drools.drl10.migration.antlr.DRL6ParserBaseListener;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
- * Token-based agenda-group to ruleflow-group rewrite between rule header and when.
+ * Token-based agenda-group to ruleflow-group rewrite between rule header and when. The legacy engine ignores agenda-group
+ * when the rule, or its package, sets ruleflow-group: that agenda-group is dropped rather than renamed, which would move
+ * the rule to another group.
  */
 public class AgendaGroupRewriter extends BaseDrlRewriter {
+
+    private static final Logger LOG = LoggerFactory.getLogger(AgendaGroupRewriter.class);
 
     @Override
     public String rewrite(String drl) {
@@ -36,18 +45,53 @@ public class AgendaGroupRewriter extends BaseDrlRewriter {
     }
 
     private void process(DRL6Parser parser, DRL6Parser.CompilationUnitContext cu, CommonTokenStream tokens, TokenStreamRewriter rewriter) {
+        boolean packageSetsRuleflowGroup = cu.drlStatementdef().stream()
+                .anyMatch(statement -> statement.attributes() != null && setsRuleflowGroup(statement.attributes()));
         ParseTreeWalker.DEFAULT.walk(new DRL6ParserBaseListener() {
             @Override
             public void enterAttributes(DRL6Parser.AttributesContext ctx) {
-                int start = ctx.getStart().getTokenIndex();
-                int end = ctx.getStop().getTokenIndex();
-                for (int i = start; i <= end; i++) {
-                    Token token = tokens.get(i);
-                    if (token.getType() == DRL6Parser.DRL_AGENDA_GROUP) {
-                        rewriter.replace(token, "ruleflow-group");
+                boolean ruleflowGroupSet = packageSetsRuleflowGroup || setsRuleflowGroup(ctx);
+                List<DRL6Parser.AttributeContext> attributes = ctx.attribute();
+                for (int i = 0; i < attributes.size(); i++) {
+                    DRL6Parser.AttributeContext attribute = attributes.get(i);
+                    if (!isAgendaGroup(attribute)) {
+                        continue;
+                    }
+                    if (!ruleflowGroupSet) {
+                        rewriter.replace(attribute.getStart(), "ruleflow-group");
+                        continue;
+                    }
+                    LOG.warn("Dropping agenda-group {} at line {}, column {}: ruleflow-group takes precedence over it",
+                             attribute.getStop().getText(), attribute.getStart().getLine(), attribute.getStart().getCharPositionInLine());
+                    rewriter.delete(attribute.getStart(), attribute.getStop());
+                    if (i + 1 < attributes.size()) {
+                        deleteSeparators(tokens, rewriter, attribute.getStop().getTokenIndex() + 1, 1);
+                    } else {
+                        deleteSeparators(tokens, rewriter, attribute.getStart().getTokenIndex() - 1, -1);
                     }
                 }
             }
         }, cu);
+    }
+
+    /**
+     * Deletes the whitespace and commas next to a dropped attribute, going in the given direction until another token or a comment.
+     */
+    private static void deleteSeparators(CommonTokenStream tokens, TokenStreamRewriter rewriter, int from, int direction) {
+        for (int i = from; i >= 0 && i < tokens.size(); i += direction) {
+            Token token = tokens.get(i);
+            if (token.getType() != DRL6Lexer.WS && token.getType() != DRL6Lexer.COMMA) {
+                return;
+            }
+            rewriter.delete(token);
+        }
+    }
+
+    private static boolean setsRuleflowGroup(DRL6Parser.AttributesContext attributes) {
+        return attributes.attribute().stream().anyMatch(attribute -> attribute.getStart().getType() == DRL6Parser.DRL_RULEFLOW_GROUP);
+    }
+
+    private static boolean isAgendaGroup(DRL6Parser.AttributeContext attribute) {
+        return attribute.getStart().getType() == DRL6Parser.DRL_AGENDA_GROUP;
     }
 }
