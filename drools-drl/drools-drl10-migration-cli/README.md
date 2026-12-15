@@ -24,9 +24,15 @@ Command line tool that rewrites legacy DRL syntax into syntax accepted by DRL10.
 ## What it rewrites
 
 - custom operators without the `##` prefix: `Person(addresses supersetOf $alice.addresses)` → `Person(addresses ##supersetOf $alice.addresses)`
-- half constraints: `Person(name == "Mark" || == "Mario")` → `Person(name == "Mark" || name == "Mario")`
+- half constraints: `Person(name == "Mark" || == "Mario")` → `Person(name == "Mark" || name == "Mario")`,
+  also with named and negated operators: `Person(countries not contains "UK" || not contains "US")` →
+  `Person(countries not contains "UK" || countries not contains "US")`. A binding is not repeated:
+  `Person($age : age > 21 || < 10)` → `Person($age : age > 21 || age < 10)`.
+  A negated half constraint following a `&&`, such as `Person(age > 1 && countries contains "UK" || not contains "US")`,
+  is left as it is, with a warning: the operand cannot be repeated without changing the precedence, so complete it by hand.
 - `agenda-group` → `ruleflow-group`
-- `&&` / `||` connecting patterns in the LHS → `and` / `or`: `(Person() && Pet())` → `(Person() and Pet())`.
+- `&&` / `||` connecting patterns in the LHS, including in `accumulate` and `groupby`, → `and` / `or`:
+  `(Person() && Pet())` → `(Person() and Pet())`.
   `&&` / `||` inside constraints, such as `Person(age > 18 && age < 30)`, are left as they are.
 - annotations between LHS logical operators and the following pattern are removed, with a warning:
 
@@ -125,13 +131,14 @@ Files that are not valid UTF-8 (for example Shift_JIS) are not modified: they ar
 ### Output and exit status
 
 The tool prints one line per rewritten file, then a summary of the scanned, changed, skipped and failed files and of the
-backup location. A file that cannot be read or written is reported as `Failed: <file>: <reason>` and the other files are
-still migrated. Warnings, such as dropped annotations, are printed on stderr with the name of the file they are about.
+backup location. A file or directory that cannot be read or written is reported as `Failed: <file>: <reason>` and the
+other files are still migrated. So is a file whose backup would be the file itself, as with `--backup-dir` set to the
+directory of the target file; that file is not modified. Warnings, such as dropped annotations, are printed on stderr with the name of the file they are about.
 
 | Exit status | Meaning |
 | --- | --- |
 | `0` | success |
-| `1` | some files were skipped (not valid UTF-8, syntax errors, or invalid migration result), or could not be read or written |
+| `1` | some files were skipped (not valid UTF-8, syntax errors, or invalid migration result), or failed (could not be read or written) |
 | `2` | invalid arguments, or the target does not exist |
 
 ## Build from source

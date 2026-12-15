@@ -18,8 +18,13 @@
  */
 package org.drools.drl10.migration;
 
+import java.util.List;
+
+import org.antlr.v4.runtime.CharStream;
 import org.antlr.v4.runtime.CommonTokenStream;
+import org.antlr.v4.runtime.Token;
 import org.antlr.v4.runtime.TokenStreamRewriter;
+import org.antlr.v4.runtime.misc.Interval;
 import org.antlr.v4.runtime.tree.ParseTreeWalker;
 import org.antlr.v4.runtime.tree.TerminalNode;
 import org.drools.drl10.migration.antlr.DRL6Parser;
@@ -39,21 +44,39 @@ public class LhsLogicalOperatorRewriter extends BaseDrlRewriter {
         ParseTreeWalker.DEFAULT.walk(new DRL6ParserBaseListener() {
             @Override
             public void enterLhsOr(DRL6Parser.LhsOrContext ctx) {
-                for (TerminalNode or : ctx.OR()) {
-                    if ("||".equals(or.getText())) {
-                        rewriter.replace(or.getSymbol(), "or");
-                    }
-                }
+                replaceAll(ctx.OR(), "||", "or", rewriter);
             }
 
             @Override
             public void enterLhsAnd(DRL6Parser.LhsAndContext ctx) {
-                for (TerminalNode and : ctx.AND()) {
-                    if ("&&".equals(and.getText())) {
-                        rewriter.replace(and.getSymbol(), "and");
-                    }
-                }
+                replaceAll(ctx.AND(), "&&", "and", rewriter);
+            }
+
+            @Override
+            public void enterLhsAndDef(DRL6Parser.LhsAndDefContext ctx) { // the patterns of accumulate and groupby
+                replaceAll(ctx.AND(), "&&", "and", rewriter);
             }
         }, cu);
+    }
+
+    private static void replaceAll(List<TerminalNode> operators, String legacy, String keyword, TokenStreamRewriter rewriter) {
+        for (TerminalNode operator : operators) {
+            Token token = operator.getSymbol();
+            if (legacy.equals(token.getText())) {
+                rewriter.replace(token, separated(token, keyword));
+            }
+        }
+    }
+
+    /**
+     * Pads the keyword with a space on each side that touches another token, so that {@code A()||B()} does not become {@code A()orB()}.
+     */
+    private static String separated(Token token, String keyword) {
+        CharStream input = token.getInputStream();
+        int before = token.getStartIndex() - 1;
+        int after = token.getStopIndex() + 1;
+        boolean spaceBefore = before >= 0 && !Character.isWhitespace(input.getText(Interval.of(before, before)).charAt(0));
+        boolean spaceAfter = after < input.size() && !Character.isWhitespace(input.getText(Interval.of(after, after)).charAt(0));
+        return (spaceBefore ? " " : "") + keyword + (spaceAfter ? " " : "");
     }
 }

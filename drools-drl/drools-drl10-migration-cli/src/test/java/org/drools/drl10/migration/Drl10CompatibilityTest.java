@@ -66,6 +66,23 @@ class Drl10CompatibilityTest {
         assertThat(parser.hasErrors()).as("the sample must contain syntax that needs migration").isTrue();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "Person()||Pet()",
+            "accumulate(FactA() && FactB(); $n : count(1))",
+            "Person($age : age > 21 || < 10)",
+            "Person(age > 30 || < 20 && > 10)",
+            "Person(countries not contains \"UK\" || not contains \"US\")",
+            "Person(routingValue str[startsWith] \"R1\" || str[startsWith] \"R2\")",
+            "Person(addresses supersetOf $a || supersetOf $b)" })
+    void migratedLhsIsAcceptedByDrl10Parser(String lhs) {
+        // Not all of these legacy forms are rejected by DRL10: some, like the accumulate one, parse silently as something else
+        String migrated = new DrlMigration().rewrite("rule R\nwhen\n    " + lhs + "\nthen\nend\n");
+
+        DRL10ParserWrapper parser = parse(migrated);
+        assertThat(parser.hasErrors()).as("%s%n%s", parser.getErrorMessages(), migrated).isFalse();
+    }
+
     private static DRL10ParserWrapper parse(String drl) {
         DRL10ParserWrapper parser = new DRL10ParserWrapper(null);
         parser.parse(drl);

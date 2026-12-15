@@ -18,16 +18,15 @@
  */
 package org.drools.drl10.migration;
 
-import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Set;
 
 import org.antlr.v4.runtime.CommonTokenStream;
 import org.antlr.v4.runtime.ParserRuleContext;
 import org.antlr.v4.runtime.Token;
 import org.antlr.v4.runtime.TokenStreamRewriter;
 import org.antlr.v4.runtime.misc.Interval;
+import org.antlr.v4.runtime.tree.ParseTree;
 import org.antlr.v4.runtime.tree.ParseTreeWalker;
 import org.drools.drl10.migration.antlr.DRL6Parser;
 import org.drools.drl10.migration.antlr.DRL6ParserBaseListener;
@@ -40,8 +39,6 @@ import org.slf4j.LoggerFactory;
 public class HalfConstraintRewriter extends BaseDrlRewriter {
 
     private static final Logger LOG = LoggerFactory.getLogger(HalfConstraintRewriter.class);
-
-    private static final Set<String> RELATIONAL = new HashSet<>(List.of("==", "!=", "<=", ">=", "<", ">"));
 
     @Override
     public String rewrite(String drl) {
@@ -60,6 +57,19 @@ public class HalfConstraintRewriter extends BaseDrlRewriter {
             public void enterAndRestriction(DRL6Parser.AndRestrictionContext ctx) {
                 rewriteAndRestriction(ctx, tokens, rewriter, processed);
             }
+
+            @Override
+            public void enterRelationalExpression(DRL6Parser.RelationalExpressionContext ctx) {
+                if (isNegatedHalfConstraint(ctx)) {
+                    String operand = operandOf(ctx, tokens);
+                    if (operand == null) {
+                        LOG.warn("Cannot tell which operand the negated half constraint at line {}, column {} applies to; complete it by hand: {}",
+                                 ctx.getStart().getLine(), ctx.getStart().getCharPositionInLine(), textOf(ctx.getStart(), ctx.getStop(), tokens));
+                        return;
+                    }
+                    rewriter.insertBefore(ctx.getStart(), operand + " ");
+                }
+            }
         }, cu);
     }
 
@@ -75,13 +85,9 @@ public class HalfConstraintRewriter extends BaseDrlRewriter {
         }
 
         for (int i = 1; i < parts.size(); i++) { // skip the first part which is not half-constraint
-            DRL6Parser.AndRestrictionContext target = parts.get(i);
-            if (target.singleRestriction().size() > 1) {
-                LOG.warn("Warning: half constraint has multiple singleRestriction elements at line {}, column {}  Text: {}",
-                         target.getStart().getLine(), target.getStart().getCharPositionInLine(), textOf(target, tokens));
-                continue;
+            for (DRL6Parser.SingleRestrictionContext target : parts.get(i).singleRestriction()) {
+                rewriteHalfConstraints(target, leftOperand, tokens, rewriter, processed);
             }
-            rewriteHalfConstraints(target.singleRestriction(0), leftOperand, tokens, rewriter, processed);
         }
     }
 
@@ -105,16 +111,90 @@ public class HalfConstraintRewriter extends BaseDrlRewriter {
         if (processed.contains(halfConstraint)) {
             return;
         }
-        Token first = firstDefault(halfConstraint, tokens);
-        if (first != null && isRelational(first.getText())) {
-            rewriter.insertBefore(first, leftOperand + " ");
+        if (halfConstraint.op != null) { // not a parenthesized group of restrictions
+            rewriter.insertBefore(halfConstraint.getStart(), leftOperand + " ");
             processed.add(halfConstraint);
         }
     }
 
-    private static String textOf(ParserRuleContext ctx, CommonTokenStream tokens) {
-        return tokens.getTokenSource().getInputStream()
-                .getText(Interval.of(ctx.getStart().getStartIndex(), ctx.getStop().getStopIndex()));
+    private static String textOf(Token start, Token stop, CommonTokenStream tokens) {
+        return tokens.getTokenSource().getInputStream().getText(Interval.of(start.getStartIndex(), stop.getStopIndex()));
+    }
+
+    /**
+     * The grammar reads {@code countries not contains "UK" || not contains "US"} as two constraints, the second one on a field
+     * named {@code not}. No real field is named so: it is a negated half constraint.
+     */
+    private static boolean isNegatedHalfConstraint(DRL6Parser.RelationalExpressionContext rel) {
+        return rel.left != null && rel.left.getStart() == rel.left.getStop() && "not".equals(rel.left.getText()) && !rel.orRestriction().isEmpty();
+    }
+
+    /**
+     * The left operand, without its binding, that the restrictions of the relational expression apply to; for a negated half
+     * constraint, the one of the previous constraint. Null when that is not a plain constraint.
+     */
+    private static String operandOf(DRL6Parser.RelationalExpressionContext rel, CommonTokenStream tokens) {
+        if (rel.left == null) {
+            return null;
+        }
+        if (!isNegatedHalfConstraint(rel)) {
+            return textOf(withoutBinding(rel.left), rel.left.getStop(), tokens).trim();
+        }
+        DRL6Parser.RelationalExpressionContext previous = previousConstraint(rel);
+        return previous != null ? operandOf(previous, tokens) : null;
+    }
+
+    /**
+     * The constraint before the {@code ||} or {@code &&} that the expression starts the right side of, if that is a plain one:
+     * when it holds a {@code &&} itself, as in {@code a > 1 && b == 2 || not contains x}, repeating its operand would not keep
+     * the legacy precedence.
+     */
+    private static DRL6Parser.RelationalExpressionContext previousConstraint(ParserRuleContext expression) {
+        ParserRuleContext cursor = expression;
+        while (cursor.getParent() != null) {
+            ParserRuleContext parent = cursor.getParent();
+            int index = parent.children.indexOf(cursor);
+            if (index == 0) {
+                cursor = parent;
+                continue;
+            }
+            if (!(parent instanceof DRL6Parser.ConditionalOrExpressionContext || parent instanceof DRL6Parser.ConditionalAndExpressionContext)) {
+                return null;
+            }
+            for (int i = index - 1; i >= 0; i--) {
+                if (parent.getChild(i) instanceof ParserRuleContext previous && !(previous instanceof DRL6Parser.FullAnnotationContext)) {
+                    return leftmostConstraint(previous);
+                }
+            }
+            return null;
+        }
+        return null;
+    }
+
+    private static DRL6Parser.RelationalExpressionContext leftmostConstraint(ParserRuleContext expression) {
+        ParserRuleContext cursor = expression;
+        while (!(cursor instanceof DRL6Parser.RelationalExpressionContext)) {
+            boolean single = cursor.getChildCount() == 1 || cursor instanceof DRL6Parser.EqualityExpressionContext;
+            if (!single || !(cursor.getChild(0) instanceof ParserRuleContext child)) {
+                return null;
+            }
+            cursor = child;
+        }
+        return (DRL6Parser.RelationalExpressionContext) cursor;
+    }
+
+    /**
+     * The first token of the operand after its binding, if any: {@code age} in {@code $age : age}, so that the repeated operand does not declare it again.
+     */
+    private static Token withoutBinding(ParserRuleContext operand) {
+        ParseTree cursor = operand;
+        while (cursor instanceof ParserRuleContext ctx && !(ctx instanceof DRL6Parser.UnaryExpressionNotPlusMinusContext) && ctx.getChildCount() > 0) {
+            cursor = ctx.getChild(0);
+        }
+        if (cursor instanceof DRL6Parser.UnaryExpressionNotPlusMinusContext unary && unary.var != null) {
+            return (unary.left1 != null ? unary.left1 : unary.left2).getStart();
+        }
+        return operand.getStart();
     }
 
     private static String getLeftOperandFromParent(ParserRuleContext ctx, CommonTokenStream tokens) {
@@ -123,29 +203,10 @@ public class HalfConstraintRewriter extends BaseDrlRewriter {
         while (cursor != null) {
             if (cursor instanceof DRL6Parser.RelationalExpressionContext) {
                 DRL6Parser.RelationalExpressionContext rel = (DRL6Parser.RelationalExpressionContext) cursor;
-                if (rel.left != null) {
-                    return textOf(rel.left, tokens).trim();
-                }
-                break;
+                return operandOf(rel, tokens);
             }
             cursor = cursor.getParent();
         }
         return null;
-    }
-
-    private static Token firstDefault(ParserRuleContext ctx, CommonTokenStream tokens) {
-        int start = ctx.getStart().getTokenIndex();
-        int end = ctx.getStop().getTokenIndex();
-        for (int i = start; i <= end; i++) {
-            Token t = tokens.get(i);
-            if (t.getChannel() == Token.DEFAULT_CHANNEL) {
-                return t;
-            }
-        }
-        return null;
-    }
-
-    private static boolean isRelational(String text) {
-        return RELATIONAL.contains(text);
     }
 }

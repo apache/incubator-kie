@@ -18,10 +18,6 @@
  */
 package org.drools.drl10.migration;
 
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-
 import org.antlr.v4.runtime.CommonTokenStream;
 import org.antlr.v4.runtime.ParserRuleContext;
 import org.antlr.v4.runtime.Token;
@@ -31,16 +27,10 @@ import org.drools.drl10.migration.antlr.DRL6Parser;
 import org.drools.drl10.migration.antlr.DRL6ParserBaseListener;
 
 /**
- * Token-based custom operator prefixing (`##`) scoped to LHS.
+ * Token-based custom operator prefixing (`##`) scoped to LHS. The built-in operators are tokens of their own,
+ * so an operator written as an identifier is a custom one.
  */
 public class PrefixCustomOperatorRewriter extends BaseDrlRewriter {
-
-    private static final Set<String> BUILT_INS = new HashSet<>(List.of(
-            "contains", "excludes", "matches", "memberof", "soundslike", "str",
-            "after", "before", "coincides", "during", "finishedby", "finishes",
-            "includes", "meets", "metby", "overlappedby", "overlaps", "startedby", "starts",
-            "and", "or", "&&", "||"
-    ));
 
     @Override
     public String rewrite(String drl) {
@@ -58,10 +48,6 @@ public class PrefixCustomOperatorRewriter extends BaseDrlRewriter {
                 if (ctx.prefix != null) { // already has ## prefix
                     return;
                 }
-                String text = id.getText();
-                if (BUILT_INS.contains(text.toLowerCase())) {
-                    return;
-                }
                 rewriter.insertBefore(id, "##");
             }
 
@@ -72,10 +58,6 @@ public class PrefixCustomOperatorRewriter extends BaseDrlRewriter {
                     return;
                 }
                 if (ctx.prefix != null) { // already has ## prefix
-                    return;
-                }
-                String text = id.getText();
-                if (BUILT_INS.contains(text.toLowerCase())) {
                     return;
                 }
                 rewriter.insertBefore(id, "##");

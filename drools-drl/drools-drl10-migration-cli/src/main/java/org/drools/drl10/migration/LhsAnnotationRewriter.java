@@ -23,6 +23,7 @@ import org.antlr.v4.runtime.Token;
 import org.antlr.v4.runtime.TokenStreamRewriter;
 import org.antlr.v4.runtime.tree.ParseTree;
 import org.antlr.v4.runtime.tree.ParseTreeWalker;
+import org.drools.drl10.migration.antlr.DRL6Lexer;
 import org.drools.drl10.migration.antlr.DRL6Parser;
 import org.drools.drl10.migration.antlr.DRL6ParserBaseListener;
 import org.slf4j.Logger;
@@ -74,11 +75,11 @@ public class LhsAnnotationRewriter extends BaseDrlRewriter {
         int idx = endIdx + 1;
         while (idx < tokens.size()) {
             Token token = tokens.get(idx);
-            if (token.getChannel() == Token.DEFAULT_CHANNEL) {
+            if (token.getType() != DRL6Lexer.WS) { // comments are kept
                 break;
             }
             String text = token.getText();
-            if (text == null || text.contains("\n") || text.contains("\r")) {
+            if (text.contains("\n") || text.contains("\r")) {
                 break;
             }
             idx++;

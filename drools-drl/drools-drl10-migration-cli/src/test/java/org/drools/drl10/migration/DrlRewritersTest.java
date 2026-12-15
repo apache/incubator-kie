@@ -389,4 +389,116 @@ class DrlRewritersTest {
                 end
                 """);
     }
+
+    @Test
+    void separatesJoinsWrittenWithoutSpaces() {
+        assertRewrite(new LhsLogicalOperatorRewriter(), lhs("Person()||Pet()"), lhs("Person() or Pet()"));
+        assertRewrite(new LhsLogicalOperatorRewriter(), lhs("(Person()&&Pet())"), lhs("(Person() and Pet())"));
+        assertRewrite(new LhsLogicalOperatorRewriter(), lhs("Person() ||Pet()"), lhs("Person() or Pet()"));
+    }
+
+    @Test
+    void replacesJoinsInsideAccumulateAndGroupBy() {
+        assertRewrite(new LhsLogicalOperatorRewriter(),
+                lhs("accumulate(FactA() && FactB(); $n : count(1))"),
+                lhs("accumulate(FactA() and FactB(); $n : count(1))"));
+        assertRewrite(new LhsLogicalOperatorRewriter(),
+                lhs("Number() from accumulate(FactA() && FactB(), count(1))"),
+                lhs("Number() from accumulate(FactA() and FactB(), count(1))"));
+        assertRewrite(new LhsLogicalOperatorRewriter(),
+                lhs("groupby(Person($age : age) && Pet(); $key : $age; $n : count(1))"),
+                lhs("groupby(Person($age : age) and Pet(); $key : $age; $n : count(1))"));
+    }
+
+    @Test
+    void halfConstraintDoesNotRepeatTheBinding() {
+        assertRewrite(new HalfConstraintRewriter(), lhs("Person($age : age > 21 || < 10)"), lhs("Person($age : age > 21 || age < 10)"));
+        assertRewrite(new HalfConstraintRewriter(), lhs("Person($age := age > 21 || < 10)"), lhs("Person($age := age > 21 || age < 10)"));
+    }
+
+    @Test
+    void halfConstraintMixingAndWithOr() {
+        assertRewrite(new HalfConstraintRewriter(),
+                lhs("Person(age > 30 || < 20 && > 10)"),
+                lhs("Person(age > 30 || age < 20 && age > 10)"));
+    }
+
+    @Test
+    void halfConstraintWithNamedOperators() {
+        assertRewrite(new HalfConstraintRewriter(),
+                lhs("Person(country matches \"[a-z]*\" || matches \"[A-Z]*\")"),
+                lhs("Person(country matches \"[a-z]*\" || country matches \"[A-Z]*\")"));
+        assertRewrite(new HalfConstraintRewriter(),
+                lhs("Person(countries not contains \"UK\" || not contains \"US\")"),
+                lhs("Person(countries not contains \"UK\" || countries not contains \"US\")"));
+        assertRewrite(new HalfConstraintRewriter(),
+                lhs("Person(person memberOf $europeans || memberOf $africans)"),
+                lhs("Person(person memberOf $europeans || person memberOf $africans)"));
+        assertRewrite(new HalfConstraintRewriter(),
+                lhs("Person(firstName not soundslike \"John\" && not soundslike \"Paul\")"),
+                lhs("Person(firstName not soundslike \"John\" && firstName not soundslike \"Paul\")"));
+        assertRewrite(new HalfConstraintRewriter(),
+                lhs("Person(routingValue str[startsWith] \"R1\" || str[startsWith] \"R2\")"),
+                lhs("Person(routingValue str[startsWith] \"R1\" || routingValue str[startsWith] \"R2\")"));
+        assertRewrite(new HalfConstraintRewriter(),
+                lhs("Person(addresses supersetOf $a || supersetOf $b)"),
+                lhs("Person(addresses supersetOf $a || addresses supersetOf $b)"));
+    }
+
+    @Test
+    void negatedHalfConstraints() {
+        // The grammar reads "|| not contains x" as a constraint on a field named "not": the operand comes from the previous constraint
+        assertRewrite(new HalfConstraintRewriter(),
+                lhs("Person(countries not contains \"UK\" || not contains \"US\" || not contains \"FR\")"),
+                lhs("Person(countries not contains \"UK\" || countries not contains \"US\" || countries not contains \"FR\")"));
+        assertRewrite(new HalfConstraintRewriter(),
+                lhs("Person($c : countries contains \"UK\" || not contains \"US\" || contains \"FR\")"),
+                lhs("Person($c : countries contains \"UK\" || countries not contains \"US\" || countries contains \"FR\")"));
+        assertRewrite(new HalfConstraintRewriter(),
+                lhs("Person(name == \"x\" || not matches \"y.*\")"),
+                lhs("Person(name == \"x\" || name not matches \"y.*\")"));
+    }
+
+    @Test
+    void negatedHalfConstraintWhoseOperandIsAmbiguousIsLeftAlone() {
+        // The legacy parser applies "|| not contains" to countries only: repeating the operand would change the precedence
+        assertUnchanged(new HalfConstraintRewriter(), lhs("Person(age > 1 && countries contains \"UK\" || not contains \"US\")"));
+    }
+
+    @Test
+    void annotationRemovalKeepsComments() {
+        assertRewrite(new LhsAnnotationRewriter(),
+                lhs("Double() or @Annot /* why */ String()"),
+                lhs("Double() or /* why */ String()"));
+        assertRewrite(new LhsAnnotationRewriter(),
+                """
+                rule R
+                when
+                    Double() or @Annot // why
+                    String()
+                then
+                end
+                """,
+                """
+                rule R
+                when
+                    Double() or // why
+                    String()
+                then
+                end
+                """);
+    }
+
+    @Test
+    void prefixesCustomOperatorThatDiffersFromBuiltInOnlyByCase() {
+        assertRewrite(new PrefixCustomOperatorRewriter(), lhs("Person(name Contains \"x\")"), lhs("Person(name ##Contains \"x\")"));
+        assertRewrite(new PrefixCustomOperatorRewriter(), lhs("Person(name not Contains \"x\")"), lhs("Person(name not ##Contains \"x\")"));
+    }
+
+    /**
+     * A rule whose LHS is the given single line.
+     */
+    private static String lhs(String lhs) {
+        return "rule R\nwhen\n    " + lhs + "\nthen\nend\n";
+    }
 }

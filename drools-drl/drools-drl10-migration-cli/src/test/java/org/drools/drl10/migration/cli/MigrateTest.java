@@ -40,6 +40,8 @@ import org.slf4j.LoggerFactory;
 import picocli.CommandLine;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class MigrateTest {
 
@@ -154,6 +156,39 @@ class MigrateTest {
             assertThat(result.out).contains("Failed: 1 file(s)");
         } finally {
             b.toFile().setWritable(true);
+        }
+    }
+
+    @Test
+    void refusesBackupThatWouldBeTheFileItself() throws IOException {
+        Path file = rules.resolve(CUSTOMERS);
+        String customersBefore = Files.readString(file);
+
+        Result result = run("migrate", file.toString(), "--backup-dir", file.getParent().toString());
+
+        assertThat(result.exitCode).isEqualTo(1);
+        assertThat(file).hasContent(customersBefore);
+        assertThat(result.err).contains("Failed: " + file);
+        assertThat(result.out).contains("Changed: 0 file(s)", "Failed: 1 file(s)");
+    }
+
+    @Test
+    void continuesAfterADirectoryThatCannotBeRead() throws IOException {
+        Path locked = Files.createDirectories(rules.resolve("locked"));
+        Files.writeString(locked.resolve("hidden.drl"), read(CUSTOMERS));
+        String customersBefore = read(CUSTOMERS);
+        assumeTrue(locked.toFile().setReadable(false));
+        try {
+            assumeFalse(Files.isReadable(locked), "running as a user who can read any directory");
+
+            Result result = run("migrate", rules.toString(), "--no-backup");
+
+            assertThat(result.exitCode).isEqualTo(1);
+            assertThat(read(CUSTOMERS)).isEqualTo(migrate(customersBefore));
+            assertThat(result.err).contains("Failed: " + locked);
+            assertThat(result.out).contains("Failed: 1 file(s)");
+        } finally {
+            locked.toFile().setReadable(true);
         }
     }
 

@@ -34,6 +34,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Callable;
+import java.util.function.BiConsumer;
 
 import org.drools.drl10.migration.DrlMigration;
 import org.drools.drl10.migration.DrlParseException;
@@ -89,15 +90,18 @@ public class Migrate implements Callable<Integer> {
         }
 
         Path normalizedBackupDir = backupDir != null ? backupDir.toAbsolutePath().normalize() : null;
-        List<Path> drlFiles = findDrlFiles(normalizedTarget, normalizedBackupDir);
-        if (drlFiles.isEmpty()) {
+        List<Path> failed = new ArrayList<>();
+        List<Path> drlFiles = findDrlFiles(normalizedTarget, normalizedBackupDir, (path, e) -> {
+            reportFailure(err, path, e);
+            failed.add(path);
+        });
+        if (drlFiles.isEmpty() && failed.isEmpty()) {
             out.println("No .drl files found under " + normalizedTarget);
             return 0;
         }
 
         List<Rewrite> rewrites = new ArrayList<>();
         List<Path> skipped = new ArrayList<>();
-        List<Path> failed = new ArrayList<>();
         for (Path file : drlFiles) {
             MDC.put(MDC_FILE_KEY, file.toString());
             try {
@@ -145,6 +149,9 @@ public class Migrate implements Callable<Integer> {
                 if (backupRoot != null) {
                     Path backupFile = backupRoot.resolve(root.relativize(file)).normalize();
                     Files.createDirectories(backupFile.getParent());
+                    if (Files.exists(backupFile) && Files.isSameFile(file, backupFile)) {
+                        throw new IOException("the backup would be the file itself: " + backupFile);
+                    }
                     Files.copy(file, backupFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
                 }
                 rewrite.drl().write(rewrite.migrated());
@@ -183,7 +190,7 @@ public class Migrate implements Callable<Integer> {
     /**
      * Finds the .drl files under the target, leaving out the backups of earlier runs.
      */
-    private static List<Path> findDrlFiles(Path target, Path backupDir) throws IOException {
+    private static List<Path> findDrlFiles(Path target, Path backupDir, BiConsumer<Path, IOException> onFailure) throws IOException {
         if (Files.isRegularFile(target)) {
             return isDrlFile(target) ? List.of(target) : List.of();
         }
@@ -200,6 +207,12 @@ public class Migrate implements Callable<Integer> {
                 if (attrs.isRegularFile() && isDrlFile(file)) {
                     drlFiles.add(file);
                 }
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult visitFileFailed(Path file, IOException e) {
+                onFailure.accept(file, e);
                 return FileVisitResult.CONTINUE;
             }
         });
