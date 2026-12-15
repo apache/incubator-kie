@@ -22,8 +22,8 @@ import org.antlr.v4.runtime.CommonTokenStream;
 import org.antlr.v4.runtime.TokenStreamRewriter;
 import org.antlr.v4.runtime.tree.ParseTreeWalker;
 import org.antlr.v4.runtime.tree.TerminalNode;
-import org.drools.drl10.migration.antlr.DRLParser;
-import org.drools.drl10.migration.antlr.DRLParserBaseListener;
+import org.drools.drl10.migration.antlr.DRL6Parser;
+import org.drools.drl10.migration.antlr.DRL6ParserBaseListener;
 
 /**
  * Token-based replacement of &&/|| with and/or in LHS pattern composition, skipping RHS and constraint expressions.
@@ -35,10 +35,10 @@ public class LhsLogicalOperatorRewriter extends BaseDrlRewriter {
         return rewriteWithParser(drl, this::process);
     }
 
-    private void process(DRLParser parser, DRLParser.CompilationUnitContext cu, CommonTokenStream tokens, TokenStreamRewriter rewriter) {
-        ParseTreeWalker.DEFAULT.walk(new DRLParserBaseListener() {
+    private void process(DRL6Parser parser, DRL6Parser.CompilationUnitContext cu, CommonTokenStream tokens, TokenStreamRewriter rewriter) {
+        ParseTreeWalker.DEFAULT.walk(new DRL6ParserBaseListener() {
             @Override
-            public void enterLhsOr(DRLParser.LhsOrContext ctx) {
+            public void enterLhsOr(DRL6Parser.LhsOrContext ctx) {
                 for (TerminalNode or : ctx.OR()) {
                     if ("||".equals(or.getText())) {
                         rewriter.replace(or.getSymbol(), "or");
@@ -47,7 +47,7 @@ public class LhsLogicalOperatorRewriter extends BaseDrlRewriter {
             }
 
             @Override
-            public void enterLhsAnd(DRLParser.LhsAndContext ctx) {
+            public void enterLhsAnd(DRL6Parser.LhsAndContext ctx) {
                 for (TerminalNode and : ctx.AND()) {
                     if ("&&".equals(and.getText())) {
                         rewriter.replace(and.getSymbol(), "and");

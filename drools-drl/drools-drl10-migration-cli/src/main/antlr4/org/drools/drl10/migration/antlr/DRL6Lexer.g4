@@ -16,7 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-lexer grammar DRLLexer;
+lexer grammar DRL6Lexer;
 
 import JavaLexer;
 
@@ -32,7 +32,7 @@ import JavaLexer;
 /////////////////
 
 // These keywords are already declared in JavaLexer. They should not be overriden with different names, or else Vocabulary's literalName will be null.
-// So no need to declare by DRLLexer
+// So no need to declare by DRL6Lexer
 // PACKAGE : 'package';
 // IMPORT : 'import';
 // STATIC : 'static';

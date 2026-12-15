@@ -29,8 +29,8 @@ import org.antlr.v4.runtime.Token;
 import org.antlr.v4.runtime.TokenStreamRewriter;
 import org.antlr.v4.runtime.misc.Interval;
 import org.antlr.v4.runtime.tree.ParseTreeWalker;
-import org.drools.drl10.migration.antlr.DRLParser;
-import org.drools.drl10.migration.antlr.DRLParserBaseListener;
+import org.drools.drl10.migration.antlr.DRL6Parser;
+import org.drools.drl10.migration.antlr.DRL6ParserBaseListener;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -48,34 +48,34 @@ public class HalfConstraintRewriter extends BaseDrlRewriter {
         return rewriteWithParser(drl, this::process);
     }
 
-    private void process(DRLParser parser, DRLParser.CompilationUnitContext cu, CommonTokenStream tokens, TokenStreamRewriter rewriter) {
+    private void process(DRL6Parser parser, DRL6Parser.CompilationUnitContext cu, CommonTokenStream tokens, TokenStreamRewriter rewriter) {
         java.util.Set<ParserRuleContext> processed = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
-        ParseTreeWalker.DEFAULT.walk(new DRLParserBaseListener() {
+        ParseTreeWalker.DEFAULT.walk(new DRL6ParserBaseListener() {
             @Override
-            public void enterOrRestriction(DRLParser.OrRestrictionContext ctx) {
+            public void enterOrRestriction(DRL6Parser.OrRestrictionContext ctx) {
                 rewriteOrRestriction(ctx, tokens, rewriter, processed);
             }
 
             @Override
-            public void enterAndRestriction(DRLParser.AndRestrictionContext ctx) {
+            public void enterAndRestriction(DRL6Parser.AndRestrictionContext ctx) {
                 rewriteAndRestriction(ctx, tokens, rewriter, processed);
             }
         }, cu);
     }
 
-    private void rewriteOrRestriction(DRLParser.OrRestrictionContext ctx, CommonTokenStream tokens, TokenStreamRewriter rewriter, java.util.Set<ParserRuleContext> processed) {
-        List<DRLParser.AndRestrictionContext> parts = ctx.andRestriction();
+    private void rewriteOrRestriction(DRL6Parser.OrRestrictionContext ctx, CommonTokenStream tokens, TokenStreamRewriter rewriter, java.util.Set<ParserRuleContext> processed) {
+        List<DRL6Parser.AndRestrictionContext> parts = ctx.andRestriction();
         if (parts == null || parts.size() < 2) {
             return; // half-constraint exists in the multiple children case only
         }
-        DRLParser.AndRestrictionContext anchor = parts.get(0); // the first part is a full constraint
+        DRL6Parser.AndRestrictionContext anchor = parts.get(0); // the first part is a full constraint
         String leftOperand = getLeftOperandFromParent(anchor, tokens);
         if (leftOperand == null) {
             return;
         }
 
         for (int i = 1; i < parts.size(); i++) { // skip the first part which is not half-constraint
-            DRLParser.AndRestrictionContext target = parts.get(i);
+            DRL6Parser.AndRestrictionContext target = parts.get(i);
             if (target.singleRestriction().size() > 1) {
                 LOG.warn("Warning: half constraint has multiple singleRestriction elements at line {}, column {}  Text: {}",
                          target.getStart().getLine(), target.getStart().getCharPositionInLine(), textOf(target, tokens));
@@ -85,23 +85,23 @@ public class HalfConstraintRewriter extends BaseDrlRewriter {
         }
     }
 
-    private void rewriteAndRestriction(DRLParser.AndRestrictionContext ctx, CommonTokenStream tokens, TokenStreamRewriter rewriter, java.util.Set<ParserRuleContext> processed) {
-        List<DRLParser.SingleRestrictionContext> parts = ctx.singleRestriction();
+    private void rewriteAndRestriction(DRL6Parser.AndRestrictionContext ctx, CommonTokenStream tokens, TokenStreamRewriter rewriter, java.util.Set<ParserRuleContext> processed) {
+        List<DRL6Parser.SingleRestrictionContext> parts = ctx.singleRestriction();
         if (parts == null || parts.size() < 2) {
             return; // half-constraint exists in the multiple children case only
         }
-        DRLParser.SingleRestrictionContext anchor = parts.get(0); // the first part is a full constraint
+        DRL6Parser.SingleRestrictionContext anchor = parts.get(0); // the first part is a full constraint
         String leftOperand = getLeftOperandFromParent(anchor, tokens);
         if (leftOperand == null) {
             return;
         }
         for (int i = 1; i < parts.size(); i++) { // skip the first part which is not half-constraint
-            DRLParser.SingleRestrictionContext target = parts.get(i);
+            DRL6Parser.SingleRestrictionContext target = parts.get(i);
             rewriteHalfConstraints(target, leftOperand, tokens, rewriter, processed);
         }
     }
 
-    private void rewriteHalfConstraints(DRLParser.SingleRestrictionContext halfConstraint, String leftOperand, CommonTokenStream tokens, TokenStreamRewriter rewriter, java.util.Set<ParserRuleContext> processed) {
+    private void rewriteHalfConstraints(DRL6Parser.SingleRestrictionContext halfConstraint, String leftOperand, CommonTokenStream tokens, TokenStreamRewriter rewriter, java.util.Set<ParserRuleContext> processed) {
         if (processed.contains(halfConstraint)) {
             return;
         }
@@ -121,8 +121,8 @@ public class HalfConstraintRewriter extends BaseDrlRewriter {
         // Walk up to the relationalExpression holding this restriction and take its left shiftExpression text
         ParserRuleContext cursor = ctx;
         while (cursor != null) {
-            if (cursor instanceof DRLParser.RelationalExpressionContext) {
-                DRLParser.RelationalExpressionContext rel = (DRLParser.RelationalExpressionContext) cursor;
+            if (cursor instanceof DRL6Parser.RelationalExpressionContext) {
+                DRL6Parser.RelationalExpressionContext rel = (DRL6Parser.RelationalExpressionContext) cursor;
                 if (rel.left != null) {
                     return textOf(rel.left, tokens).trim();
                 }

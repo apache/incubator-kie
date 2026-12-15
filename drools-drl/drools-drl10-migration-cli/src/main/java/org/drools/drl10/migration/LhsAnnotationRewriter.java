@@ -23,8 +23,8 @@ import org.antlr.v4.runtime.Token;
 import org.antlr.v4.runtime.TokenStreamRewriter;
 import org.antlr.v4.runtime.tree.ParseTree;
 import org.antlr.v4.runtime.tree.ParseTreeWalker;
-import org.drools.drl10.migration.antlr.DRLParser;
-import org.drools.drl10.migration.antlr.DRLParserBaseListener;
+import org.drools.drl10.migration.antlr.DRL6Parser;
+import org.drools.drl10.migration.antlr.DRL6ParserBaseListener;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -41,15 +41,15 @@ public class LhsAnnotationRewriter extends BaseDrlRewriter {
         return rewriteWithParser(drl, this::process);
     }
 
-    private void process(DRLParser parser, DRLParser.CompilationUnitContext cu, CommonTokenStream tokens, TokenStreamRewriter rewriter) {
-        ParseTreeWalker.DEFAULT.walk(new DRLParserBaseListener() {
+    private void process(DRL6Parser parser, DRL6Parser.CompilationUnitContext cu, CommonTokenStream tokens, TokenStreamRewriter rewriter) {
+        ParseTreeWalker.DEFAULT.walk(new DRL6ParserBaseListener() {
             @Override
-            public void enterLhsOr(DRLParser.LhsOrContext ctx) {
+            public void enterLhsOr(DRL6Parser.LhsOrContext ctx) {
                 deleteDirectAnnotations(ctx, tokens, rewriter);
             }
 
             @Override
-            public void enterLhsAnd(DRLParser.LhsAndContext ctx) {
+            public void enterLhsAnd(DRL6Parser.LhsAndContext ctx) {
                 deleteDirectAnnotations(ctx, tokens, rewriter);
             }
         }, cu);
@@ -58,7 +58,7 @@ public class LhsAnnotationRewriter extends BaseDrlRewriter {
     private void deleteDirectAnnotations(ParseTree ctx, CommonTokenStream tokens, TokenStreamRewriter rewriter) {
         for (int i = 0; i < ctx.getChildCount(); i++) {
             ParseTree child = ctx.getChild(i);
-            if (child instanceof DRLParser.DrlAnnotationContext annotation) {
+            if (child instanceof DRL6Parser.DrlAnnotationContext annotation) {
                 int startIdx = annotation.getStart().getTokenIndex();
                 int endIdx = extendThroughTrailingInlineWhitespace(tokens, annotation.getStop().getTokenIndex());
                 LOG.warn("Dropping unsupported LHS operator annotation at line {}, column {}: {}",

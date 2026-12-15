@@ -22,8 +22,8 @@ import org.antlr.v4.runtime.CommonTokenStream;
 import org.antlr.v4.runtime.Token;
 import org.antlr.v4.runtime.TokenStreamRewriter;
 import org.antlr.v4.runtime.tree.ParseTreeWalker;
-import org.drools.drl10.migration.antlr.DRLParser;
-import org.drools.drl10.migration.antlr.DRLParserBaseListener;
+import org.drools.drl10.migration.antlr.DRL6Parser;
+import org.drools.drl10.migration.antlr.DRL6ParserBaseListener;
 
 /**
  * Token-based agenda-group to ruleflow-group rewrite between rule header and when.
@@ -35,15 +35,15 @@ public class AgendaGroupRewriter extends BaseDrlRewriter {
         return rewriteWithParser(drl, this::process);
     }
 
-    private void process(DRLParser parser, DRLParser.CompilationUnitContext cu, CommonTokenStream tokens, TokenStreamRewriter rewriter) {
-        ParseTreeWalker.DEFAULT.walk(new DRLParserBaseListener() {
+    private void process(DRL6Parser parser, DRL6Parser.CompilationUnitContext cu, CommonTokenStream tokens, TokenStreamRewriter rewriter) {
+        ParseTreeWalker.DEFAULT.walk(new DRL6ParserBaseListener() {
             @Override
-            public void enterAttributes(DRLParser.AttributesContext ctx) {
+            public void enterAttributes(DRL6Parser.AttributesContext ctx) {
                 int start = ctx.getStart().getTokenIndex();
                 int end = ctx.getStop().getTokenIndex();
                 for (int i = start; i <= end; i++) {
                     Token token = tokens.get(i);
-                    if (token.getType() == DRLParser.DRL_AGENDA_GROUP) {
+                    if (token.getType() == DRL6Parser.DRL_AGENDA_GROUP) {
                         rewriter.replace(token, "ruleflow-group");
                     }
                 }

@@ -20,7 +20,7 @@ parser grammar DRL6Expressions;
 
 options {
     language = Java;
-    tokenVocab = DRLLexer;
+    tokenVocab = DRL6Lexer;
 }
 
 @header {

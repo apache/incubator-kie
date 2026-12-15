@@ -16,9 +16,9 @@
  * specific language governing permissions and limitations
  * under the License.
  */
- parser grammar DRLParser;
+ parser grammar DRL6Parser;
 
-options { tokenVocab=DRLLexer; }
+options { tokenVocab=DRL6Lexer; }
 
 import DRL6Expressions, JavaParser;
 

@@ -24,8 +24,8 @@ import org.antlr.v4.runtime.CommonTokenStream;
 import org.antlr.v4.runtime.RecognitionException;
 import org.antlr.v4.runtime.Recognizer;
 import org.antlr.v4.runtime.TokenStreamRewriter;
-import org.drools.drl10.migration.antlr.DRLLexer;
-import org.drools.drl10.migration.antlr.DRLParser;
+import org.drools.drl10.migration.antlr.DRL6Lexer;
+import org.drools.drl10.migration.antlr.DRL6Parser;
 
 /**
  * Base for parser driven DRL rewrites. Uses the generated legacy (DRL6) lexer and parser to
@@ -40,14 +40,14 @@ abstract class BaseDrlRewriter implements DrlRewriter {
      */
     protected String rewriteWithParser(String source, ParserProcessor processor) {
         SyntaxErrors errors = new SyntaxErrors();
-        DRLLexer lexer = new DRLLexer(CharStreams.fromString(source));
+        DRL6Lexer lexer = new DRL6Lexer(CharStreams.fromString(source));
         lexer.removeErrorListeners();
         lexer.addErrorListener(errors);
         CommonTokenStream tokens = new CommonTokenStream(lexer);
-        DRLParser parser = new DRLParser(tokens);
+        DRL6Parser parser = new DRL6Parser(tokens);
         parser.removeErrorListeners();
         parser.addErrorListener(errors);
-        DRLParser.CompilationUnitContext cu = parser.compilationUnit();
+        DRL6Parser.CompilationUnitContext cu = parser.compilationUnit();
         if (errors.first != null) {
             throw new DrlParseException(errors.first, false);
         }
@@ -69,6 +69,6 @@ abstract class BaseDrlRewriter implements DrlRewriter {
     }
 
     protected interface ParserProcessor {
-        void process(DRLParser parser, DRLParser.CompilationUnitContext cu, CommonTokenStream tokens, TokenStreamRewriter rewriter);
+        void process(DRL6Parser parser, DRL6Parser.CompilationUnitContext cu, CommonTokenStream tokens, TokenStreamRewriter rewriter);
     }
 }

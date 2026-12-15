@@ -27,8 +27,8 @@ import org.antlr.v4.runtime.ParserRuleContext;
 import org.antlr.v4.runtime.Token;
 import org.antlr.v4.runtime.TokenStreamRewriter;
 import org.antlr.v4.runtime.tree.ParseTreeWalker;
-import org.drools.drl10.migration.antlr.DRLParser;
-import org.drools.drl10.migration.antlr.DRLParserBaseListener;
+import org.drools.drl10.migration.antlr.DRL6Parser;
+import org.drools.drl10.migration.antlr.DRL6ParserBaseListener;
 
 /**
  * Token-based custom operator prefixing (`##`) scoped to LHS.
@@ -47,10 +47,10 @@ public class PrefixCustomOperatorRewriter extends BaseDrlRewriter {
         return rewriteWithParser(drl, this::process);
     }
 
-    private void process(DRLParser parser, DRLParser.CompilationUnitContext cu, CommonTokenStream tokens, TokenStreamRewriter rewriter) {
-        ParseTreeWalker.DEFAULT.walk(new DRLParserBaseListener() {
+    private void process(DRL6Parser parser, DRL6Parser.CompilationUnitContext cu, CommonTokenStream tokens, TokenStreamRewriter rewriter) {
+        ParseTreeWalker.DEFAULT.walk(new DRL6ParserBaseListener() {
             @Override
-            public void enterOperator_key(DRLParser.Operator_keyContext ctx) {
+            public void enterOperator_key(DRL6Parser.Operator_keyContext ctx) {
                 Token id = ctx.IDENTIFIER() != null ? ctx.IDENTIFIER().getSymbol() : null;
                 if (id == null) {
                     return;
@@ -66,7 +66,7 @@ public class PrefixCustomOperatorRewriter extends BaseDrlRewriter {
             }
 
             @Override
-            public void enterNeg_operator_key(DRLParser.Neg_operator_keyContext ctx) {
+            public void enterNeg_operator_key(DRL6Parser.Neg_operator_keyContext ctx) {
                 Token id = ctx.IDENTIFIER() != null ? ctx.IDENTIFIER().getSymbol() : null;
                 if (id == null) {
                     return;

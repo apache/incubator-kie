@@ -37,7 +37,7 @@ class LegacyDrlParserTest {
                 then
                 end
                 """;
-        DRLParser parser = new DRLParser(new CommonTokenStream(new DRLLexer(CharStreams.fromString(drl))));
+        DRL6Parser parser = new DRL6Parser(new CommonTokenStream(new DRL6Lexer(CharStreams.fromString(drl))));
         parser.compilationUnit();
         assertThat(parser.getNumberOfSyntaxErrors()).isZero();
     }
@@ -53,8 +53,8 @@ class LegacyDrlParserTest {
                 then
                 end
                 """;
-        DRLParser parser = new DRLParser(new CommonTokenStream(new DRLLexer(CharStreams.fromString(drl))));
-        DRLParser.CompilationUnitContext cu = parser.compilationUnit();
+        DRL6Parser parser = new DRL6Parser(new CommonTokenStream(new DRL6Lexer(CharStreams.fromString(drl))));
+        DRL6Parser.CompilationUnitContext cu = parser.compilationUnit();
         assertThat(parser.getNumberOfSyntaxErrors()).isZero();
         assertThat(cu.drlStatementdef()).as("both rules are recognized").hasSize(2);
     }
@@ -68,7 +68,7 @@ class LegacyDrlParserTest {
                     end = 1;
                 end
                 """;
-        DRLParser parser = new DRLParser(new CommonTokenStream(new DRLLexer(CharStreams.fromString(drl))));
+        DRL6Parser parser = new DRL6Parser(new CommonTokenStream(new DRL6Lexer(CharStreams.fromString(drl))));
         parser.compilationUnit();
         assertThat(parser.getNumberOfSyntaxErrors()).isZero();
     }
