@@ -343,9 +343,60 @@ public class LogicGate extends SignalProcessor {
         }
     }
 
-    /**
-     * The job executed by the timer service when a per-step timeout fires.
-     */
+    public static final class DelayFromActivatedTimer implements PropagationTimer {
+        private final Timer timer;
+
+        public DelayFromActivatedTimer(Timer timer) {
+            this.timer = timer;
+        }
+
+        @Override
+        public void activated(LogicGate gate, SequenceMemory memory, ValueResolver valueResolver) {
+            gate.schedule(timer, DELAY, memory, valueResolver);
+        }
+
+        @Override
+        public boolean holdsMatch() {
+            return true;
+        }
+
+        @Override
+        public void matched(LogicGate gate, SequenceMemory memory, ValueResolver valueResolver) {
+        }
+
+        @Override
+        public void failed(LogicGate gate, SequenceMemory memory, ValueResolver valueResolver) {
+            memory.cancelJobHandle(gate.getGateIndex(), valueResolver);
+        }
+    }
+
+    public static final class DelayFromMatchTimer implements PropagationTimer {
+        private final Timer timer;
+
+        public DelayFromMatchTimer(Timer timer) {
+            this.timer = timer;
+        }
+
+        @Override
+        public void activated(LogicGate gate, SequenceMemory memory, ValueResolver valueResolver) {
+        }
+
+        @Override
+        public boolean holdsMatch() {
+            return true;
+        }
+
+        @Override
+        public void matched(LogicGate gate, SequenceMemory memory, ValueResolver valueResolver) {
+            gate.schedule(timer, DELAY_FROM_MATCH, memory, valueResolver);
+        }
+
+        @Override
+        public void failed(LogicGate gate, SequenceMemory memory, ValueResolver valueResolver) {
+            memory.cancelJobHandle(gate.getGateIndex(), valueResolver);
+        }
+    }
+
     public static class LogicGateJob implements Job {
         private static final LogicGateJob INSTANCE = new LogicGateJob();
 
@@ -444,11 +495,21 @@ public class LogicGate extends SignalProcessor {
 
             sequenceMemory.clearJobHandle(gate.getGateIndex());
 
-            // Match-monotonicity: if the gate already matched (step advanced), do nothing.
-            if (!sequenceMemory.isLogicGateMatched(gate)) {
-                // Timeout: fail the sequence silently.
-                sequenceMemory.getSequence().fail(sequenceMemory, FailureCause.STEP_TIMEOUT, gate, valueResolver);
+            int kind = jobCtx.getKind();
+            if (kind == TIMEOUT) {
+                if (!sequenceMemory.isLogicGateMatched(gate)) {
+                    sequenceMemory.getSequence().fail(sequenceMemory, FailureCause.STEP_TIMEOUT, gate, valueResolver);
+                }
+                return;
             }
+
+            // The matched flag stays set while a match is held: that is how the action knows there is one to release.
+            if (sequenceMemory.isLogicGateMatched(gate)) {
+                gate.propagate(sequenceMemory, valueResolver);
+            } else if (kind == DELAY) {
+                sequenceMemory.getSequence().fail(sequenceMemory, FailureCause.DELAY, gate, valueResolver);
+            }
+            // DELAY_FROM_MATCH, not matched: the match it was scheduled for reverted or was reset; a later match schedules a new delay.
         }
     }
 
