@@ -50,6 +50,10 @@ public class ProcessMetaData {
     private Map<String, String> subProcesses = new HashMap<>();
 
     private Map<String, String> signals = new HashMap<>();
+    // signal names registered by start events
+    private Set<String> startSignals = new HashSet<>();
+    // signal names registered by anything other than start events
+    private Set<String> instanceSignals = new HashSet<>();
 
     private List<TriggerMetaData> triggers = new ArrayList<>();
 
@@ -190,7 +194,20 @@ public class ProcessMetaData {
 
     public ProcessMetaData addSignal(String name, String value) {
         signals.put(name, value);
+        instanceSignals.add(name);
         return this;
+    }
+
+    public ProcessMetaData addStartSignal(String name, String value) {
+        signals.put(name, value);
+        startSignals.add(name);
+        return this;
+    }
+
+    public Set<String> getStartOnlySignals() {
+        Set<String> result = new HashSet<>(startSignals);
+        result.removeAll(instanceSignals);
+        return result;
     }
 
     public List<TriggerMetaData> getTriggers() {
