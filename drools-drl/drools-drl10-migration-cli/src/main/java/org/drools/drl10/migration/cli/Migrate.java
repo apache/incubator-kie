@@ -21,9 +21,12 @@ package org.drools.drl10.migration.cli;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.charset.MalformedInputException;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -31,9 +34,9 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Callable;
-import java.util.stream.Stream;
 
 import org.drools.drl10.migration.DrlMigration;
+import org.slf4j.MDC;
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -47,6 +50,11 @@ import picocli.CommandLine.Spec;
 public class Migrate implements Callable<Integer> {
 
     static final String DEFAULT_BACKUP_DIR_NAME = ".drl10-migration-backups";
+
+    /**
+     * MDC key holding the file being migrated, so that warnings logged by the rewriters name it.
+     */
+    static final String MDC_FILE_KEY = "file";
 
     @Parameters(index = "0", paramLabel = "PATH", description = "A .drl file, or a directory scanned recursively for .drl files.")
     private Path target;
@@ -79,7 +87,8 @@ public class Migrate implements Callable<Integer> {
             return 2;
         }
 
-        List<Path> drlFiles = findDrlFiles(normalizedTarget);
+        Path normalizedBackupDir = backupDir != null ? backupDir.toAbsolutePath().normalize() : null;
+        List<Path> drlFiles = findDrlFiles(normalizedTarget, normalizedBackupDir);
         if (drlFiles.isEmpty()) {
             out.println("No .drl files found under " + normalizedTarget);
             return 0;
@@ -87,22 +96,27 @@ public class Migrate implements Callable<Integer> {
 
         List<Rewrite> rewrites = new ArrayList<>();
         List<Path> skipped = new ArrayList<>();
+        List<Path> failed = new ArrayList<>();
         for (Path file : drlFiles) {
-            DrlFile drl;
+            MDC.put(MDC_FILE_KEY, file.toString());
             try {
-                drl = DrlFile.read(file);
+                DrlFile drl = DrlFile.read(file);
+                String migrated = migration.rewrite(drl.content());
+                if (!migrated.equals(drl.content())) {
+                    rewrites.add(new Rewrite(drl, migrated));
+                }
             } catch (MalformedInputException e) {
                 err.println("Skipped (not valid UTF-8): " + file);
                 skipped.add(file);
-                continue;
-            }
-            String migrated = migration.rewrite(drl.content());
-            if (!migrated.equals(drl.content())) {
-                rewrites.add(new Rewrite(drl, migrated));
+            } catch (IOException | RuntimeException e) {
+                reportFailure(err, file, e);
+                failed.add(file);
+            } finally {
+                MDC.remove(MDC_FILE_KEY);
             }
         }
 
-        if (rewrites.isEmpty() && skipped.isEmpty()) {
+        if (rewrites.isEmpty() && skipped.isEmpty() && failed.isEmpty()) {
             out.println("Scanned " + drlFiles.size() + " DRL file(s). No changes needed.");
             return 0;
         }
@@ -110,31 +124,42 @@ public class Migrate implements Callable<Integer> {
         Path root = Files.isDirectory(normalizedTarget) ? normalizedTarget : normalizedTarget.getParent();
         Path backupRoot = null;
         if (!dryRun && !noBackup && !rewrites.isEmpty()) {
-            backupRoot = backupDir != null ? backupDir.toAbsolutePath().normalize() : defaultBackupRoot(normalizedTarget);
+            backupRoot = normalizedBackupDir != null ? normalizedBackupDir : defaultBackupRoot(normalizedTarget);
             Files.createDirectories(backupRoot);
         }
 
+        int changed = 0;
         for (Rewrite rewrite : rewrites) {
             Path file = rewrite.drl().path();
             if (dryRun) {
                 out.println("Would rewrite: " + file);
+                changed++;
                 continue;
             }
-            if (backupRoot != null) {
-                Path backupFile = backupRoot.resolve(root.relativize(file)).normalize();
-                Files.createDirectories(backupFile.getParent());
-                Files.copy(file, backupFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+            try {
+                if (backupRoot != null) {
+                    Path backupFile = backupRoot.resolve(root.relativize(file)).normalize();
+                    Files.createDirectories(backupFile.getParent());
+                    Files.copy(file, backupFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+                }
+                rewrite.drl().write(rewrite.migrated());
+                out.println("Rewrote: " + file);
+                changed++;
+            } catch (IOException e) {
+                reportFailure(err, file, e);
+                failed.add(file);
             }
-            rewrite.drl().write(rewrite.migrated());
-            out.println("Rewrote: " + file);
         }
 
         out.println();
         out.println("Summary");
         out.println("Scanned: " + drlFiles.size() + " file(s)");
-        out.println("Changed: " + rewrites.size() + " file(s)");
+        out.println("Changed: " + changed + " file(s)");
         if (!skipped.isEmpty()) {
             out.println("Skipped: " + skipped.size() + " file(s)");
+        }
+        if (!failed.isEmpty()) {
+            out.println("Failed: " + failed.size() + " file(s)");
         }
         if (dryRun) {
             out.println("Mode: dry-run");
@@ -143,20 +168,38 @@ public class Migrate implements Callable<Integer> {
         } else if (noBackup) {
             out.println("Backup: disabled");
         }
-        return skipped.isEmpty() ? 0 : 1;
+        return skipped.isEmpty() && failed.isEmpty() ? 0 : 1;
     }
 
-    private static List<Path> findDrlFiles(Path target) throws IOException {
+    private static void reportFailure(PrintWriter err, Path file, Exception e) {
+        err.println("Failed: " + file + ": " + e);
+    }
+
+    /**
+     * Finds the .drl files under the target, leaving out the backups of earlier runs.
+     */
+    private static List<Path> findDrlFiles(Path target, Path backupDir) throws IOException {
         if (Files.isRegularFile(target)) {
             return isDrlFile(target) ? List.of(target) : List.of();
         }
-        try (Stream<Path> stream = Files.walk(target)) {
-            return stream
-                    .filter(Files::isRegularFile)
-                    .filter(Migrate::isDrlFile)
-                    .sorted(Comparator.naturalOrder())
-                    .toList();
-        }
+        List<Path> drlFiles = new ArrayList<>();
+        Files.walkFileTree(target, new SimpleFileVisitor<>() {
+            @Override
+            public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
+                boolean isBackup = dir.getFileName() != null && dir.getFileName().toString().equals(DEFAULT_BACKUP_DIR_NAME);
+                return isBackup || dir.equals(backupDir) ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
+                if (attrs.isRegularFile() && isDrlFile(file)) {
+                    drlFiles.add(file);
+                }
+                return FileVisitResult.CONTINUE;
+            }
+        });
+        drlFiles.sort(Comparator.naturalOrder());
+        return drlFiles;
     }
 
     private static boolean isDrlFile(Path path) {

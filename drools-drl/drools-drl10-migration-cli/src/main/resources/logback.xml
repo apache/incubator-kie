@@ -25,7 +25,7 @@
   <appender name="consoleAppender" class="ch.qos.logback.core.ConsoleAppender">
     <target>System.err</target>
     <encoder>
-      <pattern>%-5level %msg%n</pattern>
+      <pattern>%-5level %X{file}: %msg%n</pattern>
     </encoder>
   </appender>
 

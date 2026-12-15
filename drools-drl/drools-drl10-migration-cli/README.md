@@ -57,6 +57,7 @@ java -jar drools-drl10-migration-cli-<version>.jar migrate <path>
 ```
 
 `<path>` is either a `.drl` file, or a directory scanned recursively for `.drl` files.
+Backups of earlier runs (`.drl10-migration-backups` directories, and the `--backup-dir` directory) are not scanned.
 
 ```bash
 java -jar drools-drl10-migration-cli-<version>.jar migrate ./rules --dry-run
@@ -87,13 +88,14 @@ Files that are not valid UTF-8 (for example Shift_JIS) are not modified: they ar
 
 ### Output and exit status
 
-The tool prints one line per rewritten file, then a summary of the scanned, changed and skipped files and of the backup
-location. Warnings, such as dropped annotations, are printed on stderr.
+The tool prints one line per rewritten file, then a summary of the scanned, changed, skipped and failed files and of the
+backup location. A file that cannot be read or written is reported as `Failed: <file>: <reason>` and the other files are
+still migrated. Warnings, such as dropped annotations, are printed on stderr with the name of the file they are about.
 
 | Exit status | Meaning |
 | --- | --- |
 | `0` | success |
-| `1` | some files were skipped because they are not valid UTF-8 |
+| `1` | some files were skipped because they are not valid UTF-8, or could not be read or written |
 | `2` | invalid arguments, or the target does not exist |
 
 ## Build from source

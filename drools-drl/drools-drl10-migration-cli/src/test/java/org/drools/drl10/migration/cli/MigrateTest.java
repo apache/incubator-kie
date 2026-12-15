@@ -29,10 +29,14 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.drools.drl10.migration.DrlMigration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.slf4j.LoggerFactory;
 import picocli.CommandLine;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -130,6 +134,68 @@ class MigrateTest {
 
         assertThat(result.exitCode).isZero();
         assertThat(read(CUSTOMERS)).isEqualTo(migrate(customersBefore));
+    }
+
+    @Test
+    void continuesAfterAFileThatCannotBeWritten() throws IOException {
+        String legacy = read(CUSTOMERS);
+        Path a = Files.writeString(rules.resolve("a.drl"), legacy);
+        Path b = Files.writeString(rules.resolve("b.drl"), legacy);
+        Path c = Files.writeString(rules.resolve("c.drl"), legacy);
+        assertThat(b.toFile().setWritable(false)).isTrue();
+        try {
+            Result result = run("migrate", rules.toString(), "--no-backup");
+
+            assertThat(result.exitCode).isEqualTo(1);
+            assertThat(a).hasContent(migrate(legacy));
+            assertThat(b).hasContent(legacy);
+            assertThat(c).hasContent(migrate(legacy));
+            assertThat(result.err).contains("Failed: " + b);
+            assertThat(result.out).contains("Failed: 1 file(s)");
+        } finally {
+            b.toFile().setWritable(true);
+        }
+    }
+
+    @Test
+    void doesNotMigrateDefaultBackups() throws IOException {
+        String customersBefore = read(CUSTOMERS);
+        run("migrate", rules.toString());
+        Path backup = findBackups(tmp.resolve(".drl10-migration-backups"), "rules/" + CUSTOMERS).get(0);
+
+        run("migrate", tmp.toString(), "--no-backup");
+
+        assertThat(backup).hasContent(customersBefore);
+    }
+
+    @Test
+    void doesNotMigrateBackupDirInsideTarget() throws IOException {
+        String customersBefore = read(CUSTOMERS);
+        Path backupDir = rules.resolve("bk");
+        run("migrate", rules.toString(), "--backup-dir", backupDir.toString());
+        Files.writeString(rules.resolve(CUSTOMERS), customersBefore);
+
+        Result result = run("migrate", rules.toString(), "--backup-dir", backupDir.toString());
+
+        assertThat(backupDir.resolve(CUSTOMERS)).hasContent(customersBefore);
+        assertThat(backupDir.resolve("bk")).doesNotExist();
+        assertThat(result.out).contains("Scanned: 4 file(s)", "Changed: 1 file(s)");
+    }
+
+    @Test
+    void warningsNameTheFile() {
+        Logger logger = (Logger) LoggerFactory.getLogger("org.drools.drl10.migration");
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            run("migrate", rules.toString(), "--no-backup");
+        } finally {
+            logger.detachAppender(appender);
+        }
+
+        assertThat(appender.list).isNotEmpty()
+                .allSatisfy(event -> assertThat(event.getMDCPropertyMap()).containsEntry("file", rules.resolve(ORDERS).toString()));
     }
 
     @Test
