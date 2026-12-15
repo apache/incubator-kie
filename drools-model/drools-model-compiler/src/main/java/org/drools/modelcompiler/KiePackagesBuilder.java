@@ -752,21 +752,8 @@ public class KiePackagesBuilder {
         Condition.Type type = node.getType();
 
         if (type == Condition.Type.PATTERN) {
-            int filterIdx         = filters.size();
-            int signalAdapterIdx  = signalAdapterCounter[0]++;
-            PatternImpl patternImpl = (PatternImpl) node;
-            RuleConditionElement built = buildPattern(ctx, group, patternImpl);
-            if (!(built instanceof Pattern)) {
-                throw new IllegalStateException(
-                        "SEQUENCE leaf must compile to a simple Pattern, got " + built);
-            }
-            filters.add((Pattern) built);
-            // Record variable → (sequence, filter index) so the consequence can look up the matched
-            // fact from SequencerMemory.getData() at rule-fire time.
-            Variable stepVar = patternImpl.getPatternVariable();
-            if (stepVar != null) {
-                ctx.sequences().bindVariable(stepVar, seqIdx, filterIdx);
-            }
+            int signalAdapterIdx = signalAdapterCounter[0]++;
+            int filterIdx        = buildStepFilter(ctx, group, (PatternImpl) node, filters, seqIdx);
             LogicGate leaf = new LogicGate(
                     LogicGate.AND,
                     gateCounter[0]++,
@@ -783,10 +770,22 @@ public class KiePackagesBuilder {
             throw new IllegalStateException(
                     "SEQUENCE composite node has no children: " + type);
         }
-        LogicGate[] inputs = new LogicGate[children.size()];
-        for (int i = 0; i < children.size(); i++) {
-            inputs[i] = buildStepGate(ctx, group, children.get(i), filters, stepGates, gateCounter, seqIdx, signalAdapterCounter);
+        int[] filterIndexes        = new int[children.size()];
+        int[] signalAdapterIndexes = new int[children.size()];
+        LogicGate[] inputs         = new LogicGate[children.size()];
+        int nbrOfFilters    = 0;
+        int nbrOfInputGates = 0;
+        for (Condition child : children) {
+            if (child.getType() == Condition.Type.PATTERN && !(child instanceof TimedConditionImpl)) {
+                signalAdapterIndexes[nbrOfFilters] = signalAdapterCounter[0]++;
+                filterIndexes[nbrOfFilters++]      = buildStepFilter(ctx, group, (PatternImpl) child, filters, seqIdx);
+            } else {
+                inputs[nbrOfInputGates++] = buildStepGate(ctx, group, child, filters, stepGates, gateCounter, seqIdx, signalAdapterCounter);
+            }
         }
+        filterIndexes        = Arrays.copyOf(filterIndexes, nbrOfFilters);
+        signalAdapterIndexes = Arrays.copyOf(signalAdapterIndexes, nbrOfFilters);
+        inputs               = Arrays.copyOf(inputs, nbrOfInputGates);
         boolean statusCanRevert = (type == Condition.Type.XOR || type == Condition.Type.XNOR);
         for (LogicGate input : inputs) {
             if (input.isStatusCanRevert()) {
@@ -797,13 +796,13 @@ public class KiePackagesBuilder {
         LogicGate parent = new LogicGate(
                 op,
                 gateCounter[0]++,
-                new int[0],
-                new int[0],
-                inputs.length,
+                filterIndexes,
+                signalAdapterIndexes,
+                nbrOfInputGates,
                 statusCanRevert);
         parent.setInputGates(inputs);
-        for (int k = 0; k < inputs.length; k++) {
-            inputs[k].setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(parent, k + 1)));
+        for (int k = 0; k < nbrOfInputGates; k++) {
+            inputs[k].setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(parent, nbrOfFilters + k + 1)));
         }
         // oneOf() reversion (MATCHED → UNMATCHED) resets the enclosing sequence via VetoSignalProcessor.
         // noneOrAll() keeps the default clearParentBit path — its partial-match state is self-resolving.
@@ -812,6 +811,22 @@ public class KiePackagesBuilder {
         }
         stepGates.add(parent);
         return parent;
+    }
+
+    private int buildStepFilter(RuleContext ctx, GroupElement group, PatternImpl patternImpl,
+                                List<Pattern> filters, int seqIdx) {
+        int filterIdx = filters.size();
+        RuleConditionElement built = buildPattern(ctx, group, patternImpl);
+        if (!(built instanceof Pattern)) {
+            throw new IllegalStateException(
+                    "SEQUENCE leaf must compile to a simple Pattern, got " + built);
+        }
+        filters.add((Pattern) built);
+        Variable stepVar = patternImpl.getPatternVariable();
+        if (stepVar != null) {
+            ctx.sequences().bindVariable(stepVar, seqIdx, filterIdx);
+        }
+        return filterIdx;
     }
 
     private static int predicateFor(Condition.Type t) {

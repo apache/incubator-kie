@@ -21,9 +21,17 @@ package org.drools.modelcompiler;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.drools.base.definitions.rule.impl.RuleImpl;
+import org.drools.base.reteoo.sequencing.Sequence;
+import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
+import org.drools.base.reteoo.sequencing.signalprocessors.LogicGateOutputSignalProcessor;
+import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
+import org.drools.base.reteoo.sequencing.steps.LogicCircuitStep;
+import org.drools.base.rule.RuleConditionElement;
 import org.drools.model.Rule;
 import org.drools.model.Variable;
 import org.drools.model.impl.ModelImpl;
+import org.drools.model.impl.RuleBuilder;
 import org.drools.modelcompiler.domain.SensorEvents.AlarmRaised;
 import org.drools.modelcompiler.domain.SensorEvents.CalibrationPassed;
 import org.drools.modelcompiler.domain.SensorEvents.HeartbeatOk;
@@ -32,6 +40,7 @@ import org.drools.modelcompiler.domain.SensorEvents.OperatorAcknowledged;
 import org.drools.modelcompiler.domain.SensorEvents.SensorActivated;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.kie.api.KieBase;
 import org.kie.api.runtime.KieSession;
 import org.kie.api.runtime.rule.FactHandle;
 
@@ -39,6 +48,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.drools.model.DSL.declarationOf;
 import static org.drools.model.DSL.execute;
 import static org.drools.model.PatternDSL.and;
+import static org.drools.model.PatternDSL.noneOrAll;
+import static org.drools.model.PatternDSL.oneOf;
 import static org.drools.model.PatternDSL.or;
 import static org.drools.model.PatternDSL.pattern;
 import static org.drools.model.PatternDSL.rule;
@@ -328,5 +339,145 @@ public class PatternDSLSequenceCompositeTest {
         insertAndFire(new OperatorAcknowledged("sensor-1", "alice"));
 
         assertThat(results).containsExactly("acknowledged");
+    }
+
+    @Test
+    public void andOfTwoPatternsBuildsOneGateWithBothPatternsAsItsDirectInputs() {
+        Rule rule =
+                rule("and-one-gate").build(
+                        pattern(station),
+                        sequence(
+                                pattern(sensorActivated).expr("anchor", a -> a.getSensorId().equals("sensor-1")),
+                                and(
+                                        pattern(heartbeat).expr("hb", h -> h.getSensorId().equals("sensor-1")),
+                                        pattern(alarm).expr("hi", al -> al.getSeverity().equals("high"))
+                                ),
+                                pattern(ack).expr("ack", a -> a.getOperator().equals("alice"))
+                        ),
+                        execute(() -> { })
+                );
+
+        LogicGate[] gates = gatesOfStep(KieBaseBuilder.createKieBaseFromModel(new ModelImpl().addRule(rule)), "and-one-gate", 1);
+
+        assertThat(gates).hasSize(1);
+        assertThat(gates[0].getSignalAdapterIndexes()).containsExactly(1, 2);
+        assertThat(gates[0].getOutput()).isSameAs(TerminatingSignalProcessor.get());
+    }
+
+    @Test
+    public void andOfOneOfAndPatternBuildsTwoGatesWithThePatternAsADirectInputOfTheAnd() {
+        Rule rule =
+                rule("and-of-oneof-two-gates").build(
+                        pattern(station),
+                        sequence(
+                                pattern(sensorActivated).expr("anchor", a -> a.getSensorId().equals("sensor-1")),
+                                and(
+                                        oneOf(
+                                                pattern(heartbeat).expr("hb", h -> h.getSensorId().equals("sensor-1")),
+                                                pattern(alarm).expr("hi", al -> al.getSeverity().equals("high"))
+                                        ),
+                                        pattern(calibration).expr("cal", c -> c.getSensorId().equals("sensor-1"))
+                                ),
+                                pattern(ack).expr("ack", a -> a.getOperator().equals("alice"))
+                        ),
+                        execute(() -> { })
+                );
+
+        LogicGate[] gates = gatesOfStep(KieBaseBuilder.createKieBaseFromModel(new ModelImpl().addRule(rule)), "and-of-oneof-two-gates", 1);
+
+        assertThat(gates).hasSize(2);
+        LogicGate oneOfGate = gates[0];
+        LogicGate andGate   = gates[1];
+        assertThat(oneOfGate.getSignalAdapterIndexes()).containsExactly(1, 2);
+        assertThat(oneOfGate.getOutput()).isInstanceOf(LogicGateOutputSignalProcessor.class);
+        assertThat(andGate.getSignalAdapterIndexes()).containsExactly(3);
+        assertThat(andGate.isStatusCanRevert()).as("an AND over a revertable oneOf can revert").isTrue();
+        assertThat(andGate.getOutput()).isSameAs(TerminatingSignalProcessor.get());
+    }
+
+    @Test
+    public void andOfPatternOneOfAndPatternAdvancesOnlyOnceBothPatternsAndTheOneOfHaveMatched() {
+        // Step 1 is and(heartbeat, oneOf(alarm, calibration), ack-operator "bob"): heartbeat and bob are
+        // the AND's direct inputs (bits 1 and 2), and the oneOf gate signals the bit after them (bit 3).
+        final List<String> results = new ArrayList<>();
+
+        Rule rule =
+                rule("and-pattern-oneof-pattern").build(
+                        pattern(station),
+                        sequence(
+                                pattern(sensorActivated).expr("anchor", a -> a.getSensorId().equals("sensor-1")),
+                                and(
+                                        pattern(heartbeat).expr("hb", h -> h.getSensorId().equals("sensor-1")),
+                                        oneOf(
+                                                pattern(alarm).expr("hi", al -> al.getSeverity().equals("high")),
+                                                pattern(calibration).expr("cal", c -> c.getSensorId().equals("sensor-1"))
+                                        ),
+                                        pattern(ack).expr("bob", a -> a.getOperator().equals("bob"))
+                                ),
+                                pattern(ack).expr("alice", a -> a.getOperator().equals("alice"))
+                        ),
+                        execute(() -> results.add("acknowledged"))
+                );
+
+        ksession = KieBaseBuilder.createKieBaseFromModel(new ModelImpl().addRule(rule)).newKieSession();
+
+        insertAndFire(new MonitoringStation("station-1"));
+        insertAndFire(new SensorActivated("sensor-1"));
+        insertAndFire(new HeartbeatOk("sensor-1"));
+        insertAndFire(new AlarmRaised("sensor-1", "high"));            // oneOf matched; bob still missing
+        insertAndFire(new OperatorAcknowledged("sensor-1", "alice"));  // step 1 still active: ignored
+        assertThat(results).isEmpty();
+
+        insertAndFire(new OperatorAcknowledged("sensor-1", "bob"));    // third input → step 1 advances
+        insertAndFire(new OperatorAcknowledged("sensor-1", "alice"));
+        assertThat(results).containsExactly("acknowledged");
+    }
+
+    @Test
+    public void andOfPatternAndNoneOrAllWaitsWhileTheNoneOrAllIsPartial() {
+        // Step 1 is and(heartbeat, noneOrAll(alarm, calibration)): heartbeat is the AND's direct input (bit 1)
+        // and the noneOrAll gate signals bit 2. noneOrAll matches on activation with neither input; the alarm
+        // alone makes it revert, which must clear bit 2 of the AND, not the heartbeat's bit 1.
+        final List<String> results = new ArrayList<>();
+
+        Rule rule =
+                rule("and-pattern-noneorall").build(
+                        pattern(station),
+                        sequence(
+                                pattern(sensorActivated).expr("anchor", a -> a.getSensorId().equals("sensor-1")),
+                                and(
+                                        pattern(heartbeat).expr("hb", h -> h.getSensorId().equals("sensor-1")),
+                                        noneOrAll(
+                                                pattern(alarm).expr("hi", al -> al.getSeverity().equals("high")),
+                                                pattern(calibration).expr("cal", c -> c.getSensorId().equals("sensor-1"))
+                                        )
+                                ),
+                                pattern(ack).expr("ack", a -> a.getOperator().equals("alice"))
+                        ),
+                        execute(() -> results.add("acknowledged"))
+                );
+
+        ksession = KieBaseBuilder.createKieBaseFromModel(new ModelImpl().addRule(rule)).newKieSession();
+
+        insertAndFire(new MonitoringStation("station-1"));
+        insertAndFire(new SensorActivated("sensor-1"));
+        insertAndFire(new AlarmRaised("sensor-1", "high"));            // noneOrAll partial → reverts
+        insertAndFire(new HeartbeatOk("sensor-1"));
+        insertAndFire(new OperatorAcknowledged("sensor-1", "alice"));  // step 1 still active: ignored
+        assertThat(results).isEmpty();
+
+        insertAndFire(new CalibrationPassed("sensor-1"));              // noneOrAll all → step 1 advances
+        insertAndFire(new OperatorAcknowledged("sensor-1", "alice"));
+        assertThat(results).containsExactly("acknowledged");
+    }
+
+    private static LogicGate[] gatesOfStep(KieBase kbase, String ruleName, int step) {
+        RuleImpl ruleImpl = (RuleImpl) kbase.getRule(RuleBuilder.DEFAULT_PACKAGE, ruleName);
+        for (RuleConditionElement element : ruleImpl.getLhs().getChildren()) {
+            if (element instanceof Sequence) {
+                return ((LogicCircuitStep) ((Sequence) element).getSteps()[step]).getCircuit().getGates();
+            }
+        }
+        throw new IllegalStateException("rule " + ruleName + " has no sequence");
     }
 }
