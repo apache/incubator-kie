@@ -1,0 +1,177 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ * <p>
+ * http://www.apache.org/licenses/LICENSE-2.0
+ * <p>
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+package org.drools.drl10.migration.cli;
+
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.nio.charset.MalformedInputException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.Callable;
+import java.util.stream.Stream;
+
+import org.drools.drl10.migration.DrlMigration;
+import picocli.CommandLine;
+import picocli.CommandLine.Command;
+import picocli.CommandLine.Model.CommandSpec;
+import picocli.CommandLine.Option;
+import picocli.CommandLine.Parameters;
+import picocli.CommandLine.Spec;
+
+@Command(name = "migrate",
+        mixinStandardHelpOptions = true,
+        description = "Rewrites the legacy DRL syntax of the .drl files under PATH (or of the PATH file) in place.")
+public class Migrate implements Callable<Integer> {
+
+    static final String DEFAULT_BACKUP_DIR_NAME = ".drl10-migration-backups";
+
+    @Parameters(index = "0", paramLabel = "PATH", description = "A .drl file, or a directory scanned recursively for .drl files.")
+    private Path target;
+
+    @Option(names = "--dry-run", description = "Report the files that would be rewritten, without modifying them.")
+    private boolean dryRun;
+
+    @Option(names = "--no-backup", description = "Rewrite files in place without creating backups.")
+    private boolean noBackup;
+
+    @Option(names = "--backup-dir", paramLabel = "DIR", description = "Store backups under DIR instead of the default " + DEFAULT_BACKUP_DIR_NAME + " directory next to PATH.")
+    private Path backupDir;
+
+    @Spec
+    private CommandSpec spec;
+
+    private final DrlMigration migration = new DrlMigration();
+
+    @Override
+    public Integer call() throws IOException {
+        if (noBackup && backupDir != null) {
+            throw new CommandLine.ParameterException(spec.commandLine(), "--backup-dir cannot be used together with --no-backup");
+        }
+        PrintWriter out = spec.commandLine().getOut();
+        PrintWriter err = spec.commandLine().getErr();
+
+        Path normalizedTarget = target.toAbsolutePath().normalize();
+        if (!Files.exists(normalizedTarget)) {
+            err.println("Target does not exist: " + normalizedTarget);
+            return 2;
+        }
+
+        List<Path> drlFiles = findDrlFiles(normalizedTarget);
+        if (drlFiles.isEmpty()) {
+            out.println("No .drl files found under " + normalizedTarget);
+            return 0;
+        }
+
+        List<Rewrite> rewrites = new ArrayList<>();
+        List<Path> skipped = new ArrayList<>();
+        for (Path file : drlFiles) {
+            DrlFile drl;
+            try {
+                drl = DrlFile.read(file);
+            } catch (MalformedInputException e) {
+                err.println("Skipped (not valid UTF-8): " + file);
+                skipped.add(file);
+                continue;
+            }
+            String migrated = migration.rewrite(drl.content());
+            if (!migrated.equals(drl.content())) {
+                rewrites.add(new Rewrite(drl, migrated));
+            }
+        }
+
+        if (rewrites.isEmpty() && skipped.isEmpty()) {
+            out.println("Scanned " + drlFiles.size() + " DRL file(s). No changes needed.");
+            return 0;
+        }
+
+        Path root = Files.isDirectory(normalizedTarget) ? normalizedTarget : normalizedTarget.getParent();
+        Path backupRoot = null;
+        if (!dryRun && !noBackup && !rewrites.isEmpty()) {
+            backupRoot = backupDir != null ? backupDir.toAbsolutePath().normalize() : defaultBackupRoot(normalizedTarget);
+            Files.createDirectories(backupRoot);
+        }
+
+        for (Rewrite rewrite : rewrites) {
+            Path file = rewrite.drl().path();
+            if (dryRun) {
+                out.println("Would rewrite: " + file);
+                continue;
+            }
+            if (backupRoot != null) {
+                Path backupFile = backupRoot.resolve(root.relativize(file)).normalize();
+                Files.createDirectories(backupFile.getParent());
+                Files.copy(file, backupFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+            }
+            rewrite.drl().write(rewrite.migrated());
+            out.println("Rewrote: " + file);
+        }
+
+        out.println();
+        out.println("Summary");
+        out.println("Scanned: " + drlFiles.size() + " file(s)");
+        out.println("Changed: " + rewrites.size() + " file(s)");
+        if (!skipped.isEmpty()) {
+            out.println("Skipped: " + skipped.size() + " file(s)");
+        }
+        if (dryRun) {
+            out.println("Mode: dry-run");
+        } else if (backupRoot != null) {
+            out.println("Backup: " + backupRoot);
+        } else if (noBackup) {
+            out.println("Backup: disabled");
+        }
+        return skipped.isEmpty() ? 0 : 1;
+    }
+
+    private static List<Path> findDrlFiles(Path target) throws IOException {
+        if (Files.isRegularFile(target)) {
+            return isDrlFile(target) ? List.of(target) : List.of();
+        }
+        try (Stream<Path> stream = Files.walk(target)) {
+            return stream
+                    .filter(Files::isRegularFile)
+                    .filter(Migrate::isDrlFile)
+                    .sorted(Comparator.naturalOrder())
+                    .toList();
+        }
+    }
+
+    private static boolean isDrlFile(Path path) {
+        return path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".drl");
+    }
+
+    /**
+     * {@code <parent of target>/.drl10-migration-backups/<timestamp>/}, followed by the directory name when the target is a directory.
+     */
+    private static Path defaultBackupRoot(Path target) {
+        String timestamp = new SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date());
+        Path timestampDir = target.getParent().resolve(DEFAULT_BACKUP_DIR_NAME).resolve(timestamp);
+        return Files.isDirectory(target) ? timestampDir.resolve(target.getFileName()) : timestampDir;
+    }
+
+    private record Rewrite(DrlFile drl, String migrated) {
+    }
+}
