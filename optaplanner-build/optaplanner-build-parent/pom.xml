@@ -64,6 +64,8 @@
     <version.org.ow2.asm>9.11.1</version.org.ow2.asm>
     <version.org.slf4j>2.0.17</version.org.slf4j><!-- TODO keep in sync with quarkus-bom -->
     <version.org.eclipse.parsson>1.1.8</version.org.eclipse.parsson>
+    <version.org.eclipse.yasson>3.0.7</version.org.eclipse.yasson>
+    <version.org.eclipse.yasson.legacy>3.0.5</version.org.eclipse.yasson.legacy>
     <version.org.springframework>7.0.9</version.org.springframework>
     <version.org.springframework.boot>4.1.1</version.org.springframework.boot>
     <version.org.xerial.snappy>1.1.10.12</version.org.xerial.snappy>
@@ -181,6 +183,13 @@
         <type>pom</type>
         <scope>import</scope>
       </dependency>
+      <!-- CVE-2026-132043: quarkus-bom 3.33.x manages yasson 3.0.4 (vulnerable). 3.0.5 is the last release of the legacy
+           org.eclipse:yasson coordinate and redirects to org.eclipse.yasson:yasson, managed below. -->
+      <dependency>
+        <groupId>org.eclipse</groupId>
+        <artifactId>yasson</artifactId>
+        <version>${version.org.eclipse.yasson.legacy}</version>
+      </dependency>
       <dependency>
         <groupId>io.quarkus</groupId>
         <artifactId>quarkus-bom</artifactId>
@@ -252,6 +261,11 @@
         <groupId>org.eclipse.parsson</groupId>
         <artifactId>parsson</artifactId>
         <version>${version.org.eclipse.parsson}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.eclipse.yasson</groupId>
+        <artifactId>yasson</artifactId>
+        <version>${version.org.eclipse.yasson}</version>
       </dependency>
       <!-- OpenRewrite -->
       <dependency>
