@@ -1,0 +1,59 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ * <p>
+ * http://www.apache.org/licenses/LICENSE-2.0
+ * <p>
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+package org.drools.drl10.migration;
+
+import org.antlr.v4.runtime.CommonTokenStream;
+import org.antlr.v4.runtime.TokenStreamRewriter;
+import org.antlr.v4.runtime.tree.ParseTreeWalker;
+import org.antlr.v4.runtime.tree.TerminalNode;
+import org.drools.drl10.migration.antlr.DRLParser;
+import org.drools.drl10.migration.antlr.DRLParserBaseListener;
+
+/**
+ * Token-based replacement of &&/|| with and/or in LHS pattern composition, skipping RHS and constraint expressions.
+ */
+public class LhsLogicalOperatorRewriter extends BaseDrlRewriter {
+
+    @Override
+    public String rewrite(String drl) {
+        return rewriteWithParser(drl, this::process);
+    }
+
+    private void process(DRLParser parser, DRLParser.CompilationUnitContext cu, CommonTokenStream tokens, TokenStreamRewriter rewriter) {
+        ParseTreeWalker.DEFAULT.walk(new DRLParserBaseListener() {
+            @Override
+            public void enterLhsOr(DRLParser.LhsOrContext ctx) {
+                for (TerminalNode or : ctx.OR()) {
+                    if ("||".equals(or.getText())) {
+                        rewriter.replace(or.getSymbol(), "or");
+                    }
+                }
+            }
+
+            @Override
+            public void enterLhsAnd(DRLParser.LhsAndContext ctx) {
+                for (TerminalNode and : ctx.AND()) {
+                    if ("&&".equals(and.getText())) {
+                        rewriter.replace(and.getSymbol(), "and");
+                    }
+                }
+            }
+        }, cu);
+    }
+}
