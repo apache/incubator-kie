@@ -80,10 +80,17 @@ Requires Java 17 or later.
 - `--no-backup`: rewrite files in place without creating backups
 - `--backup-dir <dir>`: store backups under the given directory
 
-By default, the original files are backed up next to the target:
+By default, the original files are backed up next to the target. For a directory target, the backups keep the
+directory structure:
 
 ```text
-.drl10-migration-backups/<timestamp>/<target-name>/...
+.drl10-migration-backups/<timestamp>/<target-directory-name>/...
+```
+
+For a single file target, the backup is the file itself:
+
+```text
+.drl10-migration-backups/<timestamp>/<file-name>.drl
 ```
 
 ### Character encoding
