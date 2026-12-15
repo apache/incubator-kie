@@ -54,9 +54,32 @@ A file is not modified, and is reported as skipped, when:
 - the migration would produce DRL with syntax errors (`Skipped (migration produced invalid DRL): <file>: ...`), for example
   half constraints nested in parentheses such as `age ((> 30 && < 40) || (> 10 && < 20))`: migrate these by hand.
 
-## Usage
+## Getting the tool
 
-Get `org.drools:drools-drl10-migration-cli` from Maven Central, then run:
+The tool is a single executable jar, published to Maven Central as `org.drools:drools-drl10-migration-cli`.
+Use the latest version; the available versions are listed at
+https://central.sonatype.com/artifact/org.drools/drools-drl10-migration-cli.
+
+Download it directly:
+
+```bash
+VERSION=<version>
+curl -LO https://repo1.maven.org/maven2/org/drools/drools-drl10-migration-cli/${VERSION}/drools-drl10-migration-cli-${VERSION}.jar
+```
+
+or with Maven, which copies it into the current directory:
+
+```bash
+mvn dependency:copy -Dartifact=org.drools:drools-drl10-migration-cli:<version> -DoutputDirectory=.
+```
+
+Check it runs:
+
+```bash
+java -jar drools-drl10-migration-cli-<version>.jar --version
+```
+
+## Usage
 
 ```bash
 java -jar drools-drl10-migration-cli-<version>.jar migrate <path>
