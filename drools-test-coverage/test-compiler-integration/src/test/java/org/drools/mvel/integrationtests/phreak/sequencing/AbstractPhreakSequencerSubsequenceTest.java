@@ -62,6 +62,8 @@ public class AbstractPhreakSequencerSubsequenceTest {
     InternalFactHandle fhA0;
     BuildContext       buildContext;
     Sequence           seq0;
+    Sequence           seq1;
+    Sequence           seq2;
     SequenceNode       snode;
 
     Pattern bpattern;
@@ -181,6 +183,17 @@ public class AbstractPhreakSequencerSubsequenceTest {
             return -1;
         }
         return leafSequences.get(0).getStep();
+    }
+
+    public int getCurrentSequenceStep(SequencerMemory sqncrMemory) {
+        if (sqncrMemory.getStackDepth() == 0) {
+            return -1;
+        }
+        SequenceMemory current = sqncrMemory.getCurrentSequence();
+        if (current.getStep() == current.getSequence().getSteps().length) {
+            return -1;
+        }
+        return current.getStep();
     }
 
     public void getLeafSequences(SequencerMemory sqncrMemory, SequenceMemory sqncMemory, List<SequenceMemory> leafSequences) {

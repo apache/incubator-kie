@@ -40,7 +40,11 @@ public interface Step {
         return new StepFactory(StepFactoryType.LOGIC_CIRCUIT, circuit, null, null, FailStackFailureHandler.getInstance());
     }
 
-    enum StepFactoryType { LOGIC_CIRCUIT }
+    static StepFactory of(Sequence sequence) {
+        return new StepFactory(StepFactoryType.SEQUENCE, null, sequence, null, FailStackFailureHandler.getInstance());
+    }
+
+    enum StepFactoryType { LOGIC_CIRCUIT, SEQUENCE }
 
     class StepFactory {
         private final StepFactoryType          type;
@@ -68,6 +72,8 @@ public interface Step {
             switch (type) {
                 case LOGIC_CIRCUIT:
                     return new LogicCircuitStep(circuit, failureHandler);
+                case SEQUENCE:
+                    return new SequenceStep(sequence, failureHandler);
                 default:
                     throw new IllegalArgumentException("Unsupported step type: " + type);
             }

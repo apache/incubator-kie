@@ -20,6 +20,8 @@ package org.drools.base.reteoo.sequencing;
 
 import org.drools.base.base.ValueResolver;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
+import org.drools.base.reteoo.sequencing.steps.SequenceStep;
+import org.drools.base.reteoo.sequencing.steps.Step;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,6 +39,11 @@ public class Sequencer {
 
     public static List<Sequence> populateSequences(Sequence sequence, List<Sequence> list) {
         list.add(sequence);
+        for (Step step : sequence.getSteps()) {
+            if (step instanceof SequenceStep) {
+                populateSequences(((SequenceStep) step).getChildSequence(), list);
+            }
+        }
         return list;
     }
 

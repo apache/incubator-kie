@@ -70,3 +70,20 @@ G10 compares loopOverhead against these figures from the next phase gate.
 Benchmark                         (variant)   Mode  Cnt      Score      Error  Units
 EndToEndBenchmarks.loopOverhead        loop  thrpt   10  42586.428 ± 3020.322  ops/s
 EndToEndBenchmarks.loopOverhead        flat  thrpt   10  43287.210 ±  824.892  ops/s
+
+added by 3.2
+Recorded 2026-12-16 on chunk 3.2 (uncommitted, on 3d0cd8a7a50), same JDK, machine and run.sh; JMH defaults of the annotations
+(2 forks, 3 warm-up x 1 s, 5 measurement x 1 s). Command: bash sequencing-review-bench/run.sh 'subSequenceOverhead|signalThroughput'.
+One operation inserts B, C and D, fires once, deletes them and updates the driving fact. The three steps are hand-wired with
+SessionSupport: levels "0" in the root, "1" as one child sequence that is the root's only step, "2" as a child inside such a child,
+so "0" is the reference of the other two. The setup of each variant checks twice that the rule fires on D and not before it.
+Taken with IntelliJ closed, no other JVM running, and the 1-minute load below 1.5 at the start (1.48; 2.02 at the end).
+signalThroughput, run in the same invocation as a control of machine state, read 722624.957 ± 2961.904 ops/s. Level "1" is
+bimodal between forks (fork 1 about 927,000, fork 2 about 977,000 ops/s, each steady within itself), so its error is that
+spread; a G10 of that row reads the per-fork iterations. Two earlier runs the same evening, under the load of a build and of
+IntelliJ, are not recorded. G10 compares subSequenceOverhead against these figures from the next phase gate.
+
+Benchmark                               (levels)   Mode  Cnt        Score       Error  Units
+EndToEndBenchmarks.subSequenceOverhead         0  thrpt   10  1004702.169 ± 28064.205  ops/s
+EndToEndBenchmarks.subSequenceOverhead         1  thrpt   10   952274.275 ± 40564.407  ops/s
+EndToEndBenchmarks.subSequenceOverhead         2  thrpt   10   948845.748 ± 16894.930  ops/s

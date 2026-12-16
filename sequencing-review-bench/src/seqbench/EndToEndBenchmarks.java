@@ -373,4 +373,83 @@ public class EndToEndBenchmarks {
         s.operations++;
         return s.completions;
     }
+
+    /**
+     * One operation is the three events of signalThroughput, B, C and D, each ending one step, and one rule firing. The
+     * three steps are hand-wired at the given nesting level: "0" in the root, "1" as one child sequence that is the root's
+     * only step, "2" as a child inside such a child. "0" is the reference of the other two.
+     */
+    @State(Scope.Thread)
+    public static class SubSequenceOverhead {
+        @Param({"0", "1", "2"})
+        public int levels;
+
+        KieSession session;
+        FactHandle driver;
+        Driver     driverFact;
+        long       completions;
+        long       operations;
+
+        @Setup(Level.Trial)
+        public void setup() {
+            Sequence sequence = new Sequence(levels, Step.of(new LogicCircuit(stepGate(0))), Step.of(new LogicCircuit(stepGate(1))),
+                                             Step.of(new LogicCircuit(stepGate(2))));
+            for (int level = levels - 1; level >= 0; level--) {
+                sequence = new Sequence(level, Step.of(sequence));
+            }
+            session = SessionSupport.session(sequence, CounterOverhead.filter(BEvent.class, "b"), CounterOverhead.filter(CEvent.class, "c"),
+                                             CounterOverhead.filter(DEvent.class, "d"));
+            driver = session.getFactHandles().iterator().next();
+            driverFact = (Driver) ((InternalFactHandle) driver).getObject();
+            // completions == operations cannot see a sequence that completes before its last event.
+            completesOnlyOnTheLastEvent();
+            completesOnlyOnTheLastEvent();
+        }
+
+        void completesOnlyOnTheLastEvent() {
+            FactHandle b = session.insert(new BEvent(0, "b"));
+            FactHandle c = session.insert(new CEvent(0, "c"));
+            int firedBeforeD = session.fireAllRules();
+            FactHandle d = session.insert(new DEvent(0, "d"));
+            int firedOnD = session.fireAllRules();
+            if (firedBeforeD != 0 || firedOnD != 1) {
+                throw new IllegalStateException("levels " + levels + ": " + firedBeforeD + " firings before D, " + firedOnD + " on D");
+            }
+            session.delete(b);
+            session.delete(c);
+            session.delete(d);
+            session.update(driver, driverFact);
+            session.fireAllRules();
+        }
+
+        // Gate, filter and adapter index are the step's, in the innermost sequence.
+        static LogicGate stepGate(int step) {
+            LogicGate gate = new LogicGate(LogicGate.AND, step, new int[]{step}, new int[]{step}, 0);
+            gate.setOutput(TerminatingSignalProcessor.get());
+            return gate;
+        }
+
+        @TearDown(Level.Trial)
+        public void tearDown() {
+            session.dispose();
+            if (completions != operations) {
+                throw new IllegalStateException("operations " + operations + ", completions " + completions);
+            }
+        }
+    }
+
+    @Benchmark
+    public long subSequenceOverhead(SubSequenceOverhead s) {
+        FactHandle b = s.session.insert(new BEvent(0, "b"));
+        FactHandle c = s.session.insert(new CEvent(0, "c"));
+        FactHandle d = s.session.insert(new DEvent(0, "d"));
+        s.completions += s.session.fireAllRules();
+        s.session.delete(b);
+        s.session.delete(c);
+        s.session.delete(d);
+        s.session.update(s.driver, s.driverFact);
+        s.session.fireAllRules();
+        s.operations++;
+        return s.completions;
+    }
 }

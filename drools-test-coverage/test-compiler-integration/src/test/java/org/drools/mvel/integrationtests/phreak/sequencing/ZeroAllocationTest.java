@@ -26,6 +26,7 @@ import org.drools.base.base.ClassObjectType;
 import org.drools.base.base.ValueResolver;
 import org.drools.base.reteoo.BaseTuple;
 import org.drools.base.reteoo.sequencing.Sequence;
+import org.drools.base.reteoo.sequencing.Sequence.LoopController;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 import org.drools.base.reteoo.sequencing.signalprocessors.ConditionalSignalCounter;
 import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
@@ -224,6 +225,52 @@ public class ZeroAllocationTest extends AbstractPhreakSequencerSubsequenceTest {
         assertThat(keyOfAnchor.context.tuple).as("the filter does not keep the last left tuple after a delivery").isNull();
         assertThat(sequenceMemory.getStep()).isEqualTo(0);
         assertThat(sequenceMemory.getLogicGateMemory()[0]).isEqualTo(0b01L);
+    }
+
+    @Test
+    public void signalsThatCompleteAChildInsideALoopAndActivateItAgainAllocateNothing() {
+        initKBaseWithEmptyRule();
+
+        // Root of one step, a child sequence of one step (one gate over filter 0, B), under a loop that never ends: every B
+        // completes the child, pops it, ends the root's pass, and the next pass activates the child again on the same memory.
+        LogicGate bGate = new LogicGate(LogicGate.AND, 0, new int[] {0}, new int[] {0}, 0);
+        bGate.setOutput(TerminatingSignalProcessor.get());
+        seq1 = new Sequence(1, Step.of(new LogicCircuit(bGate)));
+        seq0 = new Sequence(0, Step.of(seq1));
+        seq0.setController(new LoopController(m -> true));
+        seq0.setFilters(new Pattern[] {bpattern});
+        rule.addSequence(seq0);
+        kbase.addPackage(pkg);
+        createSession();
+
+        SequenceMemory root = sequencerMemory.getSequenceMemory(seq0);
+        SequenceMemory child = sequencerMemory.getSequenceMemory(seq1);
+        InternalFactHandle bHandle = (InternalFactHandle) session.insert(new BEvent(0, "b"));
+        AlphaAdapter bAdapter = alphaAdapterOf(BEvent.class);
+        CountingPropagationContext pctx = new CountingPropagationContext();
+
+        assertThat(root.getCount()).as("the insert ended one pass").isEqualTo(1);
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(2);
+
+        for (int i = 0; i < WARM_UP_SIGNALS; i++) {
+            bAdapter.assertObject(bHandle, pctx, session);
+        }
+        System.gc();
+
+        long before = THREADS.getCurrentThreadAllocatedBytes();
+        for (int i = 0; i < MEASURED_SIGNALS; i++) {
+            bAdapter.assertObject(bHandle, pctx, session);
+        }
+        long after = THREADS.getCurrentThreadAllocatedBytes();
+
+        assertThat(after - before).as("bytes allocated by %d child completions and activations", MEASURED_SIGNALS).isZero();
+
+        assertThat(pctx.propagationNumber).isEqualTo(WARM_UP_SIGNALS + MEASURED_SIGNALS);
+        assertThat(root.getCount()).as("one pass per signal").isEqualTo(1 + WARM_UP_SIGNALS + MEASURED_SIGNALS);
+        assertThat(sequencerMemory.getSequenceMemory(seq1)).as("the child's memory is reused").isSameAs(child);
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(2);
+        assertThat(sequencerMemory.getCurrentSequence()).isSameAs(child);
+        assertThat(child.getStep()).isEqualTo(0);
     }
 
     @Test

@@ -23,6 +23,7 @@ import org.drools.base.reteoo.sequencing.signalprocessors.ConditionalSignalCount
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
 import org.drools.base.reteoo.sequencing.signalprocessors.SignalProcessor;
 import org.drools.base.reteoo.sequencing.steps.LogicCircuitStep;
+import org.drools.base.reteoo.sequencing.steps.SequenceStep;
 import org.drools.base.reteoo.sequencing.steps.Step;
 import org.drools.base.reteoo.sequencing.steps.Step.StepFactory;
 import org.drools.base.rule.Declaration;
@@ -116,12 +117,25 @@ public class Sequence implements RuleConditionElement {
         for (int i = 0; i < gates.length; i++) {
             size += gates[i].getFilterIndexes().length;
         }
+        for (int i = 0; i < steps.length; i++) {
+            if (steps[i] instanceof SequenceStep) {
+                size += ((SequenceStep) steps[i]).getChildSequence().ownedSlots.length;
+            }
+        }
         int[] slots = new int[size];
         int next = 0;
         for (int i = 0; i < gates.length; i++) {
             int[] filterIndexes = gates[i].getFilterIndexes();
             System.arraycopy(filterIndexes, 0, slots, next, filterIndexes.length);
             next += filterIndexes.length;
+        }
+        // A child's slots are the parent's too: a restart of the parent must not leave the facts its child matched.
+        for (int i = 0; i < steps.length; i++) {
+            if (steps[i] instanceof SequenceStep) {
+                int[] childSlots = ((SequenceStep) steps[i]).getChildSequence().ownedSlots;
+                System.arraycopy(childSlots, 0, slots, next, childSlots.length);
+                next += childSlots.length;
+            }
         }
         ownedSlots = slots;
     }
