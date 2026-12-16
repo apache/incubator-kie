@@ -201,50 +201,56 @@ public class Sequence implements RuleConditionElement {
     public enum FailureCause { DEADLINE, STEP_TIMEOUT, DELAY, COUNTER }
 
     public interface SequenceController {
-        default void start(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
-            sequenceMemory.setStep(0);
-            sequenceMemory.sequence.steps[0].activate(sequenceMemory, valueResolver);
-        }
+        void start(SequenceMemory memory, ValueResolver valueResolver);
 
-        default void restart(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
-            sequenceMemory.sequence.steps[sequenceMemory.getStep()].deactivate(sequenceMemory, valueResolver);
-            sequenceMemory.clearData();
-            start(sequenceMemory, valueResolver);
-        }
-
-        default void next(SequenceMemory memory, ValueResolver valueResolver) {
-
-        }
+        void next(SequenceMemory memory, ValueResolver valueResolver);
 
         void end(SequenceMemory memory, ValueResolver valueResolver);
+
+        void restart(SequenceMemory memory, ValueResolver valueResolver);
     }
 
     public static class DefaultController implements SequenceController {
         private static final DefaultController INSTANCE = new DefaultController();
 
-        private DefaultController() {}
+        protected DefaultController() {}
 
         public static DefaultController getInstance() {
             return INSTANCE;
         }
 
-        public void next(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
+        @Override
+        public void start(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
+            sequenceMemory.setStep(0);
+            sequenceMemory.getSequence().steps[0].activate(sequenceMemory, valueResolver);
+        }
+
+        @Override
+        public final void next(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
             Sequence sequence = sequenceMemory.getSequence();
-            int step = sequenceMemory.getStep();
-
-            sequence.steps[step].deactivate(sequenceMemory, valueResolver);
-            step = sequenceMemory.incrementStep();
-
-            if (step < sequenceMemory.getSequence().getSteps().length) {
+            sequence.steps[sequenceMemory.getStep()].deactivate(sequenceMemory, valueResolver);
+            int step = sequenceMemory.incrementStep();
+            if (step < sequence.steps.length) {
                 sequence.steps[step].activate(sequenceMemory, valueResolver);
-            } else {
-                end(sequenceMemory, valueResolver);
+                return;
             }
+            end(sequenceMemory, valueResolver);
         }
 
         @Override
         public void end(SequenceMemory sequenceMemory, ValueResolver valueResolver)  {
             Sequence.complete(sequenceMemory, valueResolver);
+        }
+
+        @Override
+        public void restart(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
+            Sequence sequence = sequenceMemory.getSequence();
+            int step = sequenceMemory.getStep();
+            if (step < sequence.steps.length) {
+                sequence.steps[step].deactivate(sequenceMemory, valueResolver);
+            }
+            sequenceMemory.clearData();
+            start(sequenceMemory, valueResolver);
         }
 
         @Override
