@@ -44,6 +44,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 public class Sequence implements RuleConditionElement {
@@ -57,13 +58,23 @@ public class Sequence implements RuleConditionElement {
 
     private SequenceController controller;
 
+    private final Consumer<SequenceMemory> onStart;
+
+    private final Consumer<SequenceMemory> onEnd;
+
     public Sequence(int sequenceIndex, StepFactory... stepFactories) {
+        this(sequenceIndex, null, null, stepFactories);
+    }
+
+    public Sequence(int sequenceIndex, Consumer<SequenceMemory> onStart, Consumer<SequenceMemory> onEnd, StepFactory... stepFactories) {
         if (stepFactories.length == 0) {
             throw new IllegalArgumentException("Sequence " + sequenceIndex + " has no steps");
         }
         this.steps = new Step[stepFactories.length];
         this.sequenceIndex = sequenceIndex;
         this.controller = DefaultController.getInstance();
+        this.onStart = onStart;
+        this.onEnd = onEnd;
 
         for ( int i = 0; i < steps.length; i++ ) {
             steps[i] = stepFactories[i].createStep(this);
@@ -71,10 +82,12 @@ public class Sequence implements RuleConditionElement {
         populateLogicGates();
     }
 
-    private Sequence(int sequenceIndex, Step[] steps) {
+    private Sequence(int sequenceIndex, Step[] steps, Consumer<SequenceMemory> onStart, Consumer<SequenceMemory> onEnd) {
         this.sequenceIndex = sequenceIndex;
         this.steps = steps;
         this.controller = DefaultController.getInstance();
+        this.onStart = onStart;
+        this.onEnd = onEnd;
     }
 
     public Pattern[] getFilters() {
@@ -127,7 +140,7 @@ public class Sequence implements RuleConditionElement {
 
     @Override
     public RuleConditionElement clone() {
-        Sequence clone = new Sequence(sequenceIndex, this.steps);
+        Sequence clone = new Sequence(sequenceIndex, this.steps, this.onStart, this.onEnd);
         clone.gates      = this.gates;
         clone.filters    = this.filters;
         clone.controller = this.controller;
@@ -162,6 +175,14 @@ public class Sequence implements RuleConditionElement {
         memory.setCount(0);
         // A start after a left-tuple update reuses the memory: facts matched by the abandoned run must not survive.
         memory.clearData();
+        if (onStart != null) {
+            int stepEpoch = memory.getStepEpoch();
+            int runEpoch = memory.getRunEpoch();
+            onStart.accept(memory);
+            if (memory.getStepEpoch() != stepEpoch || memory.getRunEpoch() != runEpoch) {
+                return;
+            }
+        }
         controller.start(memory, valueResolver);
     }
 
@@ -236,6 +257,14 @@ public class Sequence implements RuleConditionElement {
                 sequence.steps[step].activate(sequenceMemory, valueResolver);
                 return;
             }
+            if (sequence.onEnd != null) {
+                int stepEpoch = sequenceMemory.getStepEpoch();
+                int runEpoch = sequenceMemory.getRunEpoch();
+                sequence.onEnd.accept(sequenceMemory);
+                if (sequenceMemory.getStepEpoch() != stepEpoch || sequenceMemory.getRunEpoch() != runEpoch) {
+                    return;
+                }
+            }
             end(sequenceMemory, valueResolver);
         }
 
@@ -253,6 +282,14 @@ public class Sequence implements RuleConditionElement {
             }
             sequenceMemory.setCount(0);
             sequenceMemory.clearData();
+            if (sequence.onStart != null) {
+                int stepEpoch = sequenceMemory.getStepEpoch();
+                int runEpoch = sequenceMemory.getRunEpoch();
+                sequence.onStart.accept(sequenceMemory);
+                if (sequenceMemory.getStepEpoch() != stepEpoch || sequenceMemory.getRunEpoch() != runEpoch) {
+                    return;
+                }
+            }
             start(sequenceMemory, valueResolver);
         }
 
