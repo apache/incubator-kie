@@ -561,21 +561,76 @@ public class Sequence implements RuleConditionElement {
             this.timer = timer;
         }
 
-        @Override
-        public void start(SequenceMemory memory, ValueResolver valueResolver) {
-            // A restart calls start() again: cancel the superseded deadline so it cannot fail the new run.
+        void arm(SequenceMemory memory, ValueResolver valueResolver) {
+            // First: a superseded deadline must not fail the new run, and the cancel advances runEpoch, which the new job context captures.
             memory.cancelDeadline(valueResolver);
             Trigger trigger = timer.createTrigger(valueResolver.getTimerService().getCurrentTime(), null, null);
             SequenceTimerJobContext ctx = new SequenceTimerJobContext(valueResolver, memory);
             JobHandle jobHandle = valueResolver.getTimerService().scheduleJob(SequenceJob.getInstance(), ctx, trigger);
             memory.setJobHandle(jobHandle);
-            // Activate after arming: step 0 can complete the sequence at once, and end() must find the deadline to cancel.
+        }
+
+        @Override
+        public void start(SequenceMemory memory, ValueResolver valueResolver) {
+            // Activate after arming: step 0 can complete the sequence at once, and complete() must find the deadline to cancel.
+            arm(memory, valueResolver);
             super.start(memory, valueResolver);
         }
 
         @Override
         public String toString() {
             return "TimeoutController{timer=" + timer + '}';
+        }
+    }
+
+    public static class CompositeController implements SequenceController {
+        private final DefaultController primary;
+
+        private final TimeoutController[] modifiers;
+
+        public CompositeController(DefaultController primary, TimeoutController[] modifiers) {
+            // A sequence memory has one deadline handle and arm() cancels it first: a second arm would drop a deadline silently.
+            if (modifiers.length != 1) {
+                throw new IllegalArgumentException("CompositeController takes exactly one TimeoutController modifier, got " + modifiers.length);
+            }
+            if (primary instanceof TimeoutController) {
+                throw new IllegalArgumentException("CompositeController primary must not be a TimeoutController: " + primary);
+            }
+            this.primary   = primary;
+            this.modifiers = modifiers;
+        }
+
+        @Override
+        public void start(SequenceMemory memory, ValueResolver valueResolver) {
+            // Arm before the primary activates step 0: activation can complete the sequence at once.
+            for (int i = 0; i < modifiers.length; i++) {
+                modifiers[i].arm(memory, valueResolver);
+            }
+            primary.start(memory, valueResolver);
+        }
+
+        @Override
+        public void next(SequenceMemory memory, ValueResolver valueResolver) {
+            primary.next(memory, valueResolver);
+        }
+
+        @Override
+        public void end(SequenceMemory memory, ValueResolver valueResolver) {
+            primary.end(memory, valueResolver);
+        }
+
+        @Override
+        public void restart(SequenceMemory memory, ValueResolver valueResolver) {
+            // A veto discards the attempt, and the deadline belongs to the attempt: arm a full one again.
+            for (int i = 0; i < modifiers.length; i++) {
+                modifiers[i].arm(memory, valueResolver);
+            }
+            primary.restart(memory, valueResolver);
+        }
+
+        @Override
+        public String toString() {
+            return "CompositeController{primary=" + primary + ", modifiers=" + Arrays.toString(modifiers) + '}';
         }
     }
 
