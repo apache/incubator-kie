@@ -73,24 +73,18 @@ public class IterationContextNode
     }
 
     public String evaluateName(EvaluationContext ctx) {
-        if (LOG.isTraceEnabled()) {
-            LOG.trace("evaluateName {}", name);
-        }
+        LOG.trace("evaluateName {}", name);
         return this.name.evaluate(ctx);
     }
 
     @Override
     public Object evaluate(EvaluationContext ctx) {
-        if (LOG.isTraceEnabled()) {
-            LOG.trace("evaluate {}", expression);
-        }
+        LOG.trace("evaluate {}", expression);
         return expression != null ? expression.evaluate( ctx ) : null;
     }
 
     public Object evaluateRangeEnd(EvaluationContext ctx) {
-        if (LOG.isTraceEnabled()) {
-            LOG.trace("evaluateRangeEnd {}", rangeEndExpr);
-        }
+        LOG.trace("evaluateRangeEnd {}", rangeEndExpr);
         return rangeEndExpr != null ? rangeEndExpr.evaluate(ctx) : null;
     }
 
