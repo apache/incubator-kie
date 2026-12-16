@@ -18,31 +18,59 @@
  */
 package org.drools.base.reteoo.sequencing.steps;
 
+import java.util.function.Consumer;
+
 import org.drools.base.base.ValueResolver;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
+import org.drools.base.reteoo.sequencing.signalprocessors.SignalProcessor;
 import org.drools.base.reteoo.sequencing.Sequence;
+import org.drools.base.reteoo.sequencing.Sequence.FailureCause;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
+import org.drools.base.reteoo.sequencing.steps.AbstractStep.FailStackFailureHandler;
+import org.drools.base.reteoo.sequencing.steps.AbstractStep.StepFailureHandler;
 
 public interface Step {
     void activate(SequenceMemory memory, ValueResolver valueResolver);
 
     void deactivate(SequenceMemory memory, ValueResolver valueResolver);
 
+    void onFail(FailureCause cause, SignalProcessor source, SequenceMemory memory, ValueResolver valueResolver);
+
     static StepFactory of(LogicCircuit circuit) {
-        StepFactory factory = new StepFactory();
-        factory.setCircuit(circuit);
-        return factory;
+        return new StepFactory(StepFactoryType.LOGIC_CIRCUIT, circuit, null, null, FailStackFailureHandler.getInstance());
     }
 
-    class StepFactory {
-        private       LogicCircuit circuit;
+    enum StepFactoryType { LOGIC_CIRCUIT }
 
-        public void setCircuit(LogicCircuit circuit) {
-            this.circuit = circuit;
+    class StepFactory {
+        private final StepFactoryType          type;
+        private final LogicCircuit             circuit;
+        private final Sequence                 sequence;
+        private final Consumer<SequenceMemory> action;
+        private final StepFailureHandler       failureHandler;
+
+        StepFactory(StepFactoryType type, LogicCircuit circuit, Sequence sequence, Consumer<SequenceMemory> action, StepFailureHandler failureHandler) {
+            this.type           = type;
+            this.circuit        = circuit;
+            this.sequence       = sequence;
+            this.action         = action;
+            this.failureHandler = failureHandler;
         }
 
-        public Step createStep(Sequence sequence) {
-            return new LogicCircuitStep(sequence, circuit);
+        public StepFactory onFail(StepFailureHandler handler) {
+            if (handler == null) {
+                throw new IllegalArgumentException("A step's failure handler cannot be null");
+            }
+            return new StepFactory(type, circuit, sequence, action, handler);
+        }
+
+        public Step createStep() {
+            switch (type) {
+                case LOGIC_CIRCUIT:
+                    return new LogicCircuitStep(circuit, failureHandler);
+                default:
+                    throw new IllegalArgumentException("Unsupported step type: " + type);
+            }
         }
     }
 

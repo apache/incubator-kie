@@ -18,13 +18,40 @@
  */
 package org.drools.base.reteoo.sequencing.steps;
 
-import org.drools.base.reteoo.sequencing.Sequence;
+import org.drools.base.base.ValueResolver;
+import org.drools.base.reteoo.sequencing.SequencerMemory;
+import org.drools.base.reteoo.sequencing.Sequence.FailureCause;
+import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
+import org.drools.base.reteoo.sequencing.signalprocessors.SignalProcessor;
 
 public abstract class AbstractStep implements Step {
 
-    protected final Sequence sequence; // the sequence the step is in
+    protected final StepFailureHandler failureHandler;
 
-    public AbstractStep(Sequence sequence) {
-        this.sequence = sequence;
+    protected AbstractStep(StepFailureHandler failureHandler) {
+        this.failureHandler = failureHandler;
+    }
+
+    public void onFail(FailureCause cause, SignalProcessor source, SequenceMemory memory, ValueResolver valueResolver) {
+        failureHandler.onFail(this, cause, source, memory, valueResolver);
+    }
+
+    public interface StepFailureHandler {
+        void onFail(Step step, FailureCause cause, SignalProcessor source, SequenceMemory memory, ValueResolver valueResolver);
+    }
+
+    public static final class FailStackFailureHandler implements StepFailureHandler {
+        private static final FailStackFailureHandler INSTANCE = new FailStackFailureHandler();
+
+        private FailStackFailureHandler() {}
+
+        public static FailStackFailureHandler getInstance() {
+            return INSTANCE;
+        }
+
+        public void onFail(Step step, FailureCause cause, SignalProcessor source, SequenceMemory memory, ValueResolver valueResolver) {
+            SequencerMemory sequencerMemory = memory.getSequencerMemory();
+            sequencerMemory.getSequencer().stop(sequencerMemory, valueResolver);
+        }
     }
 }

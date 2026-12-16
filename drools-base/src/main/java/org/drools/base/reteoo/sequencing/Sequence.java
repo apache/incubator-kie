@@ -77,7 +77,7 @@ public class Sequence implements RuleConditionElement {
         this.onEnd = onEnd;
 
         for ( int i = 0; i < steps.length; i++ ) {
-            steps[i] = stepFactories[i].createStep(this);
+            steps[i] = stepFactories[i].createStep();
         }
         populateLogicGates();
     }
@@ -213,8 +213,11 @@ public class Sequence implements RuleConditionElement {
     }
 
     public void fail(SequenceMemory sequenceMemory, FailureCause cause, SignalProcessor source, ValueResolver valueResolver) {
-        SequencerMemory sequencerMemory = sequenceMemory.getSequencerMemory();
-        sequencerMemory.getSequencer().stop(sequencerMemory, valueResolver);
+        int step = sequenceMemory.getStep();
+        if (step == steps.length) {
+            step--;
+        }
+        steps[step].onFail(cause, source, sequenceMemory, valueResolver);
     }
 
     public void restart(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
