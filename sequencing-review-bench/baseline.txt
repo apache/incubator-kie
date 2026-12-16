@@ -55,3 +55,18 @@ on 8 cores) gave bimodal forks and are not recorded. G10 compares counterOverhea
 Benchmark                            (variant)   Mode  Cnt       Score       Error  Units
 EndToEndBenchmarks.counterOverhead        none  thrpt   10  977093.111 ± 30478.952  ops/s
 EndToEndBenchmarks.counterOverhead         any  thrpt   10  989874.706 ± 14677.293  ops/s
+
+added by 3.3b
+Recorded 2026-12-16 on chunk 3.3b (uncommitted, on 46e6230c240), same JDK, machine and run.sh; JMH defaults of the annotations
+(2 forks, 3 warm-up x 1 s, 5 measurement x 1 s). Command: bash sequencing-review-bench/run.sh 'loopOverhead|signalThroughput'.
+One operation inserts 100 B events, fires once, deletes them and updates the driving fact. "loop" is one step under
+LoopController(m -> m.getCount() < 99), 100 passes; "flat" is the same step written out 100 times, so "flat" is the reference of
+"loop". The setup of each variant checks twice that the rule fires on the 100th event and on no earlier one. signalThroughput, run
+in the same invocation as a control of machine state, read 707775.264 ± 6031.553 ops/s. "loop" is bimodal between forks
+(fork 1 about 44,500, fork 2 about 40,800, each steady within itself), so its error is wide; an earlier run the same hour gave
+loop 41606.830 ± 2545.627, flat 43317.516 ± 1830.464, control 681321.507 ± 41628.619 (load 5 from a build that had just ended).
+G10 compares loopOverhead against these figures from the next phase gate.
+
+Benchmark                         (variant)   Mode  Cnt      Score      Error  Units
+EndToEndBenchmarks.loopOverhead        loop  thrpt   10  42586.428 ± 3020.322  ops/s
+EndToEndBenchmarks.loopOverhead        flat  thrpt   10  43287.210 ±  824.892  ops/s

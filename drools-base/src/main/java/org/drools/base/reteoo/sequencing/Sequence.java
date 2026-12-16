@@ -44,6 +44,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 public class Sequence implements RuleConditionElement {
     private final int sequenceIndex;
@@ -158,6 +159,7 @@ public class Sequence implements RuleConditionElement {
     }
 
     public void start(SequenceMemory memory, ValueResolver valueResolver) {
+        memory.setCount(0);
         // A start after a left-tuple update reuses the memory: facts matched by the abandoned run must not survive.
         memory.clearData();
         controller.start(memory, valueResolver);
@@ -249,6 +251,7 @@ public class Sequence implements RuleConditionElement {
             if (step < sequence.steps.length) {
                 sequence.steps[step].deactivate(sequenceMemory, valueResolver);
             }
+            sequenceMemory.setCount(0);
             sequenceMemory.clearData();
             start(sequenceMemory, valueResolver);
         }
@@ -256,6 +259,39 @@ public class Sequence implements RuleConditionElement {
         @Override
         public String toString() {
             return "DefaultController{}";
+        }
+    }
+
+    public static class LoopController extends DefaultController {
+        private final Predicate<SequenceMemory> predicate;
+
+        public LoopController(Predicate<SequenceMemory> predicate) {
+            this.predicate = predicate;
+        }
+
+        @Override
+        public void end(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
+            int stepEpoch = sequenceMemory.getStepEpoch();
+            int runEpoch = sequenceMemory.getRunEpoch();
+            // Tested before the increment, as in the original: the predicate sees the passes ended before this one.
+            boolean again = predicate.test(sequenceMemory);
+            // The predicate is caller code: by moving the clock or inserting it can have stopped this sequence (Plan 3.1).
+            if (sequenceMemory.getStepEpoch() != stepEpoch || sequenceMemory.getRunEpoch() != runEpoch) {
+                return;
+            }
+            sequenceMemory.setCount(sequenceMemory.getCount() + 1);
+            if (again) {
+                // Not restart(): the last step is already deactivated and the step reads steps.length.
+                sequenceMemory.clearData();
+                start(sequenceMemory, valueResolver);
+            } else {
+                Sequence.complete(sequenceMemory, valueResolver);
+            }
+        }
+
+        @Override
+        public String toString() {
+            return "LoopController{}";
         }
     }
 
@@ -269,6 +305,8 @@ public class Sequence implements RuleConditionElement {
 
         // Changes whenever the whole-sequence deadline is armed or cancelled: a deadline action scheduled under an older value is stale.
         private int runEpoch;
+
+        private int count;
 
         private final SequencerMemory sequencerMemory;
 
@@ -372,6 +410,14 @@ public class Sequence implements RuleConditionElement {
 
         public int getRunEpoch() {
             return runEpoch;
+        }
+
+        public int getCount() {
+            return count;
+        }
+
+        public void setCount(int count) {
+            this.count = count;
         }
 
         /**

@@ -4,11 +4,13 @@ import java.util.concurrent.TimeUnit;
 
 import org.drools.base.base.ClassObjectType;
 import org.drools.base.reteoo.sequencing.Sequence;
+import org.drools.base.reteoo.sequencing.Sequence.LoopController;
 import org.drools.base.reteoo.sequencing.signalprocessors.ConditionalSignalCounter;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
 import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
 import org.drools.base.reteoo.sequencing.steps.Step;
+import org.drools.base.reteoo.sequencing.steps.Step.StepFactory;
 import org.drools.base.rule.Pattern;
 import org.drools.core.common.InternalFactHandle;
 import org.drools.model.Model;
@@ -280,6 +282,92 @@ public class EndToEndBenchmarks {
         s.session.delete(b);
         s.session.delete(c);
         s.session.delete(d);
+        s.session.update(s.driver, s.driverFact);
+        s.session.fireAllRules();
+        s.operations++;
+        return s.completions;
+    }
+
+    /**
+     * One operation is 100 B events, each ending one step, and one rule firing. "loop" is a one-step sequence under
+     * LoopController(m -> m.getCount() < 99), which makes 100 passes; "flat" is the same step written out 100 times.
+     */
+    @State(Scope.Thread)
+    public static class LoopOverhead {
+        static final int PASSES = 100;
+
+        @Param({"loop", "flat"})
+        public String variant;
+
+        KieSession   session;
+        FactHandle   driver;
+        Driver       driverFact;
+        FactHandle[] events = new FactHandle[PASSES];
+        long         completions;
+        long         operations;
+
+        @Setup(Level.Trial)
+        public void setup() {
+            Sequence sequence;
+            if ("loop".equals(variant)) {
+                sequence = new Sequence(0, Step.of(new LogicCircuit(stepGate(0))));
+                sequence.setController(new LoopController(m -> m.getCount() < PASSES - 1));
+            } else {
+                // One adapter index per step: an adapter stays bound to the gate it was created for. Every step reads filter 0.
+                StepFactory[] steps = new StepFactory[PASSES];
+                for (int i = 0; i < PASSES; i++) {
+                    steps[i] = Step.of(new LogicCircuit(stepGate(i)));
+                }
+                sequence = new Sequence(0, steps);
+            }
+            session = SessionSupport.session(sequence, CounterOverhead.filter(BEvent.class, "b"));
+            driver = session.getFactHandles().iterator().next();
+            driverFact = (Driver) ((InternalFactHandle) driver).getObject();
+            // completions == operations cannot see a loop that ends early; the second run checks the count is reset.
+            completesOnlyOnTheLastEvent();
+            completesOnlyOnTheLastEvent();
+        }
+
+        void completesOnlyOnTheLastEvent() {
+            for (int i = 0; i < PASSES; i++) {
+                events[i] = session.insert(new BEvent(0, "b"));
+                int fired = session.fireAllRules();
+                if (fired != (i == PASSES - 1 ? 1 : 0)) {
+                    throw new IllegalStateException(variant + ": " + fired + " firings after event " + (i + 1));
+                }
+            }
+            for (int i = 0; i < PASSES; i++) {
+                session.delete(events[i]);
+            }
+            session.update(driver, driverFact);
+            session.fireAllRules();
+        }
+
+        static LogicGate stepGate(int index) {
+            LogicGate gate = new LogicGate(LogicGate.AND, index, new int[]{0}, new int[]{index}, 0);
+            gate.setOutput(TerminatingSignalProcessor.get());
+            return gate;
+        }
+
+        @TearDown(Level.Trial)
+        public void tearDown() {
+            session.dispose();
+            if (completions != operations) {
+                throw new IllegalStateException("operations " + operations + ", completions " + completions);
+            }
+        }
+    }
+
+    @Benchmark
+    public long loopOverhead(LoopOverhead s) {
+        FactHandle[] events = s.events;
+        for (int i = 0; i < LoopOverhead.PASSES; i++) {
+            events[i] = s.session.insert(new BEvent(0, "b"));
+        }
+        s.completions += s.session.fireAllRules();
+        for (int i = 0; i < LoopOverhead.PASSES; i++) {
+            s.session.delete(events[i]);
+        }
         s.session.update(s.driver, s.driverFact);
         s.session.fireAllRules();
         s.operations++;
