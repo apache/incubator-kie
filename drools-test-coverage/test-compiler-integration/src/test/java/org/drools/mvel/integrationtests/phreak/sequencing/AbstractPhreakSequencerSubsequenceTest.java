@@ -172,7 +172,7 @@ public class AbstractPhreakSequencerSubsequenceTest {
     }
 
     public int getCurrentStep(SequencerMemory sqncrMemory) {
-        SequenceMemory sqncMemory = sqncrMemory.getChildSequenceMemory();
+        SequenceMemory sqncMemory = sqncrMemory.getSequenceMemory(sqncrMemory.getSequencer().getSequence());
 
         List<SequenceMemory> leafSequences = new ArrayList<>();
         getLeafSequences(sqncrMemory, sqncMemory, leafSequences);

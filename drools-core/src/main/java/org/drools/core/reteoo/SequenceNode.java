@@ -23,7 +23,6 @@ import org.drools.base.common.RuleBasePartitionId;
 import org.drools.base.reteoo.DynamicFilter;
 import org.drools.base.reteoo.DynamicFilterProto;
 import org.drools.base.reteoo.NodeTypeEnums;
-import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 import org.drools.base.rule.Pattern;
 import org.drools.core.RuleBaseConfiguration;
 import org.drools.core.common.InternalFactHandle;
@@ -574,8 +573,7 @@ public class SequenceNode extends LeftTupleSource
                 TupleImpl next = leftTuple.getStagedNext();
 
                 SequencerMemory sequencerMemory = (SequencerMemory) leftTuple.getContextObject();
-                SequenceMemory sequenceMemory = sequencerMemory.getSequenceMemory(sequencerMemory.getSequencer().getSequence());
-                node.getSequencer().stop(sequenceMemory, reteEvaluator);
+                node.getSequencer().stop(sequencerMemory, reteEvaluator);
                 SequenceNodeMemory nodeMemoryForUpdate = reteEvaluator.getNodeMemory(node);
                 deleteChildren(nodeMemoryForUpdate.getStagedChildTuples(), trgLeftTuples, leftTuple);
 
@@ -596,8 +594,7 @@ public class SequenceNode extends LeftTupleSource
                 SequencerMemory sequencerMemory = (SequencerMemory) leftTuple.getContextObject();
                 SequenceNodeMemory nodeMemory = reteEvaluator.getNodeMemory(node);
 
-                SequenceMemory sequenceMemory = sequencerMemory.getSequenceMemory(sequencerMemory.getSequencer().getSequence());
-                node.getSequencer().stop(sequenceMemory, reteEvaluator);
+                node.getSequencer().stop(sequencerMemory, reteEvaluator);
                 leftTuple.getMemory().remove(leftTuple);
                 leftTuple.setContextObject(null);
 

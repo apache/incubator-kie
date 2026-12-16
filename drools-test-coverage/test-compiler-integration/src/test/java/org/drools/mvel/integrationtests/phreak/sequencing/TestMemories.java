@@ -94,7 +94,7 @@ public class TestMemories extends AbstractPhreakSequencerSubsequenceTest {
         sequencerMemory = (SequencerMemory) lt.getContextObject();
 
         SequenceMemory sequenceMemory = sequencerMemory.getOrCreateSequenceMemory(seq0, sequencerMemory.getData());
-        sequencerMemory.setChildSequenceMemory(sequenceMemory);
+        sequencerMemory.pushSequence(sequenceMemory);
 
         // make sure these are empty
         assertThat(nodeMemory.getFilters()).usingRecursiveComparison().isEqualTo(new DynamicFilter[3]);
@@ -105,4 +105,102 @@ public class TestMemories extends AbstractPhreakSequencerSubsequenceTest {
         assertThat(getCurrentStep(sequencerMemory)).isEqualTo(0);
     }
 
+    @Test
+    public void sequencerStartLeavesTheRootAloneOnTheStackAtStepZero() {
+        addTwoStepRule();
+        createSession();
+
+        SequenceMemory root = sequencerMemory.getSequenceMemory(seq0);
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(1);
+        assertThat(sequencerMemory.getCurrentSequence()).isSameAs(root);
+        assertThat(sequencerMemory.getParentSequence(root)).isNull();
+        assertThat(root.getStep()).isEqualTo(0);
+    }
+
+    @Test
+    public void sequencerStopOnStepOneEmptiesTheStackAndLeavesTheRootTerminalWithNoAdapterActive() {
+        addTwoStepRule();
+        createSession();
+        advanceToStepOne();
+        SequenceMemory root = sequencerMemory.getSequenceMemory(seq0);
+        assertThat(root.getSignalAdapters()[2].isActive()).isTrue();
+
+        snode.getSequencer().stop(sequencerMemory, session);
+
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(0);
+        assertThat(sequencerMemory.getCurrentSequence()).isNull();
+        assertThat(sequencerMemory.getSequenceMemory(seq0)).isSameAs(root);
+        assertThat(root.getStep()).isEqualTo(seq0.getSteps().length);
+        assertNoAdapterActive(root);
+    }
+
+    @Test
+    public void secondSequencerStopChangesNothingAndDoesNotThrow() {
+        addTwoStepRule();
+        createSession();
+        advanceToStepOne();
+        SequenceMemory root = sequencerMemory.getSequenceMemory(seq0);
+        snode.getSequencer().stop(sequencerMemory, session);
+
+        snode.getSequencer().stop(sequencerMemory, session);
+
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(0);
+        assertThat(sequencerMemory.getCurrentSequence()).isNull();
+        assertThat(sequencerMemory.getSequenceMemory(seq0)).isSameAs(root);
+        assertThat(root.getStep()).isEqualTo(seq0.getSteps().length);
+        assertNoAdapterActive(root);
+    }
+
+    @Test
+    public void updatingTheDrivingFactStopsAndRestartsTheRootAtStepZeroWithOneStackEntry() {
+        addTwoStepRule();
+        createSession();
+        advanceToStepOne();
+        SequenceMemory root = sequencerMemory.getSequenceMemory(seq0);
+
+        session.update(fhA0, fhA0.getObject());
+        session.fireAllRules();
+
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(1);
+        assertThat(sequencerMemory.getCurrentSequence()).isSameAs(root);
+        assertThat(root.getStep()).isEqualTo(0);
+        SignalAdapter[] adapters = root.getSignalAdapters();
+        assertThat(adapters[0].isActive()).isTrue();
+        assertThat(adapters[1].isActive()).isTrue();
+        assertThat(adapters[2].isActive()).isFalse();
+        assertThat(adapters[3].isActive()).isFalse();
+    }
+
+    private void addTwoStepRule() {
+        initKBaseWithEmptyRule();
+
+        LogicGate stepZeroGate = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask), 0,
+                                               new int[] {0, 1},
+                                               new int[] {0, 1},
+                                               0);
+        stepZeroGate.setOutput(TerminatingSignalProcessor.get());
+
+        LogicGate stepOneGate = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask), 1,
+                                              new int[] {1, 2},
+                                              new int[] {2, 3},
+                                              0);
+        stepOneGate.setOutput(TerminatingSignalProcessor.get());
+
+        seq0 = new Sequence(0, Step.of(new LogicCircuit(stepZeroGate)), Step.of(new LogicCircuit(stepOneGate)));
+        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern});
+        rule.addSequence(seq0);
+        kbase.addPackage(pkg);
+    }
+
+    private void advanceToStepOne() {
+        session.insert(new BEvent(0, "b"));
+        session.insert(new CEvent(0, "c"));
+        session.fireAllRules();
+        assertThat(sequencerMemory.getSequenceMemory(seq0).getStep()).isEqualTo(1);
+    }
+
+    private void assertNoAdapterActive(SequenceMemory root) {
+        assertThat(root.getSignalAdapters()).allMatch(adapter -> adapter == null || !adapter.isActive());
+        assertThat(nodeMemory.getActiveFilterMask()).containsOnly(0L);
+    }
 }

@@ -44,13 +44,14 @@ public class Sequencer {
         return sequences;
     }
 
-    public void start(SequencerMemory memory, ValueResolver valueResolver) {
-        SequenceMemory sequenceMemory = memory.getOrCreateSequenceMemory(sequence, memory.getData());
-        memory.setChildSequenceMemory(sequenceMemory);
-        sequence.start(sequenceMemory, valueResolver);
+    public void start(SequencerMemory sequencerMemory, ValueResolver valueResolver) {
+        SequenceMemory root = sequencerMemory.getOrCreateSequenceMemory(sequence, sequencerMemory.getData());
+        sequencerMemory.pushSequence(root);
+        sequence.start(root, valueResolver);
     }
 
-    public void stop(SequenceMemory memory, ValueResolver valueResolver) {
+    public void stop(SequencerMemory sequencerMemory, ValueResolver valueResolver) {
+        SequenceMemory memory = sequencerMemory.getSequenceMemory(sequence);
         if (memory != null) {
             memory.cancelDeadline(valueResolver);
             Sequence sequence = memory.getSequence();
@@ -61,6 +62,7 @@ public class Sequencer {
             // Mark terminal so a subsequent stop() (e.g. retract after completion) is a no-op.
             memory.setStep(sequence.getSteps().length);
         }
+        sequencerMemory.clearStack();
     }
 
     public Sequence getSequence() {

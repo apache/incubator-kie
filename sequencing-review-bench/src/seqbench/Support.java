@@ -71,8 +71,12 @@ final class Support {
         public BaseTuple getLeftTuple() { return tuple; }
         public CircularArrayList<Object> getData() { return null; }
         public Sequencer getSequencer() { return null; }
-        public SequenceMemory getChildSequenceMemory() { return null; }
-        public void setChildSequenceMemory(SequenceMemory childSequenceMemory) { }
+        public void pushSequence(SequenceMemory sequenceMemory) { }
+        public SequenceMemory popSequence() { return null; }
+        public SequenceMemory getCurrentSequence() { return null; }
+        public int getStackDepth() { return 0; }
+        public void clearStack() { }
+        public SequenceMemory getParentSequence(SequenceMemory child) { return null; }
         public SequenceMemory getOrCreateSequenceMemory(Sequence sequence, CircularArrayList<Object> newData) { return null; }
         public SequenceMemory getSequenceMemory(Sequence sequence) { return null; }
         public boolean isValid() { return true; }

@@ -31,9 +31,17 @@ public interface SequencerMemory {
 
     Sequencer getSequencer();
 
-    SequenceMemory getChildSequenceMemory();
+    void pushSequence(SequenceMemory sequenceMemory);
 
-    void setChildSequenceMemory(SequenceMemory childSequenceMemory);
+    SequenceMemory popSequence();
+
+    SequenceMemory getCurrentSequence();
+
+    int getStackDepth();
+
+    void clearStack();
+
+    SequenceMemory getParentSequence(SequenceMemory child);
 
     SequenceMemory getOrCreateSequenceMemory(Sequence sequence, CircularArrayList<Object> newData);
 
