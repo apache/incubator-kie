@@ -165,9 +165,7 @@ public class ScoreHelper {
                                            amendedAdaptedInput[0])) {
                     toReturn = coercedToVarargsScore;
                 }
-                if (logger.isTraceEnabled()) {
-                    logger.trace("coercedToVarargs {} -> {}", compares, toReturn);
-                }
+                logger.trace("coercedToVarargs {} -> {}", compares, toReturn);
                 return toReturn;
             };
 
@@ -182,9 +180,7 @@ public class ScoreHelper {
     static final ToIntFunction<Compares> nullCounts =
             compares -> {
                 int toReturn = nullCount(compares.adaptedInput) * -1;
-                if (logger.isTraceEnabled()) {
-                    logger.trace("nullCounts {} -> {}", compares, toReturn);
-                }
+                logger.trace("nullCounts {} -> {}", compares, toReturn);
                 return toReturn;
             };
 
@@ -224,9 +220,7 @@ public class ScoreHelper {
 
     static int nullCount(Object[] params) {
         int toReturn = params != null ? (int) Stream.of(params).filter(Objects::isNull).count() : 0;
-        if (logger.isTraceEnabled()) {
-            logger.trace("nullCount {} -> {}", params, toReturn);
-        }
+        logger.trace("nullCount {} -> {}", params, toReturn);
         return toReturn;
     }
 

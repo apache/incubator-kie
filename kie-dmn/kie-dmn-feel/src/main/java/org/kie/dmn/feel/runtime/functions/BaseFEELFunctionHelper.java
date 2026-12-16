@@ -73,9 +73,7 @@ public class BaseFEELFunctionHelper {
      * @return an <code>Object[]</code>, with values eventually coerced, or <code>null</code> for incompatible and not coercible values
      */
     static Object[] adjustByCoercion(Class<?>[] parameterTypes, Object[] actualParams) {
-        if (logger.isTraceEnabled()) {
-            logger.trace("adjustByCoercion {} {}", parameterTypes, actualParams);
-        }
+        logger.trace("adjustByCoercion {} {}", parameterTypes, actualParams);
         Object[] toReturn = actualParams;
         int counter = Math.min(parameterTypes.length, actualParams.length);
         for (int i = 0; i < counter; i++) {
@@ -153,9 +151,7 @@ public class BaseFEELFunctionHelper {
      * for all <code>params</code>
      */
     static Object[] calculateActualParams(Method m, NamedParameter[] params) {
-        if (logger.isTraceEnabled()) {
-            logger.trace("calculateActualParams {} {}", m, params);
-        }
+        logger.trace("calculateActualParams {} {}", m, params);
         List<String> names = getParametersNames(m);
         Object[] actualParams = new Object[names.size()];
         boolean isVariableParameters =
@@ -240,9 +236,7 @@ public class BaseFEELFunctionHelper {
      * @return
      */
     static List<String> getParametersNames(Method m) {
-        if (logger.isTraceEnabled()) {
-            logger.trace("getParametersNames {}", m);
-        }
+        logger.trace("getParametersNames {}", m);
         Annotation[][] pas = m.getParameterAnnotations();
         List<String> toReturn = new ArrayList<>(m.getParameterCount());
         for (int i = 0; i < m.getParameterCount(); i++) {
@@ -269,9 +263,7 @@ public class BaseFEELFunctionHelper {
      * @return
      */
     static Object[] rearrangeParameters(NamedParameter[] params, List<String> pnames) {
-        if (logger.isTraceEnabled()) {
-            logger.trace("rearrangeParameters {} {}", params, pnames);
-        }
+        logger.trace("rearrangeParameters {} {}", params, pnames);
         if (pnames.isEmpty()) {
             return params;
         } else {
@@ -296,9 +288,7 @@ public class BaseFEELFunctionHelper {
      * sum(1,2,3) = 6
      */
     static Object[] adjustForVariableParameters(Object[] actualParams, Class<?>[] parameterTypes) {
-        if (logger.isTraceEnabled()) {
-            logger.trace("adjustForVariableParameters {} {}", actualParams, parameterTypes);
-        }
+        logger.trace("adjustForVariableParameters {} {}", actualParams, parameterTypes);
         if (parameterTypes.length > 0 && parameterTypes[parameterTypes.length - 1].isArray()) {
             // then it is a variable parameters function call
             Object[] toReturn = new Object[parameterTypes.length];
@@ -321,9 +311,7 @@ public class BaseFEELFunctionHelper {
      * @return
      */
     static Object normalizeResult(Object result) {
-        if (logger.isTraceEnabled()) {
-            logger.trace("normalizeResult {}", result);
-        }
+        logger.trace("normalizeResult {}", result);
         // this is to normalize types returned by external functions
         if (result != null && result.getClass().isArray()) {
             List<Object> objs = new ArrayList<>();
