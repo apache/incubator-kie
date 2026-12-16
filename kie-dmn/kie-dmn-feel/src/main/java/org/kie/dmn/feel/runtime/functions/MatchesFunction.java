@@ -40,7 +40,7 @@ public class MatchesFunction
 
     public FEELFnResult<Boolean> invoke(@ParameterName("input") String input, @ParameterName("pattern") String pattern, @ParameterName("flags") String flags) {
         if (log.isDebugEnabled()) {
-            log.debug("Input:  {} , Pattern: {}, Flags: {}", input, pattern, flags);
+            log.debug("Input: {} , Pattern: {}, Flags: {}", input, pattern, flags);
         }
 
         if ( input == null ) {
