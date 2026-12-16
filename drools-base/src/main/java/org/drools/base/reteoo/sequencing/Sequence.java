@@ -56,6 +56,8 @@ public class Sequence implements RuleConditionElement {
 
     private LogicGate[] gates;
 
+    private int[] ownedSlots;
+
     private SequenceController controller;
 
     private final Consumer<SequenceMemory> onStart;
@@ -109,6 +111,19 @@ public class Sequence implements RuleConditionElement {
             }
         }
         gates = list.toArray(new LogicGate[0]);
+
+        int size = 0;
+        for (int i = 0; i < gates.length; i++) {
+            size += gates[i].getFilterIndexes().length;
+        }
+        int[] slots = new int[size];
+        int next = 0;
+        for (int i = 0; i < gates.length; i++) {
+            int[] filterIndexes = gates[i].getFilterIndexes();
+            System.arraycopy(filterIndexes, 0, slots, next, filterIndexes.length);
+            next += filterIndexes.length;
+        }
+        ownedSlots = slots;
     }
 
     public int getSequenceIndex() {
@@ -121,6 +136,10 @@ public class Sequence implements RuleConditionElement {
 
     public LogicGate[] getGates() {
         return gates;
+    }
+
+    public int[] getOwnedSlots() {
+        return ownedSlots;
     }
 
     @Override
@@ -142,6 +161,7 @@ public class Sequence implements RuleConditionElement {
     public RuleConditionElement clone() {
         Sequence clone = new Sequence(sequenceIndex, this.steps, this.onStart, this.onEnd);
         clone.gates      = this.gates;
+        clone.ownedSlots = this.ownedSlots;
         clone.filters    = this.filters;
         clone.controller = this.controller;
         return clone;
@@ -477,7 +497,10 @@ public class Sequence implements RuleConditionElement {
         }
 
         public void clearData() {
-            data.clearSlots();
+            int[] owned = sequence.ownedSlots;
+            for (int i = 0; i < owned.length; i++) {
+                data.set(owned[i], null);
+            }
         }
 
         public void activateSignalAdapter(int filterIndex, SignalProcessor output, int signalAdapterIndex, int signalBitIndex) {
