@@ -81,13 +81,22 @@ public class PhreakSequencerSignalProcessorCounterTest extends AbstractPhreakSeq
         kbase.addPackage(pkg);
 
         createSession();
+        SequenceMemory memory = sequencerMemory.getSequenceMemory(seq);
 
         assertThat(getCurrentStep(sequencerMemory)).isEqualTo(0);
         InternalFactHandle fhB0 = (InternalFactHandle) session.insert(new BEvent(0, "b"));
+        assertThat(memory.getCounterMemories()[0]).isEqualTo(1);
+        assertThat(memory.getLogicGateMemory()[0]).as("count 1 is not 3: the gate sees nothing").isZero();
 
         InternalFactHandle fhB1 = (InternalFactHandle) session.insert(new BEvent(1, "b"));
+        assertThat(memory.getCounterMemories()[0]).isEqualTo(2);
+        assertThat(memory.getLogicGateMemory()[0]).isZero();
+        assertThat(getCurrentStep(sequencerMemory)).isEqualTo(0);
 
         InternalFactHandle fhB2 = (InternalFactHandle) session.insert(new BEvent(2, "b"));
+        assertThat(getCurrentStep(sequencerMemory)).as("the third B is forwarded and completes the step").isEqualTo(-1);
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(1);
+        assertThat(session.fireAllRules()).isEqualTo(1);
     }
 
     @Test
@@ -111,22 +120,37 @@ public class PhreakSequencerSignalProcessorCounterTest extends AbstractPhreakSeq
         kbase.addPackage(pkg);
 
         createSession();
+        SequenceMemory memory = sequencerMemory.getSequenceMemory(seq);
         assertThat(getCurrentStep(sequencerMemory)).isEqualTo(0);
         InternalFactHandle fhB0 = (InternalFactHandle) session.insert(new BEvent(0, "b"));
+        assertThat(memory.getCounterMemories()[0]).isEqualTo(1);
+        assertThat(memory.getLogicGateMemory()[0]).as("count 1 < 3: forwarded on the first B").isEqualTo(0b01L);
 
         InternalFactHandle fhB1 = (InternalFactHandle) session.insert(new BEvent(1, "b"));
+        assertThat(memory.getCounterMemories()[0]).isEqualTo(2);
+        assertThat(memory.getLogicGateMemory()[0]).isEqualTo(0b01L);
 
         InternalFactHandle fhC0 = (InternalFactHandle) session.insert(new CEvent(0, "c"));
+        assertThat(getCurrentStep(sequencerMemory)).as("B and C: completed before the third B").isEqualTo(-1);
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(1);
 
         InternalFactHandle fhB2 = (InternalFactHandle) session.insert(new BEvent(2, "b"));
+        assertThat(sequencerMemory.getStackDepth()).as("a B after completion cannot fail the sequence").isEqualTo(1);
+        assertThat(session.fireAllRules()).isEqualTo(1);
 
         createSession(); // fail
+        memory = sequencerMemory.getSequenceMemory(seq);
         assertThat(getCurrentStep(sequencerMemory)).isEqualTo(0);
         fhB0 = (InternalFactHandle) session.insert(new BEvent(0, "b"));
 
         fhB1 = (InternalFactHandle) session.insert(new BEvent(1, "b"));
+        assertThat(memory.getLogicGateMemory()[0]).isEqualTo(0b01L);
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(1);
 
         fhB2 = (InternalFactHandle) session.insert(new BEvent(2, "b"));
+        assertThat(sequencerMemory.getStackDepth()).as("count 3 is not < 3: the counter fails the sequence").isZero();
+        assertThat(getCurrentStep(sequencerMemory)).isEqualTo(-1);
+        assertThat(session.fireAllRules()).isZero();
     }
 
 
@@ -151,23 +175,38 @@ public class PhreakSequencerSignalProcessorCounterTest extends AbstractPhreakSeq
         kbase.addPackage(pkg);
 
         createSession(); // pass
+        SequenceMemory memory = sequencerMemory.getSequenceMemory(seq);
 
         assertThat(getCurrentStep(sequencerMemory)).isEqualTo(0);
         InternalFactHandle fhB0 = (InternalFactHandle) session.insert(new BEvent(0, "b"));
+        assertThat(memory.getCounterMemories()[0]).isEqualTo(1);
+        assertThat(memory.getLogicGateMemory()[0]).as("count 1 is not in (1, 3): the gate sees nothing").isZero();
 
         InternalFactHandle fhB1 = (InternalFactHandle) session.insert(new BEvent(1, "b"));
+        assertThat(memory.getCounterMemories()[0]).isEqualTo(2);
+        assertThat(memory.getLogicGateMemory()[0]).as("count 2 is in (1, 3): forwarded").isEqualTo(0b01L);
 
         InternalFactHandle fhC0 = (InternalFactHandle) session.insert(new CEvent(0, "c"));
+        assertThat(getCurrentStep(sequencerMemory)).as("B and C: completed before the third B").isEqualTo(-1);
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(1);
 
         InternalFactHandle fhB2 = (InternalFactHandle) session.insert(new BEvent(2, "b"));
+        assertThat(sequencerMemory.getStackDepth()).as("a B after completion cannot fail the sequence").isEqualTo(1);
+        assertThat(session.fireAllRules()).isEqualTo(1);
 
         createSession(); // fail
+        memory = sequencerMemory.getSequenceMemory(seq);
         assertThat(getCurrentStep(sequencerMemory)).isEqualTo(0);
         fhB0 = (InternalFactHandle) session.insert(new BEvent(0, "b"));
 
         fhB1 = (InternalFactHandle) session.insert(new BEvent(1, "b"));
+        assertThat(memory.getLogicGateMemory()[0]).isEqualTo(0b01L);
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(1);
 
         fhB2 = (InternalFactHandle) session.insert(new BEvent(2, "b"));
+        assertThat(sequencerMemory.getStackDepth()).as("count 3 leaves (1, 3): the counter fails the sequence").isZero();
+        assertThat(getCurrentStep(sequencerMemory)).isEqualTo(-1);
+        assertThat(session.fireAllRules()).isZero();
     }
 
     @Test

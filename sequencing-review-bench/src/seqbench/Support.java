@@ -129,24 +129,24 @@ final class Support {
         private final SignalIndex[] signalIndexes;
         private final int count;
         private final LogicGate gate1, gate2, gate3, gate4;
-        private final int index1, index2, index3, index4;
+        private final long mask1, mask2, mask3, mask4;
 
         PlanSwitchOutput(SignalIndex... s) {
             this.signalIndexes = s;
             this.count = s.length;
-            gate1 = s.length > 0 ? s[0].getGate() : null; index1 = s.length > 0 ? s[0].getBitIndex() : 0;
-            gate2 = s.length > 1 ? s[1].getGate() : null; index2 = s.length > 1 ? s[1].getBitIndex() : 0;
-            gate3 = s.length > 2 ? s[2].getGate() : null; index3 = s.length > 2 ? s[2].getBitIndex() : 0;
-            gate4 = s.length > 3 ? s[3].getGate() : null; index4 = s.length > 3 ? s[3].getBitIndex() : 0;
+            gate1 = s.length > 0 ? s[0].getGate() : null; mask1 = s.length > 0 ? 1L << (s[0].getBitIndex() - 1) : 0;
+            gate2 = s.length > 1 ? s[1].getGate() : null; mask2 = s.length > 1 ? 1L << (s[1].getBitIndex() - 1) : 0;
+            gate3 = s.length > 2 ? s[2].getGate() : null; mask3 = s.length > 2 ? 1L << (s[2].getBitIndex() - 1) : 0;
+            gate4 = s.length > 3 ? s[3].getGate() : null; mask4 = s.length > 3 ? 1L << (s[3].getBitIndex() - 1) : 0;
         }
 
         public void consume(SequenceMemory memory, ValueResolver vr) {
             switch (count) {
-                case 4: gate4.consume(index4, memory, vr);
-                case 3: gate3.consume(index3, memory, vr);
-                case 2: gate2.consume(index2, memory, vr);
-                case 1: gate1.consume(index1, memory, vr); break;
-                default: for (SignalIndex si : signalIndexes) si.getGate().consume(si.getBitIndex(), memory, vr);
+                case 4: gate4.consume(mask4, memory, vr);
+                case 3: gate3.consume(mask3, memory, vr);
+                case 2: gate2.consume(mask2, memory, vr);
+                case 1: gate1.consume(mask1, memory, vr); break;
+                default: for (SignalIndex si : signalIndexes) si.getGate().consume(1L << (si.getBitIndex() - 1), memory, vr);
             }
         }
 
@@ -158,16 +158,16 @@ final class Support {
     static final class FastPathOutput extends SignalProcessor {
         private final SignalIndex[] signalIndexes;
         private final LogicGate gate1, gate2;
-        private final int index1;
+        private final long mask1;
 
         FastPathOutput(SignalIndex... s) {
             this.signalIndexes = s;
-            gate1 = s[0].getGate(); index1 = s[0].getBitIndex();
+            gate1 = s[0].getGate(); mask1 = 1L << (s[0].getBitIndex() - 1);
             gate2 = s.length > 1 ? s[1].getGate() : null;
         }
 
         public void consume(SequenceMemory memory, ValueResolver vr) {
-            gate1.consume(index1, memory, vr);
+            gate1.consume(mask1, memory, vr);
             if (gate2 == null) {
                 return;
             }
@@ -176,7 +176,7 @@ final class Support {
 
         private void consumeRest(SequenceMemory memory, ValueResolver vr) {
             for (int i = 1; i < signalIndexes.length; i++) {
-                signalIndexes[i].getGate().consume(signalIndexes[i].getBitIndex(), memory, vr);
+                signalIndexes[i].getGate().consume(1L << (signalIndexes[i].getBitIndex() - 1), memory, vr);
             }
         }
 

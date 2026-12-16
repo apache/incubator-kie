@@ -21,6 +21,7 @@ package org.drools.modelcompiler;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.drools.base.base.ClassObjectType;
 import org.drools.base.definitions.rule.impl.RuleImpl;
 import org.drools.base.reteoo.sequencing.Sequence;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
@@ -357,10 +358,13 @@ public class PatternDSLSequenceCompositeTest {
                         execute(() -> { })
                 );
 
-        LogicGate[] gates = gatesOfStep(KieBaseBuilder.createKieBaseFromModel(new ModelImpl().addRule(rule)), "and-one-gate", 1);
+        KieBase kbase = KieBaseBuilder.createKieBaseFromModel(new ModelImpl().addRule(rule));
+        LogicGate[] gates = gatesOfStep(kbase, "and-one-gate", 1);
 
         assertThat(gates).hasSize(1);
         assertThat(gates[0].getSignalAdapterIndexes()).containsExactly(1, 2);
+        assertThat(gates[0].getFilterIndexes()).containsExactly(1, 2);
+        assertThat(filterTypesOf(kbase, "and-one-gate", gates[0])).containsExactly(HeartbeatOk.class, AlarmRaised.class);
         assertThat(gates[0].getOutput()).isSameAs(TerminatingSignalProcessor.get());
     }
 
@@ -383,14 +387,19 @@ public class PatternDSLSequenceCompositeTest {
                         execute(() -> { })
                 );
 
-        LogicGate[] gates = gatesOfStep(KieBaseBuilder.createKieBaseFromModel(new ModelImpl().addRule(rule)), "and-of-oneof-two-gates", 1);
+        KieBase kbase = KieBaseBuilder.createKieBaseFromModel(new ModelImpl().addRule(rule));
+        LogicGate[] gates = gatesOfStep(kbase, "and-of-oneof-two-gates", 1);
 
         assertThat(gates).hasSize(2);
         LogicGate oneOfGate = gates[0];
         LogicGate andGate   = gates[1];
         assertThat(oneOfGate.getSignalAdapterIndexes()).containsExactly(1, 2);
+        assertThat(oneOfGate.getFilterIndexes()).containsExactly(1, 2);
+        assertThat(filterTypesOf(kbase, "and-of-oneof-two-gates", oneOfGate)).containsExactly(HeartbeatOk.class, AlarmRaised.class);
         assertThat(oneOfGate.getOutput()).isInstanceOf(LogicGateOutputSignalProcessor.class);
         assertThat(andGate.getSignalAdapterIndexes()).containsExactly(3);
+        assertThat(andGate.getFilterIndexes()).containsExactly(3);
+        assertThat(filterTypesOf(kbase, "and-of-oneof-two-gates", andGate)).containsExactly(CalibrationPassed.class);
         assertThat(andGate.isStatusCanRevert()).as("an AND over a revertable oneOf can revert").isTrue();
         assertThat(andGate.getOutput()).isSameAs(TerminatingSignalProcessor.get());
     }
@@ -476,6 +485,20 @@ public class PatternDSLSequenceCompositeTest {
         for (RuleConditionElement element : ruleImpl.getLhs().getChildren()) {
             if (element instanceof Sequence) {
                 return ((LogicCircuitStep) ((Sequence) element).getSteps()[step]).getCircuit().getGates();
+            }
+        }
+        throw new IllegalStateException("rule " + ruleName + " has no sequence");
+    }
+
+    private static List<Class<?>> filterTypesOf(KieBase kbase, String ruleName, LogicGate gate) {
+        RuleImpl ruleImpl = (RuleImpl) kbase.getRule(RuleBuilder.DEFAULT_PACKAGE, ruleName);
+        for (RuleConditionElement element : ruleImpl.getLhs().getChildren()) {
+            if (element instanceof Sequence) {
+                List<Class<?>> types = new ArrayList<>();
+                for (int filterIndex : gate.getFilterIndexes()) {
+                    types.add(((ClassObjectType) ((Sequence) element).getFilters()[filterIndex].getObjectType()).getClassType());
+                }
+                return types;
             }
         }
         throw new IllegalStateException("rule " + ruleName + " has no sequence");

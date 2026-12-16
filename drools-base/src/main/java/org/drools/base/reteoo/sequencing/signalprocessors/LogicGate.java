@@ -138,6 +138,10 @@ public class LogicGate extends SignalProcessor {
         this.propagationTimer = propagationTimer;
     }
 
+    public int[] getFilterIndexes() {
+        return filterIndexes;
+    }
+
     public int[] getSignalAdapterIndexes() {
         return signalAdapterIndexes;
     }

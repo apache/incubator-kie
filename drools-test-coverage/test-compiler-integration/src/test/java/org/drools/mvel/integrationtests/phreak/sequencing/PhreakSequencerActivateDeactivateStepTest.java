@@ -33,6 +33,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 public class PhreakSequencerActivateDeactivateStepTest extends AbstractPhreakSequencerSubsequenceTest {
 
@@ -153,6 +154,24 @@ public class PhreakSequencerActivateDeactivateStepTest extends AbstractPhreakSeq
         session.fireAllRules();
 
         assertThat(getCurrentStep(sequencerMemory)).isEqualTo(0);
+    }
+
+    @Test
+    public void activatingAnAlreadyActiveAdapterThrowsAndLeavesItRegisteredOnceWithItsStamp() {
+        DynamicFilter filter0 = nodeMemory.getFilters()[0]; // B
+        SignalAdapter signal0 = sequenceMemory.getSignalAdapters()[0];
+        long stamp = signal0.getRegistrationStamp();
+        assertThat(signal0.isActive()).isTrue();
+        assertThat(filter0.slotsInUse()).isEqualTo(1);
+
+        assertThatThrownBy(() -> signal0.activate(stamp + 1))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("signal adapter is already active");
+
+        assertThat(signal0.isActive()).isTrue();
+        assertThat(signal0.getRegistrationStamp()).isEqualTo(stamp);
+        assertThat(filter0.slotsInUse()).as("not registered a second time").isEqualTo(1);
+        assertThat(filter0.adapterAt(0)).isSameAs(signal0);
     }
 
     private static boolean[] activeFlags(SequenceMemory sequenceMemory) {
