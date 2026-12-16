@@ -206,9 +206,7 @@ public class DynamicDMNContextBuilder {
     }
 
     private void debugStack() {
-        if (LOG.isDebugEnabled()) {
-            LOG.debug("{}", nameStack);
-        }
+        LOG.debug("{}", nameStack);
     }
 
     public static class NameAndDMNType {
