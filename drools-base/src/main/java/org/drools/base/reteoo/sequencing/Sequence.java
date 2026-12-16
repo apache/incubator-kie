@@ -167,19 +167,31 @@ public class Sequence implements RuleConditionElement {
         controller.next(sequenceMemory, valueResolver);
     }
 
-    /**
-     * Fail the sequence: deactivate the current step and mark the memory as terminal
-     * (step == steps.length) without firing the consequence.
-     * Called by timeout jobs when a deadline expires before the sequence completes.
-     */
-    public void fail(SequenceMemory sequenceMemory, FailureCause cause, SignalProcessor source, ValueResolver valueResolver) {
+    static void complete(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
+        sequenceMemory.cancelDeadline(valueResolver);
+        SequencerMemory sequencerMemory = sequenceMemory.getSequencerMemory();
+        if (sequencerMemory.getStackDepth() > 1) {
+            // Pop before the parent's next: it deactivates the parent's SequenceStep, which tests whether the child is still on the stack.
+            sequencerMemory.popSequence();
+            SequenceMemory parent = sequencerMemory.getCurrentSequence();
+            parent.getSequence().next(parent, valueResolver);
+        } else {
+            sequencerMemory.match(valueResolver);
+        }
+    }
+
+    public void abort(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
         sequenceMemory.cancelDeadline(valueResolver);
         int step = sequenceMemory.getStep();
         if (step < steps.length) {
             steps[step].deactivate(sequenceMemory, valueResolver);
-            sequenceMemory.setStep(steps.length); // mark terminal
+            sequenceMemory.setStep(steps.length);
         }
-        // No consequence fires — silent failure.
+    }
+
+    public void fail(SequenceMemory sequenceMemory, FailureCause cause, SignalProcessor source, ValueResolver valueResolver) {
+        SequencerMemory sequencerMemory = sequenceMemory.getSequencerMemory();
+        sequencerMemory.getSequencer().stop(sequencerMemory, valueResolver);
     }
 
     public void restart(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
@@ -232,7 +244,7 @@ public class Sequence implements RuleConditionElement {
 
         @Override
         public void end(SequenceMemory sequenceMemory, ValueResolver valueResolver)  {
-            sequenceMemory.getSequencerMemory().match(valueResolver);
+            Sequence.complete(sequenceMemory, valueResolver);
         }
 
         @Override
@@ -453,11 +465,6 @@ public class Sequence implements RuleConditionElement {
         }
     }
 
-    /**
-     * A whole-sequence deadline controller.
-     * Extends {@link DefaultController} so {@code next()} → {@code end()} routes through
-     * {@link TimeoutController#end}, which cancels the deadline job on normal completion.
-     */
     public static class TimeoutController extends DefaultController {
         private final Timer timer;
 
@@ -475,13 +482,6 @@ public class Sequence implements RuleConditionElement {
             memory.setJobHandle(jobHandle);
             // Activate after arming: step 0 can complete the sequence at once, and end() must find the deadline to cancel.
             super.start(memory, valueResolver);
-        }
-
-        @Override
-        public void end(SequenceMemory memory, ValueResolver valueResolver) {
-            // Cancel the deadline: sequence completed normally.
-            memory.cancelDeadline(valueResolver);
-            super.end(memory, valueResolver);
         }
 
         @Override
@@ -573,10 +573,8 @@ public class Sequence implements RuleConditionElement {
             // Clear the handle first — the job is firing, not being cancelled.
             sequenceMemory.setJobHandle(null);
 
-            // Match-monotonicity: if the sequence already completed, do nothing.
-            if (sequenceMemory.getStep() < sequenceMemory.getSequence().getSteps().length) {
-                sequenceMemory.getSequence().fail(sequenceMemory, FailureCause.DEADLINE, null, valueResolver);
-            }
+            // No test of the step: at the end of a pass it reads steps.length before the sequence has completed (Plan 3.1).
+            sequenceMemory.getSequence().fail(sequenceMemory, FailureCause.DEADLINE, null, valueResolver);
         }
     }
 

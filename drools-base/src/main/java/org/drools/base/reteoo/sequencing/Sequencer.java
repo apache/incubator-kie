@@ -51,16 +51,9 @@ public class Sequencer {
     }
 
     public void stop(SequencerMemory sequencerMemory, ValueResolver valueResolver) {
-        SequenceMemory memory = sequencerMemory.getSequenceMemory(sequence);
-        if (memory != null) {
-            memory.cancelDeadline(valueResolver);
-            Sequence sequence = memory.getSequence();
-            int step = memory.getStep();
-            if (step < sequence.getSteps().length) {
-                sequence.getSteps()[step].deactivate(memory, valueResolver);
-            }
-            // Mark terminal so a subsequent stop() (e.g. retract after completion) is a no-op.
-            memory.setStep(sequence.getSteps().length);
+        SequenceMemory root = sequencerMemory.getSequenceMemory(sequence);
+        if (root != null) {
+            sequence.abort(root, valueResolver);
         }
         sequencerMemory.clearStack();
     }
