@@ -250,14 +250,21 @@ public class LogicGate extends SignalProcessor {
         for (LogicGate gate : inputGates) {
             gate.reset(memory, valueResolver);
         }
-        for (ConditionalSignalCounter counter : inputCounters) {
-            if (counter != null) {
-                memory.resetCounterMemory(counter);
-            }
+        // Every propagation of every gate comes through here; the loop is kept out of it for a gate with no counters.
+        if (inputCounters != EMPTY_INPUT_COUNTERS) {
+            resetInputCounters(memory);
         }
 
         if (!statusCanRevert) {
             memory.resetLogicGateMemory(this);
+        }
+    }
+
+    private void resetInputCounters(SequenceMemory memory) {
+        for (ConditionalSignalCounter counter : inputCounters) {
+            if (counter != null) {
+                memory.resetCounterMemory(counter);
+            }
         }
     }
 
