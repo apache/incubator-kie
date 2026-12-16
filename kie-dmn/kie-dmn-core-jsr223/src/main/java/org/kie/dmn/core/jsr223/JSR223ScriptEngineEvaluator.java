@@ -61,7 +61,9 @@ public class JSR223ScriptEngineEvaluator {
     public Object eval(Map<String, Object> ins) throws ScriptException {
         Bindings engineScope = createBindings(ins);
         Object result = scriptEngine.eval(expression, engineScope);
-        LOG.debug("Script eval of '{}' result: {}", expression, result);
+        if (LOG.isDebugEnabled()) {
+            LOG.debug("Script eval of '{}' result: {}", expression, result);
+        }
         return NumberEvalHelper.coerceNumber(result);
     }
     
@@ -73,7 +75,9 @@ public class JSR223ScriptEngineEvaluator {
         String keyForUnaryTest = Optional.ofNullable(scriptEngine.getFactory().getParameter(DMN_UNARYTEST_SYMBOL).toString()).orElse("_");
         engineScope.put(keyForUnaryTest, in);
         Object result = scriptEngine.eval(expression, engineScope);
-        LOG.debug("Script test of '{}' result: {}", expression, result);
+        if (LOG.isDebugEnabled()) {
+            LOG.debug("Script test of '{}' result: {}", expression, result);
+        }
         return result == Boolean.TRUE ? true : false;
     }
 
@@ -89,9 +93,13 @@ public class JSR223ScriptEngineEvaluator {
                 value = JSR223Utils.doubleValueExact((BigDecimal) value);
             }
             if (value instanceof FEELFunction) {
-                LOG.trace("SKIP binding {} of {}", key, value);
+                if (LOG.isTraceEnabled()) {
+                    LOG.trace("SKIP binding {} of {}", key, value);
+                }
             } else {
-                LOG.trace("Setting binding {} to {}", key, value);
+                if (LOG.isTraceEnabled()) {
+                    LOG.trace("Setting binding {} to {}", key, value);
+                }
                 engineScope.put(key, value);
                 _context.put(kv.getKey(), value);
             }

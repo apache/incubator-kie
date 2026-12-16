@@ -260,7 +260,9 @@ public class EvalHelper {
      * @return
      */
     public static Method getGenericAccessor(Class<?> clazz, String field) {
-        LOG.trace( "getGenericAccessor({}, {})", clazz, field );
+        if (LOG.isTraceEnabled()) {
+            LOG.trace( "getGenericAccessor({}, {})", clazz, field );
+        }
 
         AccessorCacheKey accessorCacheKey =
                 new AccessorCacheKey( clazz.getClassLoader(), clazz.getCanonicalName(), field );
@@ -286,7 +288,9 @@ public class EvalHelper {
      * @return
      */
     public static Method getAccessor(Class<?> clazz, String field) {
-        LOG.trace( "getAccessor({}, {})", clazz, field );
+        if (LOG.isTraceEnabled()) {
+            LOG.trace( "getAccessor({}, {})", clazz, field );
+        }
         try {
             return clazz.getMethod( "get" + StringEvalHelper.ucFirst( field ) );
         } catch ( NoSuchMethodException e ) {
