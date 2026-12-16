@@ -40,7 +40,9 @@ public class BaseFEELFunctionHelper {
 
     static Object[] getAdjustedParametersForMethod(EvaluationContext ctx, Object[] params, boolean isNamedParams,
                                                    Method m) {
-        logger.trace("getAdjustedParametersForMethod {} {} {} {}", ctx, params, isNamedParams, m);
+        if (logger.isTraceEnabled()) {
+            logger.trace("getAdjustedParametersForMethod {} {} {} {}", ctx, params, isNamedParams, m);
+        }
         Object[] toReturn = addCtxParamIfRequired(ctx, params, isNamedParams, m);
         Class<?>[] parameterTypes = m.getParameterTypes();
         if (isNamedParams) {
@@ -71,7 +73,9 @@ public class BaseFEELFunctionHelper {
      * @return an <code>Object[]</code>, with values eventually coerced, or <code>null</code> for incompatible and not coercible values
      */
     static Object[] adjustByCoercion(Class<?>[] parameterTypes, Object[] actualParams) {
-        logger.trace("adjustByCoercion {} {}", parameterTypes, actualParams);
+        if (logger.isTraceEnabled()) {
+            logger.trace("adjustByCoercion {} {}", parameterTypes, actualParams);
+        }
         Object[] toReturn = actualParams;
         int counter = Math.min(parameterTypes.length, actualParams.length);
         for (int i = 0; i < counter; i++) {
@@ -113,7 +117,9 @@ public class BaseFEELFunctionHelper {
      * @return
      */
     static Object[] addCtxParamIfRequired(EvaluationContext ctx, Object[] params, boolean isNamedParams, Method m) {
-        logger.trace("addCtxParamIfRequired {} {} {} {}", ctx, params, isNamedParams, m);
+        if (logger.isTraceEnabled()) {
+            logger.trace("addCtxParamIfRequired {} {} {} {}", ctx, params, isNamedParams, m);
+        }
         Object[] actualParams;
         // Here, we check if any of the parameters is an EvaluationContext
         boolean injectCtx = Arrays.stream(m.getParameterTypes()).anyMatch(EvaluationContext.class::isAssignableFrom);
@@ -147,7 +153,9 @@ public class BaseFEELFunctionHelper {
      * for all <code>params</code>
      */
     static Object[] calculateActualParams(Method m, NamedParameter[] params) {
-        logger.trace("calculateActualParams {} {}", m, params);
+        if (logger.isTraceEnabled()) {
+            logger.trace("calculateActualParams {} {}", m, params);
+        }
         List<String> names = getParametersNames(m);
         Object[] actualParams = new Object[names.size()];
         boolean isVariableParameters =
@@ -180,7 +188,9 @@ public class BaseFEELFunctionHelper {
     static boolean calculateActualParam(NamedParameter np, List<String> names, Object[] actualParams,
                                         boolean isVariableParameters, String variableParamPrefix,
                                         List<Object> variableParams) {
-        logger.trace("calculateActualParam {} {} {} {} {} {}", np, names, actualParams, isVariableParameters, variableParamPrefix, variableParams);
+        if (logger.isTraceEnabled()) {
+            logger.trace("calculateActualParam {} {} {} {} {} {}", np, names, actualParams, isVariableParameters, variableParamPrefix, variableParams);
+        }
         if (names.contains(np.getName())) {
             actualParams[names.indexOf(np.getName())] = np.getValue();
             return true;
@@ -201,7 +211,9 @@ public class BaseFEELFunctionHelper {
      */
     static boolean calculateActualParamVariableParameters(NamedParameter np, String variableParamPrefix,
                                                           List<Object> variableParams) {
-        logger.trace("calculateActualParamVariableParameters {} {} {}", np, variableParamPrefix, variableParams);
+        if (logger.isTraceEnabled()) {
+            logger.trace("calculateActualParamVariableParameters {} {} {}", np, variableParamPrefix, variableParams);
+        }
         // check if it is a variable parameters method
         if (np.getName().matches(variableParamPrefix + "\\d+")) {
             int index = Integer.parseInt(np.getName().substring(variableParamPrefix.length())) - 1;
@@ -228,7 +240,9 @@ public class BaseFEELFunctionHelper {
      * @return
      */
     static List<String> getParametersNames(Method m) {
-        logger.trace("getParametersNames {}", m);
+        if (logger.isTraceEnabled()) {
+            logger.trace("getParametersNames {}", m);
+        }
         Annotation[][] pas = m.getParameterAnnotations();
         List<String> toReturn = new ArrayList<>(m.getParameterCount());
         for (int i = 0; i < m.getParameterCount(); i++) {
@@ -255,7 +269,9 @@ public class BaseFEELFunctionHelper {
      * @return
      */
     static Object[] rearrangeParameters(NamedParameter[] params, List<String> pnames) {
-        logger.trace("rearrangeParameters {} {}", params, pnames);
+        if (logger.isTraceEnabled()) {
+            logger.trace("rearrangeParameters {} {}", params, pnames);
+        }
         if (pnames.isEmpty()) {
             return params;
         } else {
@@ -280,7 +296,9 @@ public class BaseFEELFunctionHelper {
      * sum(1,2,3) = 6
      */
     static Object[] adjustForVariableParameters(Object[] actualParams, Class<?>[] parameterTypes) {
-        logger.trace("adjustForVariableParameters {} {}", actualParams, parameterTypes);
+        if (logger.isTraceEnabled()) {
+            logger.trace("adjustForVariableParameters {} {}", actualParams, parameterTypes);
+        }
         if (parameterTypes.length > 0 && parameterTypes[parameterTypes.length - 1].isArray()) {
             // then it is a variable parameters function call
             Object[] toReturn = new Object[parameterTypes.length];
@@ -303,7 +321,9 @@ public class BaseFEELFunctionHelper {
      * @return
      */
     static Object normalizeResult(Object result) {
-        logger.trace("normalizeResult {}", result);
+        if (logger.isTraceEnabled()) {
+            logger.trace("normalizeResult {}", result);
+        }
         // this is to normalize types returned by external functions
         if (result != null && result.getClass().isArray()) {
             List<Object> objs = new ArrayList<>();

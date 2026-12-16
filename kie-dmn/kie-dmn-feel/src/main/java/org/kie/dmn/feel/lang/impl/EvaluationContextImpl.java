@@ -120,7 +120,9 @@ public class EvaluationContextImpl implements EvaluationContext {
 
     @Override
     public void enterFrame() {
-        LOG.trace("Creating new head element in stack");
+        if (LOG.isTraceEnabled()) {
+            LOG.trace("Creating new head element in stack");
+        }
         push( new ExecutionFrameImpl( peek() /*, symbols, scope*/ ) );
     }
 
@@ -130,13 +132,17 @@ public class EvaluationContextImpl implements EvaluationContext {
 
     @Override
     public void exitFrame() {
-        LOG.trace("Removing head element from stack");
+        if (LOG.isTraceEnabled()) {
+            LOG.trace("Removing head element from stack");
+        }
         pop();
     }
 
     @Override
     public void setValue(String name, Object value) {
-        LOG.trace("put {} -> {} in head stack element", name, value);
+        if (LOG.isTraceEnabled()) {
+            LOG.trace("put {} -> {} in head stack element", name, value);
+        }
         peek().setValue(name, NumberEvalHelper.coerceNumber(value ) );
     }
     

@@ -57,7 +57,9 @@ public class ScoreHelper {
 
     static final ToIntFunction<Compares> numberOfParameters = compares -> {
         int toReturn = compares.originalInput.length == compares.parameterTypes.length ? numberOfParametersScore : 0;
-        logger.trace("numberOfParameters {} -> {}", compares, toReturn);
+        if (logger.isTraceEnabled()) {
+            logger.trace("numberOfParameters {} -> {}", compares, toReturn);
+        }
         return toReturn;
     };
 
@@ -104,11 +106,15 @@ public class ScoreHelper {
                     counter += 3;
                 }
             }
-            logger.trace("typeIdentityOfParameters {} {} -> {}", expectedType, originalValue, counter);
+            if (logger.isTraceEnabled()) {
+                logger.trace("typeIdentityOfParameters {} {} -> {}", expectedType, originalValue, counter);
+            }
         }
         int elementsToConsider = index - matchedEvaluationContext;
         int toReturn = counter > 0 ? Math.round(((float) counter / elementsToConsider) * 500) : 0;
-        logger.trace("typeIdentityOfParameters {} -> {}", compares, toReturn);
+        if (logger.isTraceEnabled()) {
+            logger.trace("typeIdentityOfParameters {} -> {}", compares, toReturn);
+        }
         return toReturn;
     };
 
@@ -116,7 +122,9 @@ public class ScoreHelper {
             compares -> {
                 int toReturn = isLastInputArray(compares.adaptedInput) ? 0 :
                         lastInputNotArrayNotArrayScore;
-                logger.trace("lastInputNotArray {} -> {}", compares, toReturn);
+                if (logger.isTraceEnabled()) {
+                    logger.trace("lastInputNotArray {} -> {}", compares, toReturn);
+                }
                 return toReturn;
             };
 
@@ -131,7 +139,9 @@ public class ScoreHelper {
             compares -> {
                 int toReturn = isLastParameterArray(compares.parameterTypes) ? 0 :
                         lastParameterNotArrayScore;
-                logger.trace("lastParameterNotArray {} -> {}", compares, toReturn);
+                if (logger.isTraceEnabled()) {
+                    logger.trace("lastParameterNotArray {} -> {}", compares, toReturn);
+                }
                 return toReturn;
             };
 
@@ -155,7 +165,9 @@ public class ScoreHelper {
                                            amendedAdaptedInput[0])) {
                     toReturn = coercedToVarargsScore;
                 }
-                logger.trace("coercedToVarargs {} -> {}", compares, toReturn);
+                if (logger.isTraceEnabled()) {
+                    logger.trace("coercedToVarargs {} -> {}", compares, toReturn);
+                }
                 return toReturn;
             };
 
@@ -170,7 +182,9 @@ public class ScoreHelper {
     static final ToIntFunction<Compares> nullCounts =
             compares -> {
                 int toReturn = nullCount(compares.adaptedInput) * -1;
-                logger.trace("nullCounts {} -> {}", compares, toReturn);
+                if (logger.isTraceEnabled()) {
+                    logger.trace("nullCounts {} -> {}", compares, toReturn);
+                }
                 return toReturn;
             };
 
@@ -191,7 +205,9 @@ public class ScoreHelper {
                 .mapToInt(comparesIntegerFunction ->
                              comparesIntegerFunction.applyAsInt(toScore))
                 .sum();
-        logger.trace("grossScore {} -> {}", toScore, toReturn);
+        if (logger.isTraceEnabled()) {
+            logger.trace("grossScore {} -> {}", toScore, toReturn);
+        }
         return toReturn;
     }
 
@@ -200,13 +216,17 @@ public class ScoreHelper {
                 .mapToInt(comparesIntegerFunction ->
                              comparesIntegerFunction.applyAsInt(toScore))
                 .sum();
-        logger.trace("fineScore {} -> {}", toScore, toReturn);
+        if (logger.isTraceEnabled()) {
+            logger.trace("fineScore {} -> {}", toScore, toReturn);
+        }
         return toReturn;
     }
 
     static int nullCount(Object[] params) {
         int toReturn = params != null ? (int) Stream.of(params).filter(Objects::isNull).count() : 0;
-        logger.trace("nullCount {} -> {}", params, toReturn);
+        if (logger.isTraceEnabled()) {
+            logger.trace("nullCount {} -> {}", params, toReturn);
+        }
         return toReturn;
     }
 

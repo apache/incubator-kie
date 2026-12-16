@@ -101,11 +101,13 @@ public class DMNEvaluationUtils {
             throw new RuntimeException("Unable to locate DMN Decision to evaluate");
         }
 
-        LOG.debug("Result:");
-        LOG.debug("{}", result);
-        LOG.debug("{}", result.getContext());
-        LOG.debug("{}", result.getDecisionResults());
-        LOG.debug("{}", result.getMessages());
+        if (LOG.isDebugEnabled()) {
+            LOG.debug("Result:");
+            LOG.debug("{}", result);
+            LOG.debug("{}", result.getContext());
+            LOG.debug("{}", result.getDecisionResults());
+            LOG.debug("{}", result.getMessages());
+        }
         return new DMNEvaluationResult(model, dmnContext, result);
     }
 

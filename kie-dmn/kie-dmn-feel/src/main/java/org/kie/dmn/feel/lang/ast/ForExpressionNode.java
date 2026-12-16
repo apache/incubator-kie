@@ -82,7 +82,9 @@ public class ForExpressionNode
             List<Object> toReturn = new ArrayList<>();
             ctx.setValue("partial", toReturn);
             populateToReturn(0, ctx, toReturn);
-            LOG.trace("returning {}", toReturn);
+            if (LOG.isTraceEnabled()) {
+                LOG.trace("returning {}", toReturn);
+            }
             return toReturn;
         } catch (EndpointOfForIterationNotValidTypeException | EndpointOfForIterationDifferentTypeException | NullContentInsideForIterationException e) {
             // ast error already reported
@@ -122,23 +124,34 @@ public class ForExpressionNode
      * @param toPopulate
      */
     void populateToReturn(int k, EvaluationContext ctx, List<Object> toPopulate) {
-        LOG.trace("populateToReturn at index {}", k);
+        final boolean traceEnabled = LOG.isTraceEnabled();
+        if (traceEnabled) {
+            LOG.trace("populateToReturn at index {}", k);
+        }
         if (k > iterationContexts.size() - 1) {
-            LOG.trace("Index {} out of range, returning", k);
+            if (traceEnabled) {
+                LOG.trace("Index {} out of range, returning", k);
+            }
             return;
         }
         IterationContextNode iterationContextNode = iterationContexts.get(k);
         ForIteration forIteration = createForIteration(ctx, iterationContextNode);
         while (forIteration.hasNextValue()) {
-            LOG.trace("{} has next value", forIteration);
+            if (traceEnabled) {
+                LOG.trace("{} has next value", forIteration);
+            }
             ctx.enterFrame(); // open loop scope frame, for every iter ctx, except last one as guarded by if clause
             // above
             setValueIntoContext(ctx, forIteration.getName(), forIteration.getNextValue());
             if (k == iterationContexts.size() - 1) {
-                LOG.trace("i == iterationContexts.size() -1: this is the last iteration context; evaluating {}",
-                          expression);
+                if (traceEnabled) {
+                    LOG.trace("i == iterationContexts.size() -1: this is the last iteration context; evaluating {}",
+                              expression);
+                }
                 Object result = expression.evaluate(ctx);
-                LOG.trace("add {} to toReturn", result);
+                if (traceEnabled) {
+                    LOG.trace("add {} to toReturn", result);
+                }
                 toPopulate.add(result);
             } else if (k < iterationContexts.size() - 1) {
                 populateToReturn(k + 1, ctx, toPopulate);
@@ -155,7 +168,9 @@ public class ForExpressionNode
      * @throws NullContentInsideForIterationException
      */
     static ForIteration createForIteration(EvaluationContext ctx, IterationContextNode iterationContextNode) throws NullContentInsideForIterationException {
-        LOG.trace("Creating ForIteration for {}", iterationContextNode);
+        if (LOG.isTraceEnabled()) {
+            LOG.trace("Creating ForIteration for {}", iterationContextNode);
+        }
         ForIteration toReturn = null;
         String name = iterationContextNode.evaluateName(ctx);
         Object result = iterationContextNode.evaluate(ctx);

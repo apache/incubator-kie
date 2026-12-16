@@ -41,11 +41,11 @@ public class TupleIdentifier {
     }
 
     static String generateIdFromName(String name) {
-        return String.format("%s-%s", AUTO_GENERATED_ID_PREFIX, Objects.hash(name));
+        return AUTO_GENERATED_ID_PREFIX + "-" + Objects.hash(name);
     }
 
     static String generateNameFromId(String id) {
-        return String.format("%s-%s", AUTO_GENERATED_NAME_PREFIX, Objects.hash(id));
+        return AUTO_GENERATED_NAME_PREFIX + "-" + Objects.hash(id);
     }
 
     public TupleIdentifier(String id, String name) {
