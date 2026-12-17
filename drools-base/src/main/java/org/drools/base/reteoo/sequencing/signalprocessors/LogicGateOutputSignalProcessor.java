@@ -84,6 +84,7 @@ public class LogicGateOutputSignalProcessor extends SignalProcessor {
         // stateless: each downstream gate resets itself
     }
 
+    @Override
     public void clearParentBit(SequenceMemory memory, ValueResolver valueResolver) {
         switch (count) {
             case 4:

@@ -32,4 +32,6 @@ public abstract class SignalProcessor {
     public boolean isVetoInput() {
         return false;
     }
+
+    public void clearParentBit(SequenceMemory memory, ValueResolver valueResolver) { }
 }

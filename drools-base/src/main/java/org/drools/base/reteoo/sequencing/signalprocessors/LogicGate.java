@@ -212,10 +212,10 @@ public class LogicGate extends SignalProcessor {
                     // Dedicated reversion handler (e.g. VetoSignalProcessor for XOR) — takes
                     // priority over the default clearParentBit path.
                     reversionOutput.consume(memory, valueResolver);
-                } else if (output instanceof LogicGateOutputSignalProcessor) {
+                } else {
                     // Default path: clear the parent gate's contribution bit so the parent
                     // AND/OR gate no longer sees this gate as matched (used by XNOR).
-                    ((LogicGateOutputSignalProcessor) output).clearParentBit(memory, valueResolver);
+                    output.clearParentBit(memory, valueResolver);
                 }
             }
         }
@@ -233,9 +233,7 @@ public class LogicGate extends SignalProcessor {
             onMatched(memory, valueResolver);
         } else if (wasMatched && !matched) {
             memory.setLogicGateMatched(this, false);
-            if (output instanceof LogicGateOutputSignalProcessor) {
-                ((LogicGateOutputSignalProcessor) output).clearParentBit(memory, valueResolver);
-            }
+            output.clearParentBit(memory, valueResolver);
         }
     }
 
