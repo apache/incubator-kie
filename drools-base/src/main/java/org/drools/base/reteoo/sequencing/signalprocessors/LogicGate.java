@@ -200,24 +200,24 @@ public class LogicGate extends SignalProcessor {
         long currentMatched = gateMemory[gateIndex] | signalBitMask;
         gateMemory[gateIndex] = currentMatched;
 
-        boolean matched = matches(currentMatched);
-
-        if (matched && !memory.isLogicGateMatched(this)) {
-            onMatched(memory, valueResolver);
-        } else if (!matched && statusCanRevert) {
-            if (memory.isLogicGateMatched(this)) {
-                // Gate was previously MATCHED and is now reverting.
-                memory.setLogicGateMatched(this, false);
-                if (reversionOutput != null) {
-                    // Dedicated reversion handler (e.g. VetoSignalProcessor for XOR) — takes
-                    // priority over the default clearParentBit path.
-                    reversionOutput.consume(memory, valueResolver);
-                } else {
-                    // Default path: clear the parent gate's contribution bit so the parent
-                    // AND/OR gate no longer sees this gate as matched (used by XNOR).
-                    output.clearParentBit(memory, valueResolver);
-                }
+        if (!matches(currentMatched)) {
+            if (statusCanRevert) {
+                revert(memory, valueResolver);
             }
+            return;
+        }
+        onMatched(memory, valueResolver);
+    }
+
+    private void revert(SequenceMemory memory, ValueResolver valueResolver) {
+        if (!memory.isLogicGateMatched(this)) {
+            return;
+        }
+        memory.setLogicGateMatched(this, false);
+        if (reversionOutput != null) {
+            reversionOutput.consume(memory, valueResolver);
+        } else {
+            output.clearParentBit(memory, valueResolver);
         }
     }
 
@@ -238,6 +238,14 @@ public class LogicGate extends SignalProcessor {
     }
 
     private void onMatched(SequenceMemory memory, ValueResolver valueResolver) {
+        // Only the gate's own timer and reversion read its matched bit; without either, resetPrior would clear it before output.consume.
+        if (propagationTimer == null && !statusCanRevert) {
+            propagate(memory, valueResolver);
+            return;
+        }
+        if (memory.isLogicGateMatched(this)) {
+            return;
+        }
         memory.setLogicGateMatched(this, true);
         if (propagationTimer == null) {
             propagate(memory, valueResolver);
@@ -273,7 +281,12 @@ public class LogicGate extends SignalProcessor {
         }
 
         if (!statusCanRevert) {
-            memory.resetLogicGateMemory(this);
+            if (propagationTimer == null) {
+                // onMatched never sets the matched bit of this gate
+                memory.getLogicGateMemory()[gateIndex] = 0;
+            } else {
+                memory.resetLogicGateMemory(this);
+            }
         }
     }
 
