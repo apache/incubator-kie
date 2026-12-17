@@ -39,7 +39,9 @@ public class MatchesFunction
     }
 
     public FEELFnResult<Boolean> invoke(@ParameterName("input") String input, @ParameterName("pattern") String pattern, @ParameterName("flags") String flags) {
-        log.debug("Input:  {} , Pattern: {}, Flags: {}", input, pattern, flags);
+        if (log.isDebugEnabled()) {
+            log.debug("Input: {} , Pattern: {}, Flags: {}", input, pattern, flags);
+        }
 
         if ( input == null ) {
             return FEELFnResult.ofError( new InvalidParametersEvent( Severity.ERROR, "input", "cannot be null" ) );

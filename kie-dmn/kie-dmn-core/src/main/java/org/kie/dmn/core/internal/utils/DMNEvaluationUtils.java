@@ -104,7 +104,10 @@ public class DMNEvaluationUtils {
         LOG.debug("Result:");
         LOG.debug("{}", result);
         LOG.debug("{}", result.getContext());
-        LOG.debug("{}", result.getDecisionResults());
+        if (LOG.isDebugEnabled()) {
+            // getDecisionResults() copies the underlying collection on every call
+            LOG.debug("{}", result.getDecisionResults());
+        }
         LOG.debug("{}", result.getMessages());
         return new DMNEvaluationResult(model, dmnContext, result);
     }

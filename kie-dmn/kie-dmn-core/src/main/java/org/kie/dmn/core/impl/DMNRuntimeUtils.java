@@ -272,7 +272,7 @@ public class DMNRuntimeUtils {
     static String getPrefixedIdentifier(DMNNode callerNode, DMNNode calledNode) {
         Optional<String> importAlias = callerNode.getModelImportAliasFor(calledNode.getModelNamespace(),
                                                                          calledNode.getModelName());
-        String prefix = importAlias.orElse(String.format("{%s}", calledNode.getModelNamespace()));
+        String prefix = importAlias.orElseGet(() -> String.format("{%s}", calledNode.getModelNamespace()));
         return prefix + "." + getIdentifier(calledNode);
     }
 

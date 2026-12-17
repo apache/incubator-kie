@@ -40,7 +40,9 @@ public class BaseFEELFunctionHelper {
 
     static Object[] getAdjustedParametersForMethod(EvaluationContext ctx, Object[] params, boolean isNamedParams,
                                                    Method m) {
-        logger.trace("getAdjustedParametersForMethod {} {} {} {}", ctx, params, isNamedParams, m);
+        if (logger.isTraceEnabled()) {
+            logger.trace("getAdjustedParametersForMethod {} {} {} {}", ctx, params, isNamedParams, m);
+        }
         Object[] toReturn = addCtxParamIfRequired(ctx, params, isNamedParams, m);
         Class<?>[] parameterTypes = m.getParameterTypes();
         if (isNamedParams) {
@@ -113,7 +115,9 @@ public class BaseFEELFunctionHelper {
      * @return
      */
     static Object[] addCtxParamIfRequired(EvaluationContext ctx, Object[] params, boolean isNamedParams, Method m) {
-        logger.trace("addCtxParamIfRequired {} {} {} {}", ctx, params, isNamedParams, m);
+        if (logger.isTraceEnabled()) {
+            logger.trace("addCtxParamIfRequired {} {} {} {}", ctx, params, isNamedParams, m);
+        }
         Object[] actualParams;
         // Here, we check if any of the parameters is an EvaluationContext
         boolean injectCtx = Arrays.stream(m.getParameterTypes()).anyMatch(EvaluationContext.class::isAssignableFrom);
@@ -180,7 +184,9 @@ public class BaseFEELFunctionHelper {
     static boolean calculateActualParam(NamedParameter np, List<String> names, Object[] actualParams,
                                         boolean isVariableParameters, String variableParamPrefix,
                                         List<Object> variableParams) {
-        logger.trace("calculateActualParam {} {} {} {} {} {}", np, names, actualParams, isVariableParameters, variableParamPrefix, variableParams);
+        if (logger.isTraceEnabled()) {
+            logger.trace("calculateActualParam {} {} {} {} {} {}", np, names, actualParams, isVariableParameters, variableParamPrefix, variableParams);
+        }
         if (names.contains(np.getName())) {
             actualParams[names.indexOf(np.getName())] = np.getValue();
             return true;
@@ -201,7 +207,9 @@ public class BaseFEELFunctionHelper {
      */
     static boolean calculateActualParamVariableParameters(NamedParameter np, String variableParamPrefix,
                                                           List<Object> variableParams) {
-        logger.trace("calculateActualParamVariableParameters {} {} {}", np, variableParamPrefix, variableParams);
+        if (logger.isTraceEnabled()) {
+            logger.trace("calculateActualParamVariableParameters {} {} {}", np, variableParamPrefix, variableParams);
+        }
         // check if it is a variable parameters method
         if (np.getName().matches(variableParamPrefix + "\\d+")) {
             int index = Integer.parseInt(np.getName().substring(variableParamPrefix.length())) - 1;
