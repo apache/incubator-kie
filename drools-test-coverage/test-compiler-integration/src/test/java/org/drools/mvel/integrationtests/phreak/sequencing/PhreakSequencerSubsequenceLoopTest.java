@@ -84,7 +84,7 @@ public class PhreakSequencerSubsequenceLoopTest extends AbstractPhreakSequencerS
 
         assertThat(sequencerMemory.getStackDepth()).isEqualTo(2);
 
-        assertThat(sequencerMemory.getSequenceMemory(sequencerMemory.getSequencer().getSequence()).getSequence()).isSameAs(seq0);
+        assertThat(sequencerMemory.getParentSequence(sequencerMemory.getCurrentSequence()).getSequence()).isSameAs(seq0);
         assertThat(sequencerMemory.getCurrentSequence().getSequence()).isSameAs(seq1);
         assertThat(sequencerMemory.getCurrentSequence().getSequence()).isSameAs(seq1);
 
@@ -94,6 +94,7 @@ public class PhreakSequencerSubsequenceLoopTest extends AbstractPhreakSequencerS
         InternalFactHandle fhB11 = (InternalFactHandle) session.insert(new BEvent(0, "b"));
         assertThat(getCurrentSequenceStep(sequencerMemory)).isEqualTo(0); // looped back to first step, but still seq1
         assertThat(sequencerMemory.getSequenceMemory(seq1).getCount()).isEqualTo(1); // first loop
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(2);
         assertThat(sequencerMemory.getCurrentSequence().getSequence()).isSameAs(seq1);
 
         assertThat(getCurrentSequenceStep(sequencerMemory)).isEqualTo(0);
@@ -102,6 +103,7 @@ public class PhreakSequencerSubsequenceLoopTest extends AbstractPhreakSequencerS
         InternalFactHandle fhB13 = (InternalFactHandle) session.insert(new BEvent(0, "b"));
         assertThat(getCurrentSequenceStep(sequencerMemory)).isEqualTo(0); // looped back to first step, but still seq1
         assertThat(sequencerMemory.getSequenceMemory(seq1).getCount()).isEqualTo(2); // second loop
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(2);
         assertThat(sequencerMemory.getCurrentSequence().getSequence()).isSameAs(seq1);
 
         assertThat(getCurrentSequenceStep(sequencerMemory)).isEqualTo(0);
@@ -111,7 +113,8 @@ public class PhreakSequencerSubsequenceLoopTest extends AbstractPhreakSequencerS
         assertThat(getCurrentSequenceStep(sequencerMemory)).isEqualTo(0); // looped back to first step, but now seq2
         assertThat(sequencerMemory.getSequenceMemory(seq1).getCount()).isEqualTo(3);
 
-        assertThat(sequencerMemory.getSequenceMemory(sequencerMemory.getSequencer().getSequence()).getSequence()).isSameAs(seq0);
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(2);
+        assertThat(sequencerMemory.getParentSequence(sequencerMemory.getCurrentSequence()).getSequence()).isSameAs(seq0);
         assertThat(sequencerMemory.getCurrentSequence().getSequence()).isSameAs(seq2); // now on subsequence seq2
 
         assertThat(getCurrentSequenceStep(sequencerMemory)).isEqualTo(0);
@@ -120,6 +123,7 @@ public class PhreakSequencerSubsequenceLoopTest extends AbstractPhreakSequencerS
         InternalFactHandle fhB21 = (InternalFactHandle) session.insert(new BEvent(0, "b"));
         assertThat(getCurrentSequenceStep(sequencerMemory)).isEqualTo(0); // looped back to first step, but still seq1
         assertThat(sequencerMemory.getSequenceMemory(seq2).getCount()).isEqualTo(1); // second loop
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(2);
         assertThat(sequencerMemory.getCurrentSequence().getSequence()).isSameAs(seq2);
 
         assertThat(getCurrentSequenceStep(sequencerMemory)).isEqualTo(0);
@@ -128,6 +132,7 @@ public class PhreakSequencerSubsequenceLoopTest extends AbstractPhreakSequencerS
         InternalFactHandle fhB23 = (InternalFactHandle) session.insert(new BEvent(0, "b"));
         assertThat(getCurrentSequenceStep(sequencerMemory)).isEqualTo(0); // looped back to first step, but still seq1
         assertThat(sequencerMemory.getSequenceMemory(seq2).getCount()).isEqualTo(2); // second loop
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(2);
         assertThat(sequencerMemory.getCurrentSequence().getSequence()).isSameAs(seq2);
 
         assertThat(getCurrentSequenceStep(sequencerMemory)).isEqualTo(0);

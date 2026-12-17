@@ -97,7 +97,7 @@ public class PhreakSequencerSubsequenceTest extends AbstractPhreakSequencerSubse
         twoChildSequencesOfTwoSteps();
         assertThat(sequencerMemory.getStackDepth()).isEqualTo(2);
 
-        assertThat(sequencerMemory.getSequenceMemory(sequencerMemory.getSequencer().getSequence()).getSequence()).isSameAs(seq0);
+        assertThat(sequencerMemory.getParentSequence(sequencerMemory.getCurrentSequence()).getSequence()).isSameAs(seq0);
         assertThat(sequencerMemory.getCurrentSequence().getSequence()).isSameAs(seq1);
         assertThat(sequencerMemory.getCurrentSequence().getSequence()).isSameAs(seq1);
         assertThat(getCurrentSequenceStep(sequencerMemory)).isSameAs(0);
@@ -107,13 +107,15 @@ public class PhreakSequencerSubsequenceTest extends AbstractPhreakSequencerSubse
 
         // After this B it should transition to the next step, which is a subsequence
         InternalFactHandle fhB1 = (InternalFactHandle) session.insert(new BEvent(0, "b"));
-        assertThat(sequencerMemory.getSequenceMemory(sequencerMemory.getSequencer().getSequence()).getSequence()).isSameAs(seq0);
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(2);
+        assertThat(sequencerMemory.getParentSequence(sequencerMemory.getCurrentSequence()).getSequence()).isSameAs(seq0);
         assertThat(sequencerMemory.getCurrentSequence().getSequence()).isSameAs(seq2);
         assertThat(sequencerMemory.getCurrentSequence().getSequence()).isSameAs(seq2);
         assertThat(getCurrentSequenceStep(sequencerMemory)).isSameAs(0);
 
         InternalFactHandle fhB2 = (InternalFactHandle) session.insert(new BEvent(0, "b"));
-        assertThat(sequencerMemory.getSequenceMemory(sequencerMemory.getSequencer().getSequence()).getSequence()).isSameAs(seq0);
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(2);
+        assertThat(sequencerMemory.getParentSequence(sequencerMemory.getCurrentSequence()).getSequence()).isSameAs(seq0);
         assertThat(sequencerMemory.getCurrentSequence().getSequence()).isSameAs(seq2);
         assertThat(sequencerMemory.getCurrentSequence().getSequence()).isSameAs(seq2);
         assertThat(getCurrentSequenceStep(sequencerMemory)).isSameAs(1);
