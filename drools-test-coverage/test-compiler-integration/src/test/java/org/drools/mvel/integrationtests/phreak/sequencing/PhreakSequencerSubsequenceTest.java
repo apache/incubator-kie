@@ -38,6 +38,7 @@ import org.drools.base.reteoo.sequencing.steps.Step;
 import org.drools.base.reteoo.sequencing.steps.Step.StepFactory;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
+import org.drools.base.reteoo.sequencing.signalprocessors.VetoSignalProcessor;
 import org.drools.core.time.impl.DurationTimer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -450,6 +451,97 @@ public class PhreakSequencerSubsequenceTest extends AbstractPhreakSequencerSubse
         assertThat(session.fireAllRules()).isZero();
         session.insert(new CEvent(0, "c"));
         assertThat(child.getSignalAdapters()).allMatch(adapter -> adapter == null || !adapter.isActive());
+    }
+
+    // Root: B (filter 0), the child, E (filter 3). Child: C (filter 1), then D (filter 2) with a veto gate on E beside it.
+    // The veto is on E and not B: a child's restart clears the child's owned slots, which include its veto gate's filter.
+    private void rootOverAChildWithAVetoGate(List<String> onStartCalls) {
+        LogicGate childVeto = new LogicGate(LogicGate.AND, 2, new int[]{3}, new int[]{2}, 0);
+        childVeto.setOutput(VetoSignalProcessor.get());
+        seq1 = new Sequence(1, m -> onStartCalls.add("child"), null,
+                            step(gate(0, 1)), Step.of(new LogicCircuit(gate(1, 2), childVeto)));
+        seq0 = new Sequence(0, m -> onStartCalls.add("root"), null,
+                            step(gate(0, 0)), Step.of(seq1), step(gate(1, 3)));
+        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern, epattern});
+    }
+
+    @Test
+    public void vetoInsideALoopingChildRestartsOnlyTheChildAtStepZeroWithItsCountResetAndCallsItsOnStartAgain() {
+        List<String> onStartCalls = new ArrayList<>();
+        rootOverAChildWithAVetoGate(onStartCalls);
+        seq1.setController(new LoopController(m -> m.getCount() < 1));
+        install();
+        SequenceMemory root = memoryOf(seq0);
+        BEvent b = new BEvent(0, "b");
+        session.insert(b);
+        SequenceMemory child = memoryOf(seq1);
+        session.insert(new CEvent(0, "c"));
+        session.insert(new DEvent(0, "d"));
+        session.insert(new CEvent(1, "c"));
+        assertThat(child.getCount()).as("pass one ended").isEqualTo(1);
+        assertThat(child.getStep()).as("pass two waits for D").isEqualTo(1);
+
+        session.insert(new EEvent(0, "e"));
+
+        assertThat(sequencerMemory.getStackDepth()).as("the child is still active").isEqualTo(2);
+        assertThat(sequencerMemory.getCurrentSequence()).isSameAs(child);
+        assertThat(child.getStep()).isZero();
+        assertThat(child.getCount()).isZero();
+        assertThat(root.getStep()).as("the parent is not told").isEqualTo(1);
+        assertThat(onStartCalls).as("one activation of the child, two attempts").containsExactly("root", "child", "child");
+        assertThat(slot(0)).as("the parent's B").isSameAs(b);
+        assertThat(slot(1)).as("the child's C").isNull();
+        assertThat(slot(3)).as("the vetoing E").isNull();
+        assertThat(session.fireAllRules()).isZero();
+
+        session.insert(new CEvent(2, "c"));
+        session.insert(new DEvent(2, "d"));
+        assertThat(root.getStep()).as("the count starts again from 0, so one pass does not end the child").isEqualTo(1);
+        assertThat(child.getCount()).isEqualTo(1);
+        session.insert(new CEvent(3, "c"));
+        session.insert(new DEvent(3, "d"));
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(1);
+        assertThat(root.getStep()).as("the root waits for E").isEqualTo(2);
+        session.insert(new EEvent(1, "e"));
+        assertThat(session.fireAllRules()).isEqualTo(1);
+        assertThat(onStartCalls).containsExactly("root", "child", "child");
+    }
+
+    @Test
+    public void vetoOfTheParentWhileTheChildWaitsAbortsAndPopsTheChildRestartsTheParentAndTheChildActivatesAgain() {
+        List<String> onStartCalls = new ArrayList<>();
+        rootOverAChildWithAVetoGate(onStartCalls);
+        install();
+        SequenceMemory root = memoryOf(seq0);
+        session.insert(new BEvent(0, "b"));
+        session.insert(new CEvent(0, "c"));
+        SequenceMemory child = memoryOf(seq1);
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(2);
+        assertThat(child.getStep()).isEqualTo(1);
+
+        // No event can reach a veto of the parent here: its current step is the SequenceStep, which has no gate.
+        VetoSignalProcessor.get().consume(root, session);
+
+        assertThat(sequencerMemory.getStackDepth()).as("the child is popped").isEqualTo(1);
+        assertThat(sequencerMemory.getCurrentSequence()).isSameAs(root);
+        assertThat(root.getStep()).isZero();
+        assertThat(child.getStep()).as("the child is aborted").isEqualTo(seq1.getSteps().length);
+        assertThat(child.getSignalAdapters()).allMatch(adapter -> adapter == null || !adapter.isActive());
+        assertThat(root.getSignalAdapters()).as("the root's step 0 listens for B").anyMatch(adapter -> adapter != null && adapter.isActive());
+        assertThat(slots()).as("the parent owns its child's slots").containsOnlyNulls();
+        assertThat(onStartCalls).containsExactly("root", "child", "root");
+
+        session.insert(new BEvent(1, "b"));
+        assertThat(sequencerMemory.getStackDepth()).as("the child is active again").isEqualTo(2);
+        assertThat(memoryOf(seq1)).as("its memory is reused").isSameAs(child);
+        assertThat(child.getStep()).isZero();
+        assertThat(onStartCalls).as("a new activation of the child").containsExactly("root", "child", "root", "child");
+        session.insert(new CEvent(1, "c"));
+        session.insert(new DEvent(1, "d"));
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(1);
+        assertThat(root.getStep()).isEqualTo(2);
+        session.insert(new EEvent(1, "e"));
+        assertThat(session.fireAllRules()).isEqualTo(1);
     }
 
     @Test
