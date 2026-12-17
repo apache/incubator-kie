@@ -57,6 +57,8 @@ public class LogicGate extends SignalProcessor {
 
     private boolean statusCanRevert;
 
+    private boolean vetoInput;
+
     private static final LogicGate[] EMPTY_INPUT_GATES = new LogicGate[0];
 
     private static final ConditionalSignalCounter[] EMPTY_INPUT_COUNTERS = new ConditionalSignalCounter[0];
@@ -148,6 +150,19 @@ public class LogicGate extends SignalProcessor {
 
     public void setInputGates(LogicGate... inputGates) {
         this.inputGates = inputGates;
+    }
+
+    public LogicGate[] getInputGates() {
+        return inputGates;
+    }
+
+    @Override
+    public boolean isVetoInput() {
+        return vetoInput;
+    }
+
+    void assignVetoInput(boolean vetoInput) {
+        this.vetoInput = vetoInput;
     }
 
     public ConditionalSignalCounter[] getInputCounters() {

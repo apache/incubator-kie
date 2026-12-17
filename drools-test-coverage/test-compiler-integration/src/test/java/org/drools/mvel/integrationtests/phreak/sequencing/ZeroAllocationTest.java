@@ -121,6 +121,52 @@ public class ZeroAllocationTest extends AbstractPhreakSequencerSubsequenceTest {
         assertThat(pctx.propagationNumber).isEqualTo(WARM_UP_SIGNALS + MEASURED_SIGNALS);
         assertThat(sequenceMemory.getStep()).isEqualTo(0);
         assertThat(sequenceMemory.getLogicGateMemory()[0]).isEqualTo(0b01L);
+        assertThat(sequenceMemory.getHistory()).as("a sequence that does not record has no history").isNull();
+    }
+
+    @Test
+    public void signalsOfARecordingLoopAllocateNothingOnceTheHistoryHasGrownToTheLongestPass() {
+        initKBaseWithEmptyRule();
+
+        // 1-step recording sequence under a loop that never ends: one gate over filter 0 (B) behind an atLeast(20) input
+        // counter, so every pass records 20 signals. The first pass grows the history from 8 to 16 to 32.
+        int passLength = 20;
+        LogicGate bGate = new LogicGate(LogicGate.AND, 0, new int[] {0}, new int[] {0}, 0);
+        ConditionalSignalCounter bCounter = new ConditionalSignalCounter(0, 1L, ConditionalSignalCounter.atLeast(passLength));
+        bCounter.setOutput(bGate);
+        bGate.setInputCounters(new ConditionalSignalCounter[] {bCounter});
+        bGate.setOutput(TerminatingSignalProcessor.get());
+        seq0 = new Sequence(0, null, null, true, -1, Step.of(new LogicCircuit(bGate)));
+        seq0.setController(new LoopController(m -> true));
+        seq0.setFilters(new Pattern[] {bpattern});
+        rule.addSequence(seq0);
+        kbase.addPackage(pkg);
+        createSession();
+
+        SequenceMemory sequenceMemory = sequencerMemory.getSequenceMemory(seq0);
+        InternalFactHandle bHandle = (InternalFactHandle) session.insert(new BEvent(0, "b"));
+        AlphaAdapter bAdapter = alphaAdapterOf(BEvent.class);
+        CountingPropagationContext pctx = new CountingPropagationContext();
+
+        for (int i = 0; i < WARM_UP_SIGNALS; i++) {
+            bAdapter.assertObject(bHandle, pctx, session);
+        }
+        System.gc();
+        Object[] warmHistory = sequenceMemory.getHistory();
+
+        long before = THREADS.getCurrentThreadAllocatedBytes();
+        for (int i = 0; i < MEASURED_SIGNALS; i++) {
+            bAdapter.assertObject(bHandle, pctx, session);
+        }
+        long after = THREADS.getCurrentThreadAllocatedBytes();
+
+        assertThat(after - before).as("bytes allocated by %d recorded signals", MEASURED_SIGNALS).isZero();
+
+        int signals = 1 + WARM_UP_SIGNALS + MEASURED_SIGNALS;
+        assertThat(pctx.propagationNumber).isEqualTo(WARM_UP_SIGNALS + MEASURED_SIGNALS);
+        assertThat(sequenceMemory.getCount()).as("one pass per %d signals", passLength).isEqualTo(signals / passLength);
+        assertThat(sequenceMemory.getHistorySize()).isEqualTo(signals % passLength);
+        assertThat(sequenceMemory.getHistory()).as("not grown after warm-up").isSameAs(warmHistory).hasSize(32);
     }
 
     @Test

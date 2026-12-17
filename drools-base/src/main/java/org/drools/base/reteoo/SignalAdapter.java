@@ -32,6 +32,7 @@ public class SignalAdapter {
     // The left tuple of the sequencer memory, which never changes: the beta walk reads it for every waiting tuple.
     private final BaseTuple anchorTuple;
     private boolean         active;
+    private final boolean   records;
 
     // The number the node issued when this adapter was registered on its filter. Each registration has its own;
     // a swap-remove moves adapters, so a filter's slots are not in order of it. Kept on deactivation: a removed
@@ -48,6 +49,7 @@ public class SignalAdapter {
         this.memory         = memory;
         this.filter         = filter;
         this.anchorTuple    = memory.getSequencerMemory().getLeftTuple();
+        this.records        = memory.getSequence().isRecordsEvents() && !output.isVetoInput();
     }
 
     public BaseTuple getAnchorTuple() {
@@ -81,6 +83,9 @@ public class SignalAdapter {
 
     public void receive(ValueResolver reteEvaluator, FactHandle factHandle) {
         memory.setData(filterIndex, factHandle);
+        if (records) {
+            memory.record(factHandle);
+        }
         output.consume(signalBitMask, memory, reteEvaluator);
     }
 }

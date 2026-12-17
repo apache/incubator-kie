@@ -67,6 +67,11 @@ public class ConditionalSignalCounter extends SignalProcessor {
     }
 
     @Override
+    public boolean isVetoInput() {
+        return output.isVetoInput();
+    }
+
+    @Override
     public void consume(long signalBitMask, SequenceMemory memory, ValueResolver valueResolver) {
         int r = count(memory);
         if (r == 1) {

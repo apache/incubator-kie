@@ -33,6 +33,9 @@ public class Sequencer {
     private final Sequence[] sequences;
 
     public Sequencer(Sequence sequence) {
+        if (sequence.getOutputSlot() >= 0) {
+            throw new IllegalArgumentException("The root sequence cannot have an output slot; got " + sequence.getOutputSlot());
+        }
         this.sequence = sequence;
         this.sequences = populateSequences(sequence, new ArrayList<>()).stream().toArray(Sequence[]::new);
         for (int i = 0; i < sequences.length; i++) {

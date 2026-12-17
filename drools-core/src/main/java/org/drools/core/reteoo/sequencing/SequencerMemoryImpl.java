@@ -63,8 +63,12 @@ public class SequencerMemoryImpl implements SequencerMemory {
     public SequencerMemoryImpl(Sequencer sequencer, TupleImpl lt, LeftTupleSink sink, SequenceNodeMemory nodeMemory) {
         this.sequencer        = sequencer;
         this.lt               = lt;
-        int filterCount = sequencer.getSequence().getFilters().length;
-        this.events           = new CircularArrayList<>(Object.class, Math.max(filterCount, 4));
+        // CircularArrayList indexes with a mask: an output slot at or beyond its capacity would alias a filter's slot.
+        int slots = Math.max(sequencer.getSequence().getFilters().length, 4);
+        for (Sequence sequence : sequencer.getSequences()) {
+            slots = Math.max(slots, sequence.getOutputSlot() + 1);
+        }
+        this.events           = new CircularArrayList<>(Object.class, slots);
         this.sink             = sink;
         this.sequenceMemories = new SequenceMemory[sequencer.getSequences().length];
         this.stack            = new SequenceMemory[sequencer.getSequences().length];

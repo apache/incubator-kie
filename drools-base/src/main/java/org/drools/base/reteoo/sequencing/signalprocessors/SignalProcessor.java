@@ -28,4 +28,8 @@ public abstract class SignalProcessor {
     public abstract void consume(long signalBitMask, SequenceMemory memory, ValueResolver valueResolver);
 
     protected abstract void reset(SequenceMemory memory, ValueResolver valueResolver);
+
+    public boolean isVetoInput() {
+        return false;
+    }
 }

@@ -43,8 +43,38 @@ public class LogicCircuit {
             for (int i = 0; i < gates.length; i++) {
                 gates[i].assignMatchedBit(1L << i);
             }
+            for (int i = 0; i < gates.length; i++) {
+                if (isVeto(gates[i].getOutput())) {
+                    assignVetoInput(gates[i], true);
+                }
+            }
+            // Cleared after marking: a gate that feeds a veto tree and the main tree is an input of the match.
+            for (int i = 0; i < gates.length; i++) {
+                SignalProcessor output = gates[i].getOutput();
+                if (!isVeto(output) && !isTreeLink(output)) {
+                    assignVetoInput(gates[i], false);
+                }
+            }
             this.gates = gates;
         }
+
+    private static boolean isVeto(SignalProcessor output) {
+        return output == VetoSignalProcessor.get() ||
+               (output instanceof ConditionalSignalCounter && ((ConditionalSignalCounter) output).getOutput() == VetoSignalProcessor.get());
+    }
+
+    private static boolean isTreeLink(SignalProcessor output) {
+        return output instanceof LogicGateOutputSignalProcessor ||
+               (output instanceof ConditionalSignalCounter && ((ConditionalSignalCounter) output).getOutput() instanceof LogicGateOutputSignalProcessor);
+    }
+
+    private static void assignVetoInput(LogicGate gate, boolean vetoInput) {
+        gate.assignVetoInput(vetoInput);
+        LogicGate[] inputGates = gate.getInputGates();
+        for (int i = 0; i < inputGates.length; i++) {
+            assignVetoInput(inputGates[i], vetoInput);
+        }
+    }
 
     public LogicGate[] getGates() {
         return gates;

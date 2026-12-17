@@ -65,11 +65,20 @@ public class Sequence implements RuleConditionElement {
 
     private final Consumer<SequenceMemory> onEnd;
 
+    private final boolean recordsEvents;
+
+    private final int outputSlot;
+
     public Sequence(int sequenceIndex, StepFactory... stepFactories) {
-        this(sequenceIndex, null, null, stepFactories);
+        this(sequenceIndex, null, null, false, -1, stepFactories);
     }
 
     public Sequence(int sequenceIndex, Consumer<SequenceMemory> onStart, Consumer<SequenceMemory> onEnd, StepFactory... stepFactories) {
+        this(sequenceIndex, onStart, onEnd, false, -1, stepFactories);
+    }
+
+    public Sequence(int sequenceIndex, Consumer<SequenceMemory> onStart, Consumer<SequenceMemory> onEnd,
+                    boolean recordsEvents, int outputSlot, StepFactory... stepFactories) {
         if (stepFactories.length == 0) {
             throw new IllegalArgumentException("Sequence " + sequenceIndex + " has no steps");
         }
@@ -78,6 +87,8 @@ public class Sequence implements RuleConditionElement {
         this.controller = DefaultController.getInstance();
         this.onStart = onStart;
         this.onEnd = onEnd;
+        this.recordsEvents = recordsEvents;
+        this.outputSlot = outputSlot;
 
         for ( int i = 0; i < steps.length; i++ ) {
             steps[i] = stepFactories[i].createStep();
@@ -85,12 +96,15 @@ public class Sequence implements RuleConditionElement {
         populateLogicGates();
     }
 
-    private Sequence(int sequenceIndex, Step[] steps, Consumer<SequenceMemory> onStart, Consumer<SequenceMemory> onEnd) {
+    private Sequence(int sequenceIndex, Step[] steps, Consumer<SequenceMemory> onStart, Consumer<SequenceMemory> onEnd,
+                     boolean recordsEvents, int outputSlot) {
         this.sequenceIndex = sequenceIndex;
         this.steps = steps;
         this.controller = DefaultController.getInstance();
         this.onStart = onStart;
         this.onEnd = onEnd;
+        this.recordsEvents = recordsEvents;
+        this.outputSlot = outputSlot;
     }
 
     public Pattern[] getFilters() {
@@ -119,7 +133,8 @@ public class Sequence implements RuleConditionElement {
         }
         for (int i = 0; i < steps.length; i++) {
             if (steps[i] instanceof SequenceStep) {
-                size += ((SequenceStep) steps[i]).getChildSequence().ownedSlots.length;
+                Sequence child = ((SequenceStep) steps[i]).getChildSequence();
+                size += child.ownedSlots.length + (child.outputSlot >= 0 ? 1 : 0);
             }
         }
         int[] slots = new int[size];
@@ -132,9 +147,13 @@ public class Sequence implements RuleConditionElement {
         // A child's slots are the parent's too: a restart of the parent must not leave the facts its child matched.
         for (int i = 0; i < steps.length; i++) {
             if (steps[i] instanceof SequenceStep) {
-                int[] childSlots = ((SequenceStep) steps[i]).getChildSequence().ownedSlots;
-                System.arraycopy(childSlots, 0, slots, next, childSlots.length);
-                next += childSlots.length;
+                Sequence child = ((SequenceStep) steps[i]).getChildSequence();
+                System.arraycopy(child.ownedSlots, 0, slots, next, child.ownedSlots.length);
+                next += child.ownedSlots.length;
+                // The child's result outlives its passes: only the parent's clear, when the parent starts again, empties it.
+                if (child.outputSlot >= 0) {
+                    slots[next++] = child.outputSlot;
+                }
             }
         }
         ownedSlots = slots;
@@ -156,6 +175,14 @@ public class Sequence implements RuleConditionElement {
         return ownedSlots;
     }
 
+    public boolean isRecordsEvents() {
+        return recordsEvents;
+    }
+
+    public int getOutputSlot() {
+        return outputSlot;
+    }
+
     @Override
     public Map<String, Declaration> getInnerDeclarations() {
         return Map.of();
@@ -173,7 +200,7 @@ public class Sequence implements RuleConditionElement {
 
     @Override
     public RuleConditionElement clone() {
-        Sequence clone = new Sequence(sequenceIndex, this.steps, this.onStart, this.onEnd);
+        Sequence clone = new Sequence(sequenceIndex, this.steps, this.onStart, this.onEnd, this.recordsEvents, this.outputSlot);
         clone.gates      = this.gates;
         clone.ownedSlots = this.ownedSlots;
         clone.filters    = this.filters;
@@ -226,6 +253,7 @@ public class Sequence implements RuleConditionElement {
 
     static void complete(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
         sequenceMemory.cancelDeadline(valueResolver);
+        sequenceMemory.clearHistory();
         SequencerMemory sequencerMemory = sequenceMemory.getSequencerMemory();
         if (sequencerMemory.getStackDepth() > 1) {
             // Pop before the parent's next: it deactivates the parent's SequenceStep, which tests whether the child is still on the stack.
@@ -239,6 +267,7 @@ public class Sequence implements RuleConditionElement {
 
     public void abort(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
         sequenceMemory.cancelDeadline(valueResolver);
+        sequenceMemory.clearHistory();
         int step = sequenceMemory.getStep();
         if (step < steps.length) {
             steps[step].deactivate(sequenceMemory, valueResolver);
@@ -319,6 +348,9 @@ public class Sequence implements RuleConditionElement {
             }
             sequenceMemory.setCount(0);
             sequenceMemory.clearData();
+            if (sequence.outputSlot >= 0) {
+                sequenceMemory.setOutput(null);
+            }
             if (sequence.onStart != null) {
                 int stepEpoch = sequenceMemory.getStepEpoch();
                 int runEpoch = sequenceMemory.getRunEpoch();
@@ -395,6 +427,10 @@ public class Sequence implements RuleConditionElement {
         private final long[] counterMemories;
 
         private CircularArrayList<Object> data;
+
+        private Object[] history;
+
+        private int historySize;
 
         private JobHandle jobHandle;
 
@@ -515,6 +551,49 @@ public class Sequence implements RuleConditionElement {
             for (int i = 0; i < owned.length; i++) {
                 data.set(owned[i], null);
             }
+            clearHistory();
+        }
+
+        public Object[] getHistory() {
+            return history;
+        }
+
+        public int getHistorySize() {
+            return historySize;
+        }
+
+        public final void record(Object event) {
+            if (history == null) {
+                history = new Object[8];
+            } else if (historySize == history.length) {
+                history = Arrays.copyOf(history, historySize << 1);
+            }
+            history[historySize++] = event;
+        }
+
+        public final void clearHistory() {
+            if (historySize != 0) {
+                for (int i = 0; i < historySize; i++) {
+                    history[i] = null;
+                }
+                historySize = 0;
+            }
+        }
+
+        public Object getOutput() {
+            int slot = sequence.outputSlot;
+            if (slot < 0) {
+                throw new IllegalStateException("Sequence " + sequence.getSequenceIndex() + " has no output slot");
+            }
+            return data.getOrNull(slot);
+        }
+
+        public void setOutput(Object output) {
+            int slot = sequence.outputSlot;
+            if (slot < 0) {
+                throw new IllegalStateException("Sequence " + sequence.getSequenceIndex() + " has no output slot");
+            }
+            data.put(slot, output);
         }
 
         public void activateSignalAdapter(int filterIndex, SignalProcessor output, int signalAdapterIndex, int signalBitIndex) {
