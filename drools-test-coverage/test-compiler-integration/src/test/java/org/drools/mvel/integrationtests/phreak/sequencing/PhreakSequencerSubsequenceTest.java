@@ -23,7 +23,9 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
+import org.drools.base.base.ClassObjectType;
 import org.drools.base.reteoo.SignalAdapter;
+import org.drools.base.reteoo.sequencing.SequencerMemory;
 import org.drools.base.rule.Pattern;
 import org.drools.core.common.InternalFactHandle;
 import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
@@ -40,6 +42,7 @@ import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
 import org.drools.base.reteoo.sequencing.signalprocessors.VetoSignalProcessor;
 import org.drools.core.time.impl.DurationTimer;
+import org.drools.mvel.integrationtests.phreak.A;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -542,6 +545,81 @@ public class PhreakSequencerSubsequenceTest extends AbstractPhreakSequencerSubse
         assertThat(root.getStep()).isEqualTo(2);
         session.insert(new EEvent(1, "e"));
         assertThat(session.fireAllRules()).isEqualTo(1);
+    }
+
+    @Test
+    public void eventThatAdvancesTheParentIntoAChildOnTheSameFilterIsNotConsumedByTheChildsFirstStep() {
+        // Root: B (filter 0), then the child. Child: B (filter 0), then C (filter 1).
+        seq1 = new Sequence(1, step(gate(0, 0)), step(gate(1, 1)));
+        seq0 = new Sequence(0, step(gate(0, 0)), Step.of(seq1));
+        seq0.setFilters(new Pattern[]{bpattern, cpattern});
+        install();
+        SequenceMemory root = memoryOf(seq0);
+
+        session.insert(new BEvent(0, "b"));
+
+        SequenceMemory child = memoryOf(seq1);
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(2);
+        assertThat(sequencerMemory.getCurrentSequence()).isSameAs(child);
+        assertThat(root.getStep()).isEqualTo(1);
+        assertThat(child.getStep()).as("the B that pushed the child is not the child's").isZero();
+
+        session.insert(new BEvent(1, "b"));
+
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(2);
+        assertThat(child.getStep()).as("a second B advances the child").isEqualTo(1);
+        assertThat(session.fireAllRules()).isZero();
+
+        session.insert(new CEvent(0, "c"));
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(1);
+        assertThat(root.getStep()).isEqualTo(seq0.getSteps().length);
+        assertThat(session.fireAllRules()).isEqualTo(1);
+    }
+
+    @Test
+    public void eventPassingTwoFiltersAdvancesOneTuplesParentIntoTheChildAndAnotherTuplesWaitingChildStepButNotTheNewChild() {
+        // Two filters of BEvent that every "b" passes. Root: B on filter 0, then the child.
+        // Child: B on filter 1, then C (filter 2). The parent's filter is walked first.
+        Pattern secondBPattern = new Pattern(0, new ClassObjectType(BEvent.class), "b2");
+        secondBPattern.addConstraint(new AlphaConstraint((Predicate1<BEvent>) b -> b.getText().equals("b")));
+        seq1 = new Sequence(1, step(gate(0, 1)), step(gate(1, 2)));
+        seq0 = new Sequence(0, step(gate(0, 0)), Step.of(seq1));
+        seq0.setFilters(new Pattern[]{bpattern, secondBPattern, cpattern});
+        install();
+
+        // The tuple of A(0) goes into the child first, so that filter 1 is active when the second B arrives.
+        session.insert(new BEvent(0, "b"));
+        SequenceMemory waitingChild = memoryOf(seq1);
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(2);
+        assertThat(waitingChild.getStep()).isZero();
+
+        InternalFactHandle fhA1 = (InternalFactHandle) session.insert(new A(1));
+        assertThat(session.fireAllRules()).isZero();
+        SequencerMemory secondSequencerMemory = (SequencerMemory) fhA1.getFirstLeftTuple().getContextObject();
+        SequenceMemory secondRoot = secondSequencerMemory.getSequenceMemory(seq0);
+        assertThat(secondRoot.getStep()).isZero();
+        assertThat(nodeMemory.getActiveFilterMask()[0]).as("both B filters are active").isEqualTo(0b11L);
+
+        session.insert(new BEvent(1, "b"));
+
+        assertThat(secondSequencerMemory.getStackDepth()).isEqualTo(2);
+        assertThat(secondRoot.getStep()).isEqualTo(1);
+        SequenceMemory newChild = secondSequencerMemory.getSequenceMemory(seq1);
+        assertThat(secondSequencerMemory.getCurrentSequence()).isSameAs(newChild);
+        assertThat(newChild.getStep()).as("registered on filter 1 during the delivery: skipped by its stamp").isZero();
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(2);
+        assertThat(waitingChild.getStep()).as("registered before the delivery: it receives the B").isEqualTo(1);
+        assertThat(memoryOf(seq0).getStep()).isEqualTo(1);
+
+        session.insert(new CEvent(0, "c"));
+        assertThat(session.fireAllRules()).as("the first tuple completes; the new child still waits for a B").isEqualTo(1);
+        assertThat(newChild.getStep()).isZero();
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(1);
+
+        session.insert(new BEvent(2, "b"));
+        session.insert(new CEvent(1, "c"));
+        assertThat(session.fireAllRules()).isEqualTo(1);
+        assertThat(secondRoot.getStep()).isEqualTo(seq0.getSteps().length);
     }
 
     @Test
