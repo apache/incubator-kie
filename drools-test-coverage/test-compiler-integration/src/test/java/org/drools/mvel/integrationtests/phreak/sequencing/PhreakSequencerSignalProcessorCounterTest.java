@@ -529,6 +529,45 @@ public class PhreakSequencerSignalProcessorCounterTest extends AbstractPhreakSeq
         assertThat(bAndCGate.getInputCounters()).isEmpty();
     }
 
+    @Test
+    public void countedInputOfARevertingXorKeepsItsCountThroughTheReversionAndFailsTheSequenceOnTheThirdEvent() {
+        // 1-step sequence, and(xor(B, C), D): a revertable XOR gate over filter 0 (B, counted by exactly(2)) and
+        // filter 1 (C), feeding bit 2 of an AND gate whose bit 1 is filter 2 (D), which never arrives
+        LogicGate xorGate = new LogicGate(LogicGate.XOR, 0, new int[]{0, 1}, new int[]{0, 1}, 0, true);
+        LogicGate andGate = new LogicGate(LogicGate.AND, 1, new int[]{2}, new int[]{2}, 1);
+        ConditionalSignalCounter twoBs = inputCounter(xorGate, 0, 1L, exactly(2));
+        xorGate.setInputCounters(new ConditionalSignalCounter[]{twoBs, null});
+        xorGate.setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(andGate, 2)));
+        andGate.setInputGates(xorGate);
+        andGate.setOutput(TerminatingSignalProcessor.get());
+        install(new Sequence(0, Step.of(new LogicCircuit(xorGate, andGate))), bpattern, cpattern, dpattern);
+        createSession();
+        SequenceMemory memory = sequencerMemory.getSequenceMemory(seq0);
+
+        session.insert(new CEvent(0, "c"));
+        assertThat(memory.isLogicGateMatched(xorGate)).as("C alone matches the XOR").isTrue();
+        assertThat(memory.getLogicGateMemory()[andGate.getGateIndex()]).as("the XOR's bit in the AND").isEqualTo(0b10L);
+
+        session.insert(new BEvent(0, "b"));
+        assertThat(memory.getCounterMemories()[0]).isEqualTo(1);
+        assertThat(memory.getLogicGateMemory()[xorGate.getGateIndex()]).as("the first B does not reach the XOR").isEqualTo(0b10L);
+
+        session.insert(new BEvent(1, "b"));
+        assertThat(memory.isCounterMatched(twoBs)).isTrue();
+        assertThat(memory.getLogicGateMemory()[xorGate.getGateIndex()]).as("the second B sets the XOR's B input").isEqualTo(0b11L);
+        assertThat(memory.isLogicGateMatched(xorGate)).as("two inputs: the XOR reverts").isFalse();
+        assertThat(memory.getLogicGateMemory()[andGate.getGateIndex()]).as("the reversion cleared the XOR's bit").isZero();
+        // the XOR reverted and did not propagate, so resetPrior did not zero the count, and reversion does not decrement it
+        assertThat(memory.getCounterMemories()[0]).isEqualTo(2);
+        assertThat(memory.getStep()).isZero();
+
+        session.insert(new BEvent(2, "b"));
+        assertThat(memory.getStep()).as("failed: terminal step").isEqualTo(1);
+        assertThat(sequencerMemory.getStackDepth()).as("failed, not completed").isZero();
+        assertThat(session.fireAllRules()).isZero();
+        assertThat(nodeMemory.getActiveFilterMask()).as("no adapter registered").containsOnly(0L);
+    }
+
     private static ConditionalSignalCounter inputCounter(LogicGate gate, int counterIndex, long matchedBit,
                                                          LongPredicate constraint) {
         ConditionalSignalCounter counter = new ConditionalSignalCounter(counterIndex, matchedBit, constraint);
