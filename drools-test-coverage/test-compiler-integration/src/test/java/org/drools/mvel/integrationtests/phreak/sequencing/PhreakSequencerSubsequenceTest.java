@@ -33,6 +33,7 @@ import org.drools.base.reteoo.sequencing.Sequence;
 import org.drools.base.reteoo.sequencing.Sequence.FailureCause;
 import org.drools.base.reteoo.sequencing.Sequence.LoopController;
 import org.drools.base.reteoo.sequencing.Sequence.TimeoutController;
+import org.drools.base.reteoo.sequencing.Sequencer;
 import org.drools.base.reteoo.sequencing.steps.Step;
 import org.drools.base.reteoo.sequencing.steps.Step.StepFactory;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
@@ -45,6 +46,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.kie.api.time.SessionPseudoClock;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 public class PhreakSequencerSubsequenceTest extends AbstractPhreakSequencerSubsequenceTest {
 
@@ -245,6 +247,51 @@ public class PhreakSequencerSubsequenceTest extends AbstractPhreakSequencerSubse
 
     @ParameterizedTest(name = "levels {0}")
     @ValueSource(ints = {1, 2})
+    public void updatingTheDrivingFactWhileTheInnermostChildWaitsRestartsTheRootAndReusesTheChildMemories(int levels) {
+        nested(levels);
+        seq0.setController(deadline());
+        seq1.setController(deadline());
+        if (levels == 2) {
+            seq2.setController(deadline());
+        }
+        install();
+        SequenceMemory root = memoryOf(seq0);
+        BEvent b = new BEvent(0, "b");
+        CEvent c = new CEvent(0, "c");
+        session.insert(b);
+        session.insert(c);
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(1 + levels);
+        assertThat(slots()).containsExactly(b, c, null, null);
+        List<SequenceMemory> children = memories().subList(1, 1 + levels);
+
+        session.update(fhA0, fhA0.getObject());
+        assertThat(session.fireAllRules()).isZero();
+
+        assertThat(sequencerMemory.getStackDepth()).as("only the restarted root").isEqualTo(1);
+        assertThat(sequencerMemory.getCurrentSequence()).isSameAs(root);
+        assertThat(root.getStep()).isZero();
+        for (SequenceMemory child : children) {
+            assertThat(child.getStep()).as("%s", child).isEqualTo(child.getSequence().getSteps().length);
+            assertThat(child.getSignalAdapters()).as("%s", child).allMatch(adapter -> adapter == null || !adapter.isActive());
+        }
+        assertThat(slots()).as("the root owns its children's slots").containsOnlyNulls();
+        assertThat(scheduledJobs()).as("the root's new deadline only").isEqualTo(1);
+
+        session.insert(new DEvent(0, "d"));
+        assertThat(sequencerMemory.getStackDepth()).as("the old innermost's event is ignored").isEqualTo(1);
+        assertThat(root.getStep()).isZero();
+
+        session.insert(new BEvent(1, "b"));
+        session.insert(new CEvent(1, "c"));
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(1 + levels);
+        assertThat(memories().subList(1, 1 + levels)).as("the child memories are reused").containsExactlyElementsOf(children);
+        session.insert(new DEvent(1, "d"));
+        session.insert(new EEvent(1, "e"));
+        assertThat(session.fireAllRules()).isEqualTo(1);
+    }
+
+    @ParameterizedTest(name = "levels {0}")
+    @ValueSource(ints = {1, 2})
     public void failOfTheInnermostChildStopsTheWholeStack(int levels) {
         nested(levels);
         install();
@@ -403,6 +450,43 @@ public class PhreakSequencerSubsequenceTest extends AbstractPhreakSequencerSubse
         assertThat(session.fireAllRules()).isZero();
         session.insert(new CEvent(0, "c"));
         assertThat(child.getSignalAdapters()).allMatch(adapter -> adapter == null || !adapter.isActive());
+    }
+
+    @Test
+    public void sequencerRejectsTwoSequencesWithOneIndex() {
+        Sequence grandchild = new Sequence(1, step(gate(0, 2)));
+        Sequence child = new Sequence(1, step(gate(0, 1)), Step.of(grandchild));
+        Sequence root = new Sequence(0, step(gate(0, 0)), Step.of(child));
+
+        assertThatThrownBy(() -> new Sequencer(root)).isInstanceOf(IllegalArgumentException.class)
+                                                     .hasMessage("Sequence indexes of a node must be 0..2, each once; got 1");
+    }
+
+    @Test
+    public void sequencerRejectsAnIndexEqualToTheNumberOfSequences() {
+        Sequence child = new Sequence(2, step(gate(0, 1)));
+        Sequence root = new Sequence(0, step(gate(0, 0)), Step.of(child));
+
+        assertThatThrownBy(() -> new Sequencer(root)).isInstanceOf(IllegalArgumentException.class)
+                                                     .hasMessage("Sequence indexes of a node must be 0..1, each once; got 2");
+    }
+
+    @Test
+    public void sequencerRejectsARootWhoseIndexIsNotZero() {
+        Sequence child = new Sequence(0, step(gate(0, 1)));
+        Sequence root = new Sequence(1, step(gate(0, 0)), Step.of(child));
+
+        assertThatThrownBy(() -> new Sequencer(root)).isInstanceOf(IllegalArgumentException.class)
+                                                     .hasMessage("The root sequence must have index 0; got 1");
+    }
+
+    @Test
+    public void sequencerRejectsOneChildSequenceAtTwoSteps() {
+        Sequence child = new Sequence(1, step(gate(0, 1)));
+        Sequence root = new Sequence(0, Step.of(child), step(gate(0, 0)), Step.of(child));
+
+        assertThatThrownBy(() -> new Sequencer(root)).isInstanceOf(IllegalArgumentException.class)
+                                                     .hasMessage("Sequence 1 appears more than once in the sequence tree");
     }
 
     private SequenceMemory memoryOf(Sequence sequence) {

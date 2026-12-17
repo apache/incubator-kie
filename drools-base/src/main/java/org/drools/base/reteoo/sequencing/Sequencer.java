@@ -35,6 +35,24 @@ public class Sequencer {
     public Sequencer(Sequence sequence) {
         this.sequence = sequence;
         this.sequences = populateSequences(sequence, new ArrayList<>()).stream().toArray(Sequence[]::new);
+        for (int i = 0; i < sequences.length; i++) {
+            for (int j = 0; j < i; j++) {
+                if (sequences[j] == sequences[i]) {
+                    throw new IllegalArgumentException("Sequence " + sequences[i].getSequenceIndex() + " appears more than once in the sequence tree");
+                }
+            }
+        }
+        boolean[] seen = new boolean[sequences.length];
+        for (Sequence s : sequences) {
+            int k = s.getSequenceIndex();
+            if (k < 0 || k >= seen.length || seen[k]) {
+                throw new IllegalArgumentException("Sequence indexes of a node must be 0.." + (seen.length - 1) + ", each once; got " + k);
+            }
+            seen[k] = true;
+        }
+        if (sequences[0].getSequenceIndex() != 0) {
+            throw new IllegalArgumentException("The root sequence must have index 0; got " + sequences[0].getSequenceIndex());
+        }
     }
 
     public static List<Sequence> populateSequences(Sequence sequence, List<Sequence> list) {
