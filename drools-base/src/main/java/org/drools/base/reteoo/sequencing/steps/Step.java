@@ -48,7 +48,11 @@ public interface Step {
         return new StepFactory(StepFactoryType.ACTION, null, null, action, FailStackFailureHandler.getInstance());
     }
 
-    enum StepFactoryType { LOGIC_CIRCUIT, SEQUENCE, ACTION }
+    static StepFactory aggregate(Sequence child) {
+        return new StepFactory(StepFactoryType.AGGREGATOR, null, child, null, FailStackFailureHandler.getInstance());
+    }
+
+    enum StepFactoryType { LOGIC_CIRCUIT, SEQUENCE, ACTION, AGGREGATOR }
 
     class StepFactory {
         private final StepFactoryType          type;
@@ -80,6 +84,8 @@ public interface Step {
                     return new SequenceStep(sequence, failureHandler);
                 case ACTION:
                     return new ActionStep(action, failureHandler);
+                case AGGREGATOR:
+                    return new AggregatorStep(sequence, failureHandler);
                 default:
                     throw new IllegalArgumentException("Unsupported step type: " + type);
             }
