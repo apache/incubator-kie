@@ -157,16 +157,35 @@ public class HalfConstraintRewriter extends BaseDrlRewriter {
 
     /**
      * The grammar reads {@code countries contains "UK" || contains ("US")} as a call of a method {@code contains()}; the legacy
-     * parser, as a half constraint with a value in parentheses.
+     * parser, as a half constraint with a value in parentheses. It does so only for a single value: {@code contains($list, "x")}
+     * is a call for both.
      */
     private static boolean isOperatorCallHalfConstraint(DRL6Parser.RelationalExpressionContext rel, CommonTokenStream tokens) {
         if (rel.left == null || !rel.orRestriction().isEmpty() || !BUILT_IN_OPERATORS.contains(rel.left.getStart().getType()) || rightSideOf(rel) == null) {
             return false;
         }
+        int depth = 0;
+        boolean empty = true;
         for (int i = rel.left.getStart().getTokenIndex() + 1; i < tokens.size(); i++) {
             Token token = tokens.get(i);
-            if (token.getChannel() == Token.DEFAULT_CHANNEL) {
-                return token.getType() == DRL6Lexer.LPAREN;
+            if (token.getChannel() != Token.DEFAULT_CHANNEL) {
+                continue;
+            }
+            int type = token.getType();
+            if (depth == 0 && type != DRL6Lexer.LPAREN) {
+                return false; // no parentheses right after the operator
+            }
+            if (type == DRL6Lexer.LPAREN || type == DRL6Lexer.LBRACK || type == DRL6Lexer.LBRACE) {
+                depth++;
+            } else if (type == DRL6Lexer.RPAREN || type == DRL6Lexer.RBRACK || type == DRL6Lexer.RBRACE) {
+                if (--depth == 0) {
+                    return !empty;
+                }
+            } else if (depth == 1 && type == DRL6Lexer.COMMA) {
+                return false;
+            }
+            if (depth > 1 || type != DRL6Lexer.LPAREN) {
+                empty = false;
             }
         }
         return false;
@@ -174,9 +193,19 @@ public class HalfConstraintRewriter extends BaseDrlRewriter {
 
     /**
      * A half constraint that the grammar reads as a constraint of its own, which takes its operand from the previous constraint.
+     * Only pattern constraints have half constraints: {@code eval(...)} and attribute values are plain expressions.
      */
     private static boolean isDanglingHalfConstraint(DRL6Parser.RelationalExpressionContext rel, CommonTokenStream tokens) {
-        return isNegatedHalfConstraint(rel) || isOperatorCallHalfConstraint(rel, tokens);
+        return isInPatternConstraint(rel) && (isNegatedHalfConstraint(rel) || isOperatorCallHalfConstraint(rel, tokens));
+    }
+
+    private static boolean isInPatternConstraint(ParserRuleContext ctx) {
+        for (ParserRuleContext cursor = ctx; cursor != null; cursor = cursor.getParent()) {
+            if (cursor instanceof DRL6Parser.ConstraintContext) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

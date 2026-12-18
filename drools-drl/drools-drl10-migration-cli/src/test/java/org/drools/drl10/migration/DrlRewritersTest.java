@@ -482,6 +482,27 @@ class DrlRewritersTest {
     }
 
     @Test
+    void callsOfFunctionsNamedLikeOperatorsAreLeftAlone() {
+        // eval(...) and attribute values are plain expressions: the legacy engine compiles "contains($list)" there as a call
+        assertUnchanged(new DrlMigration(), """
+                rule R
+                when
+                    $a : Integer()
+                    eval($a > 1 && contains($list))
+                then
+                end
+                """);
+        assertUnchanged(new DrlMigration(), """
+                rule R salience (1 > 0 && contains(1))
+                when
+                then
+                end
+                """);
+        // Not a half constraint, as the value is not a single expression (the legacy parser rejects it)
+        assertUnchanged(new DrlMigration(), lhs("Person(age > 1 && contains($list, \"x\"))"));
+    }
+
+    @Test
     void halfConstraintWithValueInParentheses() {
         // The grammar reads "|| contains ("US")" as a call of a method contains(); the legacy parser, as a half constraint
         assertRewrite(new HalfConstraintRewriter(),
