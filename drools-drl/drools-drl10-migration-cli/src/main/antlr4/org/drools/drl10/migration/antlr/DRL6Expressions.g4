@@ -27,6 +27,30 @@ options {
 }
 
 @members {
+    /**
+     * The rules between a from expression and a relational expression at its top level, outside of any parentheses.
+     */
+    private static final java.util.Set<String> FROM_EXPRESSION_TOP_LEVEL = java.util.Set.of(
+            "relationalExpression", "inExpression", "instanceOfExpression", "equalityExpression", "andExpression",
+            "exclusiveOrExpression", "inclusiveOrExpression", "conditionalAndExpression", "conditionalOrExpression");
+
+    /**
+     * The legacy parser reads only registered operators, so an unknown name after a from expression starts the next
+     * pattern: {@code Item() from order.items Approved()}. Only a pattern can follow there, so no restriction is read at the
+     * top level of a from expression.
+     */
+    protected boolean isAtTopLevelOfFromExpression() {
+        for (RuleContext ctx = _ctx; ctx != null; ctx = ctx.parent) {
+            String rule = getRuleNames()[ctx.getRuleIndex()];
+            if (rule.equals("fromExpression")) {
+                return true;
+            }
+            if (!FROM_EXPRESSION_TOP_LEVEL.contains(rule)) {
+                return false;
+            }
+        }
+        return false;
+    }
 }
 
 // Alter code generation so catch-clauses get replace with
@@ -371,7 +395,7 @@ inExpression
 
 relationalExpression 
   : left=shiftExpression
-  ( right=orRestriction
+  ( {!isAtTopLevelOfFromExpression()}? right=orRestriction
   )*
   ;
 

@@ -360,6 +360,19 @@ class DrlRewritersTest {
     }
 
     @Test
+    void patternAfterFromIsNotACustomOperator() {
+        // The legacy parser reads only registered operators: an unknown name after a from expression starts the next pattern
+        assertUnchanged(new PrefixCustomOperatorRewriter(), lhs("$o : Order()\n    $i : Item() from $o.items\n    Approved( item == $i )"));
+        assertUnchanged(new PrefixCustomOperatorRewriter(), lhs("$o : Order()\n    $i : Item() from $o.getItems()\n    not Approved( item == $i )"));
+        assertRewrite(new PrefixCustomOperatorRewriter(),
+                lhs("$o : Order()\n    $i : Item() from $o.find( $a supersetOf $b )\n    Approved( item == $i )"),
+                lhs("$o : Order()\n    $i : Item() from $o.find( $a ##supersetOf $b )\n    Approved( item == $i )"));
+        assertRewrite(new HalfConstraintRewriter(),
+                lhs("$i : Item() from $o.items\n    Approved( item == $i || == $j )"),
+                lhs("$i : Item() from $o.items\n    Approved( item == $i || item == $j )"));
+    }
+
+    @Test
     void rejectsMigrationThatProducesInvalidDrl() {
         DrlMigration migration = new DrlMigration(List.of(drl -> drl.replace("Person()", "Person(")));
 
