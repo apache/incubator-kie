@@ -261,7 +261,7 @@
     <version.org.eclipse.jetty.jakarta.servlet.api>5.0.2</version.org.eclipse.jetty.jakarta.servlet.api>
     <version.org.eclipse.microprofile.config>3.1</version.org.eclipse.microprofile.config>
     <version.org.eclipse.microprofile.openapi>4.0.2</version.org.eclipse.microprofile.openapi>
-    <version.org.eclipse.yasson>3.0.4</version.org.eclipse.yasson>
+    <version.org.eclipse.yasson>3.0.7</version.org.eclipse.yasson>
     <version.org.flywaydb>11.14.1</version.org.flywaydb>
     <version.org.freemarker>2.3.35</version.org.freemarker>
     <version.org.glassfish.jaxb>4.0.6</version.org.glassfish.jaxb>
@@ -1650,11 +1650,6 @@
         <version>${version.domino-slf4j-logger}</version>
       </dependency>
       <dependency>
-        <groupId>org.eclipse</groupId>
-        <artifactId>yasson</artifactId>
-        <version>${version.org.eclipse.yasson}</version>
-      </dependency>
-      <dependency>
         <groupId>org.eclipse.angus</groupId>
         <artifactId>angus-activation</artifactId>
         <version>${version.jakarta.activation}</version>
@@ -1774,6 +1769,11 @@
         <groupId>org.eclipse.parsson</groupId>
         <artifactId>parsson</artifactId>
         <version>${version.org.eclipse.parsson}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.eclipse.yasson</groupId>
+        <artifactId>yasson</artifactId>
+        <version>${version.org.eclipse.yasson}</version>
       </dependency>
       <!-- Flyway -->
       <dependency>
