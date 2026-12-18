@@ -144,7 +144,10 @@ Files that are not valid UTF-8 (for example Shift_JIS) are not modified: they ar
 
 The tool prints one line per rewritten file, then a summary of the scanned, changed, skipped and failed files and of the
 backup location. A file or directory that cannot be read or written is reported as `Failed: <file>: <reason>` and the
-other files are still migrated; a file that fails while being written is left as it was. Warnings, such as dropped annotations, are printed on stderr with the name of the file they are about.
+other files are still migrated; a file that fails while being written is left as it was. A rewritten file is replaced by
+a new file with the same permissions (unless its directory is read-only): other hard links to it keep the old content,
+and its owner and group become those of the user running the tool. Warnings, such as dropped annotations, are printed on
+stderr with the name of the file they are about.
 
 | Exit status | Meaning |
 | --- | --- |

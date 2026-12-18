@@ -138,6 +138,28 @@ public class HalfConstraintRewriter extends BaseDrlRewriter {
         return tokens.getTokenSource().getInputStream().getText(Interval.of(start.getStartIndex(), stop.getStopIndex()));
     }
 
+    /**
+     * The text of the tokens, for a copy that must not add lines nor repeat comments: a run of hidden tokens that has a line
+     * break or a comment becomes a single space.
+     */
+    private static String singleLineTextOf(Token start, Token stop, CommonTokenStream tokens) {
+        StringBuilder text = new StringBuilder();
+        StringBuilder hidden = new StringBuilder();
+        boolean collapse = false;
+        for (Token token : tokens.get(start.getTokenIndex(), stop.getTokenIndex())) {
+            if (token.getChannel() != Token.DEFAULT_CHANNEL) {
+                hidden.append(token.getText());
+                collapse |= token.getType() != DRL6Lexer.WS || token.getText().contains("\n") || token.getText().contains("\r");
+                continue;
+            }
+            text.append(collapse ? " " : hidden);
+            hidden.setLength(0);
+            collapse = false;
+            text.append(token.getText());
+        }
+        return text.toString();
+    }
+
     private static boolean startsWithParentheses(DRL6Parser.RelationalExpressionContext rel) {
         return !rel.orRestriction().isEmpty() && rel.orRestriction(0).andRestriction(0).singleRestriction(0).op == null;
     }
@@ -267,7 +289,7 @@ public class HalfConstraintRewriter extends BaseDrlRewriter {
             return null;
         }
         if (!isDanglingHalfConstraint(rel, tokens)) {
-            return textOf(withoutBinding(rel.left), rel.left.getStop(), tokens).trim();
+            return singleLineTextOf(withoutBinding(rel.left), rel.left.getStop(), tokens);
         }
         DRL6Parser.RelationalExpressionContext previous = previousConstraint(rel);
         return previous != null ? operandOf(previous, tokens) : null;

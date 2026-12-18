@@ -86,6 +86,23 @@ class DrlFileTest {
     }
 
     @Test
+    void writesInPlaceInReadOnlyDirectory() throws IOException {
+        Path file = write("old".getBytes(StandardCharsets.UTF_8));
+        assumeTrue(Files.getFileAttributeView(dir, PosixFileAttributeView.class) != null, "POSIX permissions");
+        Set<PosixFilePermission> permissions = Files.getPosixFilePermissions(dir);
+        Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("r-x------"));
+        try {
+            assumeTrue(!Files.isWritable(dir), "the directory is still writable (running as root?)");
+
+            DrlFile.read(file).write("new");
+
+            assertThat(file).hasContent("new");
+        } finally {
+            Files.setPosixFilePermissions(dir, permissions);
+        }
+    }
+
+    @Test
     void readsPlainUtf8() throws IOException {
         Path file = write("rule R\nwhen\nthen\nend\n".getBytes(StandardCharsets.UTF_8));
 

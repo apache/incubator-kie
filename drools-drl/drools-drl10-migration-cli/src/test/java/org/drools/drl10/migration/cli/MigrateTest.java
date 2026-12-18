@@ -388,6 +388,16 @@ class MigrateTest {
     private record Result(int exitCode, String out, String err) {
     }
 
+    @Test
+    void backupRootOfAFileSystemRootIsTheTimestampDirectory() throws IOException {
+        Path fileSystemRoot = tmp.getRoot();
+
+        Path backupRoot = Migrate.createBackupRoot(tmp.resolve("backups"), fileSystemRoot);
+
+        assertThat(backupRoot.getParent()).isEqualTo(tmp.resolve("backups"));
+        assertThat(backupRoot).isDirectory();
+    }
+
     private static Result run(String... args) {
         StringWriter out = new StringWriter();
         StringWriter err = new StringWriter();

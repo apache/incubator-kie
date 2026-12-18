@@ -21,6 +21,7 @@ package org.drools.drl10.migration;
 import java.util.List;
 
 import org.antlr.v4.runtime.CommonTokenStream;
+import org.antlr.v4.runtime.ParserRuleContext;
 import org.antlr.v4.runtime.Token;
 import org.antlr.v4.runtime.TokenStreamRewriter;
 import org.antlr.v4.runtime.tree.ParseTreeWalker;
@@ -52,6 +53,14 @@ public class AgendaGroupRewriter extends BaseDrlRewriter {
             public void enterAttributes(DRL6Parser.AttributesContext ctx) {
                 boolean ruleflowGroupSet = packageSetsRuleflowGroup || setsRuleflowGroup(ctx);
                 List<DRL6Parser.AttributeContext> attributes = ctx.attribute();
+                if (ruleflowGroupSet && attributes.stream().allMatch(AgendaGroupRewriter::isAgendaGroup)) {
+                    // Nothing is left: remove the whole statement, with its "attributes" keyword or its ";"
+                    attributes.forEach(AgendaGroupRewriter::warnDropping);
+                    ParserRuleContext statement = ctx.getParent() instanceof DRL6Parser.DrlStatementdefContext drlStatement ? drlStatement : ctx;
+                    rewriter.delete(statement.getStart(), statement.getStop());
+                    deleteSeparators(tokens, rewriter, statement.getStart().getTokenIndex() - 1, -1);
+                    return;
+                }
                 for (int i = 0; i < attributes.size(); i++) {
                     DRL6Parser.AttributeContext attribute = attributes.get(i);
                     if (!isAgendaGroup(attribute)) {
@@ -61,8 +70,7 @@ public class AgendaGroupRewriter extends BaseDrlRewriter {
                         rewriter.replace(attribute.getStart(), "ruleflow-group");
                         continue;
                     }
-                    LOG.warn("Dropping agenda-group {} at line {}, column {}: ruleflow-group takes precedence over it",
-                             attribute.getStop().getText(), attribute.getStart().getLine(), attribute.getStart().getCharPositionInLine());
+                    warnDropping(attribute);
                     rewriter.delete(attribute.getStart(), attribute.getStop());
                     if (i + 1 < attributes.size()) {
                         deleteSeparators(tokens, rewriter, attribute.getStop().getTokenIndex() + 1, 1);
@@ -91,6 +99,11 @@ public class AgendaGroupRewriter extends BaseDrlRewriter {
             }
             rewriter.delete(token);
         }
+    }
+
+    private static void warnDropping(DRL6Parser.AttributeContext agendaGroup) {
+        LOG.warn("Dropping agenda-group {} at line {}, column {}: ruleflow-group takes precedence over it",
+                 agendaGroup.getStop().getText(), agendaGroup.getStart().getLine(), agendaGroup.getStart().getCharPositionInLine());
     }
 
     private static boolean setsRuleflowGroup(DRL6Parser.AttributesContext attributes) {

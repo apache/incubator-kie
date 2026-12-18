@@ -423,6 +423,19 @@ class DrlRewritersTest {
     }
 
     @Test
+    void halfConstraintOperandIsCopiedOnOneLineWithoutComments() {
+        assertRewrite(new HalfConstraintRewriter(),
+                lhs("Person(foo(a,\n        b) == 1 || == 2)"),
+                lhs("Person(foo(a,\n        b) == 1 || foo(a, b) == 2)"));
+        assertRewrite(new HalfConstraintRewriter(),
+                lhs("Person(foo(a, // first\n        b) == 1 || == 2)"),
+                lhs("Person(foo(a, // first\n        b) == 1 || foo(a, b) == 2)"));
+        assertRewrite(new HalfConstraintRewriter(),
+                lhs("Person(foo(a, /* x */ b) == 1 || == 2)"),
+                lhs("Person(foo(a, /* x */ b) == 1 || foo(a, b) == 2)"));
+    }
+
+    @Test
     void halfConstraintMixingAndWithOr() {
         assertRewrite(new HalfConstraintRewriter(),
                 lhs("Person(age > 30 || < 20 && > 10)"),
@@ -633,6 +646,19 @@ class DrlRewritersTest {
                 package p
                 ruleflow-group "p"
                 """);
+    }
+
+    @Test
+    void droppingTheOnlyAttributeRemovesItsStatement() {
+        assertRewrite(new AgendaGroupRewriter(),
+                "package p;\nruleflow-group \"p\";\nagenda-group \"a\";\nrule R\nwhen\nthen\nend\n",
+                "package p;\nruleflow-group \"p\";\n\nrule R\nwhen\nthen\nend\n");
+        assertRewrite(new AgendaGroupRewriter(),
+                "package p\nruleflow-group \"p\"\nrule R attributes agenda-group \"a\"\nwhen\nthen\nend\n",
+                "package p\nruleflow-group \"p\"\nrule R\nwhen\nthen\nend\n");
+        assertRewrite(new AgendaGroupRewriter(),
+                "rule R attributes: agenda-group \"a\", ruleflow-group \"b\"\nwhen\nthen\nend\n",
+                "rule R attributes: ruleflow-group \"b\"\nwhen\nthen\nend\n");
     }
 
     @Test

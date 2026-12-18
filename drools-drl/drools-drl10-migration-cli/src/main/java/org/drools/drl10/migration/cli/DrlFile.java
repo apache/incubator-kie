@@ -76,7 +76,7 @@ public record DrlFile(Path path, String content, boolean hasBom) {
         Path temp;
         try {
             temp = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".tmp");
-        } catch (IOException e) { // a directory where no file can be created: write in place
+        } catch (AccessDeniedException e) { // a directory where no file can be created: write in place
             Files.write(target, bytes);
             return;
         }

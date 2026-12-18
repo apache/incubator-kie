@@ -242,7 +242,7 @@ public class Migrate implements Callable<Integer> {
      * Creates {@code <base>/<timestamp>/}, new to this run so that no earlier backup is overwritten, and returns it followed
      * by the directory name when the target is a directory.
      */
-    private static Path createBackupRoot(Path base, Path target) throws IOException {
+    static Path createBackupRoot(Path base, Path target) throws IOException {
         String timestamp = new SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date());
         Files.createDirectories(base);
         for (int i = 0; ; i++) {
@@ -252,7 +252,8 @@ public class Migrate implements Callable<Integer> {
             } catch (FileAlreadyExistsException e) { // another run in the same second
                 continue;
             }
-            return Files.isDirectory(target) ? timestampDir.resolve(target.getFileName()) : timestampDir;
+            Path name = target.getFileName(); // null for a file system root
+            return Files.isDirectory(target) && name != null ? timestampDir.resolve(name) : timestampDir;
         }
     }
 }
