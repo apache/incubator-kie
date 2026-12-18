@@ -21,6 +21,8 @@ package org.drools.drl10.migration;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -323,6 +325,37 @@ class DrlRewritersTest {
                     assertThat(e.isIntroducedByMigration()).isFalse();
                     assertThat(e.getMessage()).startsWith("line ");
                 });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "rule F @Description(\"x\")\nwhen\n    Person(name == \"a\" || )\nthen\nend\n",
+            "rule F\nwhen\n    Person() @watch(age)\n    Pet(name == )\nthen\nend\n",
+            "rule F timer (int: 10s)\nwhen\n    Person(name == )\nthen\nend\n",
+    })
+    void rejectsDrlThatCannotBeParsedAfterParenthesizedText(String drl) {
+        // the text in parentheses must not extend over the following DRL up to a later ")"
+        assertThatThrownBy(() -> new DrlMigration().rewrite(drl))
+                .isInstanceOfSatisfying(DrlParseException.class, e -> assertThat(e.isIntroducedByMigration()).isFalse());
+    }
+
+    @Test
+    void migratesRuleAfterAnnotation() {
+        assertThat(new DrlMigration().rewrite("""
+                rule R @Description("owners of young pets")
+                when
+                    Person( name == "a" || == "b" ) @watch(!*, name)
+                    Pet( age == 13 || == 14 )
+                then
+                end
+                """)).isEqualTo("""
+                rule R @Description("owners of young pets")
+                when
+                    Person( name == "a" || name == "b" ) @watch(!*, name)
+                    Pet( age == 13 || age == 14 )
+                then
+                end
+                """);
     }
 
     @Test

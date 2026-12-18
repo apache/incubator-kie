@@ -474,7 +474,8 @@ attribute : name=( DRL_SALIENCE | DRL_ENABLED ) conditionalAttributeValue #expre
 
 conditionalAttributeValue : ( LPAREN conditionalExpression RPAREN | conditionalExpression ) ;
 
-chunk : .+?;
+// Balanced parentheses: with any token up to the next ")", text that cannot be parsed could end the chunk at a later ")"
+chunk : ( ~(LPAREN | RPAREN) | LPAREN chunk? RPAREN )+ ;
 
 assignmentOperator : ASSIGN
                    |   ADD_ASSIGN
