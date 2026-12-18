@@ -126,12 +126,12 @@ Requires Java 17 or later.
 - `--no-backup`: rewrite files in place without creating backups
 - `--backup-dir <dir>`: store backups under the given directory instead of `.drl10-migration-backups`
 
-By default, the original files are backed up in `.drl10-migration-backups` next to the target. Each run uses a new
-timestamp directory, so earlier backups are never overwritten. For a directory target, the backups keep the directory
-structure:
+By default, the original files are backed up in `.drl10-migration-backups`, in a directory target or next to a file
+target. Each run uses a new timestamp directory, so earlier backups are never overwritten. For a directory target, the
+backups keep the directory structure:
 
 ```text
-.drl10-migration-backups/<timestamp>/<target-directory-name>/...
+<target-directory>/.drl10-migration-backups/<timestamp>/...
 ```
 
 For a single file target, the backup is the file itself:
@@ -139,6 +139,9 @@ For a single file target, the backup is the file itself:
 ```text
 .drl10-migration-backups/<timestamp>/<file-name>.drl
 ```
+
+With `--backup-dir`, the backups of a directory target go under `<dir>/<timestamp>/<target-directory-name>/`.
+Remove the backups, or add `.drl10-migration-backups/` to `.gitignore`, before committing the migrated files.
 
 ### Character encoding
 
@@ -159,7 +162,7 @@ stderr with the name of the file they are about.
 | --- | --- |
 | `0` | success |
 | `1` | some files were skipped (not valid UTF-8, syntax errors, legacy syntax needing manual migration, or invalid migration result), or failed (could not be read or written) |
-| `2` | invalid arguments, the target does not exist or is a file without the `.drl` extension, or the target has no parent directory for the default backups |
+| `2` | invalid arguments, or the target does not exist or is a file without the `.drl` extension |
 
 ## Build from source
 

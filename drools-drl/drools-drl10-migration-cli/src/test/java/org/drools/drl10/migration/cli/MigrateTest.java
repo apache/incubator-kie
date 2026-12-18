@@ -82,7 +82,7 @@ class MigrateTest {
         assertThat(read(ORDERS)).isEqualTo(migrate(ordersBefore)).isNotEqualTo(ordersBefore);
         assertThat(read(ANNOTATIONS)).isEqualTo(annotationsBefore);
         assertThat(read(ALREADY_MIGRATED)).isEqualTo(alreadyMigratedBefore);
-        assertThat(findBackups(tmp.resolve(".drl10-migration-backups"), "rules/" + CUSTOMERS)).singleElement()
+        assertThat(findBackups(rules.resolve(".drl10-migration-backups"), CUSTOMERS)).singleElement()
                 .satisfies(backup -> assertThat(Files.readString(backup)).isEqualTo(customersBefore));
         assertThat(result.out.lines().filter(line -> line.startsWith("Rewrote: "))).hasSize(2);
         assertThat(result.out).contains("Changed: 2 file(s)");
@@ -96,7 +96,7 @@ class MigrateTest {
 
         assertThat(result.exitCode).isZero();
         assertThat(read(CUSTOMERS)).isEqualTo(customersBefore);
-        assertThat(tmp.resolve(".drl10-migration-backups")).doesNotExist();
+        assertThat(rules.resolve(".drl10-migration-backups")).doesNotExist();
         assertThat(result.out.lines().filter(line -> line.startsWith("Would rewrite: "))).hasSize(2);
         assertThat(result.out).contains("Mode: dry-run");
     }
@@ -109,7 +109,7 @@ class MigrateTest {
 
         assertThat(result.exitCode).isZero();
         assertThat(read(CUSTOMERS)).isEqualTo(migrate(customersBefore));
-        assertThat(tmp.resolve(".drl10-migration-backups")).doesNotExist();
+        assertThat(rules.resolve(".drl10-migration-backups")).doesNotExist();
         assertThat(result.out).contains("Backup: disabled");
     }
 
@@ -123,7 +123,7 @@ class MigrateTest {
         assertThat(result.exitCode).isZero();
         assertThat(findBackups(backupDir, "rules/" + CUSTOMERS)).singleElement()
                 .satisfies(backup -> assertThat(Files.readString(backup)).isEqualTo(customersBefore));
-        assertThat(tmp.resolve(".drl10-migration-backups")).doesNotExist();
+        assertThat(rules.resolve(".drl10-migration-backups")).doesNotExist();
     }
 
     @Test
@@ -212,7 +212,7 @@ class MigrateTest {
         assertThat(result.exitCode).isZero();
         assertThat(read(CUSTOMERS)).isEqualTo(migrate(customersBefore));
         assertThat(result.out).contains("Rewrote: " + link.resolve(CUSTOMERS));
-        assertThat(findBackups(tmp.resolve(".drl10-migration-backups"), "rules-link/" + CUSTOMERS)).singleElement()
+        assertThat(findBackups(rules.resolve(".drl10-migration-backups"), CUSTOMERS)).singleElement()
                 .satisfies(backup -> assertThat(Files.readString(backup)).isEqualTo(customersBefore));
     }
 
@@ -220,7 +220,7 @@ class MigrateTest {
     void doesNotMigrateDefaultBackups() throws IOException {
         String customersBefore = read(CUSTOMERS);
         run("migrate", rules.toString());
-        Path backup = findBackups(tmp.resolve(".drl10-migration-backups"), "rules/" + CUSTOMERS).get(0);
+        Path backup = findBackups(rules.resolve(".drl10-migration-backups"), CUSTOMERS).get(0);
 
         run("migrate", tmp.toString(), "--no-backup");
 
@@ -294,7 +294,7 @@ class MigrateTest {
 
         assertThat(result.exitCode).isZero();
         assertThat(result.out).contains("No changes needed");
-        assertThat(rules.resolve(".drl10-migration-backups")).doesNotExist();
+        assertThat(target.resolve(".drl10-migration-backups")).doesNotExist();
     }
 
     @Test
@@ -308,7 +308,7 @@ class MigrateTest {
 
         assertThat(result.exitCode).isEqualTo(1);
         assertThat(Files.readAllBytes(nonUtf8)).isEqualTo(shiftJis);
-        assertThat(findBackups(tmp.resolve(".drl10-migration-backups"), "rules/sjis.drl")).isEmpty();
+        assertThat(findBackups(rules.resolve(".drl10-migration-backups"), "sjis.drl")).isEmpty();
         assertThat(result.err).contains("Skipped (not valid UTF-8): " + nonUtf8);
         assertThat(read(CUSTOMERS)).isEqualTo(migrate(customersBefore));
         assertThat(result.out).contains("Skipped: 1 file(s)");

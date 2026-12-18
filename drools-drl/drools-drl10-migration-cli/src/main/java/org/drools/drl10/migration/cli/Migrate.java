@@ -72,7 +72,7 @@ public class Migrate implements Callable<Integer> {
     @Option(names = "--no-backup", description = "Rewrite files in place without creating backups.")
     private boolean noBackup;
 
-    @Option(names = "--backup-dir", paramLabel = "DIR", description = "Store backups under DIR instead of the default " + DEFAULT_BACKUP_DIR_NAME + " directory next to PATH.")
+    @Option(names = "--backup-dir", paramLabel = "DIR", description = "Store backups under DIR instead of the default " + DEFAULT_BACKUP_DIR_NAME + " directory in PATH, or next to it when it is a file.")
     private Path backupDir;
 
     @Spec
@@ -94,10 +94,6 @@ public class Migrate implements Callable<Integer> {
         }
         if (Files.isRegularFile(normalizedTarget) && !isDrlFile(normalizedTarget)) {
             err.println("Not a .drl file: " + normalizedTarget);
-            return 2;
-        }
-        if (!dryRun && !noBackup && backupDir == null && normalizedTarget.getParent() == null) {
-            err.println("No directory to put the backups next to " + normalizedTarget + ": use --backup-dir or --no-backup");
             return 2;
         }
 
@@ -134,8 +130,9 @@ public class Migrate implements Callable<Integer> {
                 }
                 if (!noBackup) {
                     if (backupRoot == null) {
-                        backupRoot = createBackupRoot(normalizedBackupDir != null ? normalizedBackupDir : normalizedTarget.getParent().resolve(DEFAULT_BACKUP_DIR_NAME),
-                                                      normalizedTarget);
+                        backupRoot = normalizedBackupDir != null
+                                ? createBackupRoot(normalizedBackupDir, normalizedTarget)
+                                : createBackupRoot(root.resolve(DEFAULT_BACKUP_DIR_NAME), null);
                     }
                     Path backupFile = backupRoot.resolve(root.relativize(file)).normalize();
                     Files.createDirectories(backupFile.getParent());
@@ -260,7 +257,9 @@ public class Migrate implements Callable<Integer> {
 
     /**
      * Creates {@code <base>/<timestamp>/}, new to this run so that no earlier backup is overwritten, and returns it followed
-     * by the directory name when the target is a directory.
+     * by the name of {@code target} when it is a directory.
+     *
+     * @param target the target, or {@code null} when the backups are inside it or next to it, so that its name is not needed
      */
     static Path createBackupRoot(Path base, Path target) throws IOException {
         String timestamp = new SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date());
@@ -272,8 +271,8 @@ public class Migrate implements Callable<Integer> {
             } catch (FileAlreadyExistsException e) { // another run in the same second
                 continue;
             }
-            Path name = target.getFileName(); // null for a file system root
-            return Files.isDirectory(target) && name != null ? timestampDir.resolve(name) : timestampDir;
+            Path name = target != null && Files.isDirectory(target) ? target.getFileName() : null; // null for a file system root
+            return name != null ? timestampDir.resolve(name) : timestampDir;
         }
     }
 }
