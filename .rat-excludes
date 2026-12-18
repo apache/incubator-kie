@@ -87,6 +87,8 @@ drools-decisiontables/src/test/resources/org/drools/decisiontable/unicode.drl.cs
 drools-distribution/notice-for-distribution
 drools-drl/drools-drl-parser/src/main/antlr4/org/drools/drl/parser/antlr4/JavaLexer.g4
 drools-drl/drools-drl-parser/src/main/antlr4/org/drools/drl/parser/antlr4/JavaParser.g4
+drools-drl/drools-drl10-migration-cli/src/main/antlr4/org/drools/drl10/migration/antlr/JavaLexer.g4
+drools-drl/drools-drl10-migration-cli/src/main/antlr4/org/drools/drl10/migration/antlr/JavaParser.g4
 drools-drlonyaml-parent/drools-drlonyaml-cli-tests/src/test/resources/expected/test1.yml
 drools-drlonyaml-parent/drools-drlonyaml-cli-tests/src/test/resources/expected/test2.drl.txt
 drools-drlonyaml-parent/drools-drlonyaml-cli-tests/src/test/resources/given/test1.drl.txt
