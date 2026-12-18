@@ -23,8 +23,8 @@ import java.util.Set;
 
 /**
  * Applies all the DRL10 migrations, in order: half constraints, LHS logical operators, custom operators, LHS operator
- * annotations, agenda-group. Only the last one can remove line breaks, so the line numbers the others report are the
- * ones of the input.
+ * annotations, forall commas, agenda-group. Only the last one can remove line breaks, so the line numbers the others
+ * report are the ones of the input.
  */
 public class DrlMigration implements DrlRewriter {
 
@@ -55,6 +55,7 @@ public class DrlMigration implements DrlRewriter {
                 new LhsLogicalOperatorRewriter(),
                 new PrefixCustomOperatorRewriter(),
                 new LhsAnnotationRewriter(),
+                new ForallCommaRewriter(),
                 new AgendaGroupRewriter(packagesSettingRuleflowGroup)));
     }
 

@@ -81,7 +81,8 @@ class Drl10CompatibilityTest {
             "Person(age > 30 || < 20 && > 10)",
             "Person(countries not contains \"UK\" || not contains \"US\")",
             "Person(routingValue str[startsWith] \"R1\" || str[startsWith] \"R2\")",
-            "Person(addresses supersetOf $a || supersetOf $b)" })
+            "Person(addresses supersetOf $a || supersetOf $b)",
+            "$o : Order() forall( $i : Item( price < 10 ) from $o.items, Approved( item == $i ) )" })
     void migratedLhsIsAcceptedByDrl10Parser(String lhs) {
         // Not all of these legacy forms are rejected by DRL10: some, like the accumulate one, parse silently as something else
         String migrated = new DrlMigration().rewrite("rule R\nwhen\n    " + lhs + "\nthen\nend\n");

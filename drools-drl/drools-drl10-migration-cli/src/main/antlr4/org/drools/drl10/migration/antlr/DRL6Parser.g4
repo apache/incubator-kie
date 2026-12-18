@@ -417,7 +417,7 @@ lhsEval : DRL_EVAL LPAREN conditionalOrExpression RPAREN ;
  * lhsForall := FORALL LEFT_PAREN lhsPatternBind+ RIGHT_PAREN
  */
 
-lhsForall : DRL_FORALL LPAREN lhsPatternBind+ RPAREN ;
+lhsForall : DRL_FORALL LPAREN ( lhsPatternBind COMMA? )+ RPAREN ; // the legacy parser takes a comma after each pattern
 
 /**
  * lhsAccumulate := (ACCUMULATE|ACC) LEFT_PAREN lhsAnd (COMMA|SEMICOLON)

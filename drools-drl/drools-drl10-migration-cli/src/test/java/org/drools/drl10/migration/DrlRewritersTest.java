@@ -360,6 +360,34 @@ class DrlRewritersTest {
     }
 
     @Test
+    void forallCommasRemoved() {
+        assertRewrite(new ForallCommaRewriter(),
+                lhs("$o : Order()\n    forall( $i : Item( price < 10 ) from $o.items, Approved( item == $i ) )"),
+                lhs("$o : Order()\n    forall( $i : Item( price < 10 ) from $o.items Approved( item == $i ) )"));
+        assertRewrite(new ForallCommaRewriter(), lhs("forall( A(),B(), )"), lhs("forall( A() B() )"));
+        assertUnchanged(new ForallCommaRewriter(), lhs("forall( A( x == 1, y == 2 ) B() )"));
+    }
+
+    @Test
+    void migratesForallAfterAnnotation() {
+        assertThat(new DrlMigration().rewrite("""
+                rule F @Description("orders with only approved odd-priced items")
+                when
+                    $o : Order()
+                    forall( $i : Item( price < 10 || > 100 ) from $o.items, Approved( item == $i ) )
+                then
+                end
+                """)).isEqualTo("""
+                rule F @Description("orders with only approved odd-priced items")
+                when
+                    $o : Order()
+                    forall( $i : Item( price < 10 || price > 100 ) from $o.items Approved( item == $i ) )
+                then
+                end
+                """);
+    }
+
+    @Test
     void patternAfterFromIsNotACustomOperator() {
         // The legacy parser reads only registered operators: an unknown name after a from expression starts the next pattern
         assertUnchanged(new PrefixCustomOperatorRewriter(), lhs("$o : Order()\n    $i : Item() from $o.items\n    Approved( item == $i )"));
@@ -370,6 +398,13 @@ class DrlRewritersTest {
         assertRewrite(new HalfConstraintRewriter(),
                 lhs("$i : Item() from $o.items\n    Approved( item == $i || == $j )"),
                 lhs("$i : Item() from $o.items\n    Approved( item == $i || item == $j )"));
+    }
+
+    @Test
+    void migratedForallIsMigratedAgainUnchanged() {
+        String migrated = new DrlMigration().rewrite(lhs("$o : Order()\n    forall( $i : Item( price < 10 ) from $o.items, Approved( item == $i ) )"));
+
+        assertThat(new DrlMigration().rewrite(migrated)).isEqualTo(migrated);
     }
 
     @Test
