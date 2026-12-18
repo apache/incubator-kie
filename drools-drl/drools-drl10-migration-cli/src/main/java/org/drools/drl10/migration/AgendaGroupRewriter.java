@@ -19,6 +19,9 @@
 package org.drools.drl10.migration;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.antlr.v4.runtime.CommonTokenStream;
 import org.antlr.v4.runtime.ParserRuleContext;
@@ -40,22 +43,55 @@ public class AgendaGroupRewriter extends BaseDrlRewriter {
 
     private static final Logger LOG = LoggerFactory.getLogger(AgendaGroupRewriter.class);
 
+    private final Set<String> packagesSettingRuleflowGroup;
+
+    public AgendaGroupRewriter() {
+        this(Set.of());
+    }
+
+    /**
+     * @param packagesSettingRuleflowGroup the packages that other files set ruleflow-group for: package attributes apply to
+     *        the rules of every file of the package
+     */
+    public AgendaGroupRewriter(Set<String> packagesSettingRuleflowGroup) {
+        this.packagesSettingRuleflowGroup = packagesSettingRuleflowGroup;
+    }
+
+    /**
+     * The package of {@code drl}, when it sets ruleflow-group at package level.
+     *
+     * @throws DrlParseException if {@code drl} has syntax errors
+     */
+    public static Optional<String> packageSettingRuleflowGroup(String drl) {
+        AtomicReference<String> found = new AtomicReference<>();
+        new AgendaGroupRewriter().rewriteWithParser(drl, (parser, cu, tokens, rewriter) -> {
+            if (setsRuleflowGroupAtPackageLevel(cu)) {
+                found.set(packageName(cu));
+            }
+        });
+        return Optional.ofNullable(found.get());
+    }
+
     @Override
     public String rewrite(String drl) {
         return rewriteWithParser(drl, this::process);
     }
 
     private void process(DRL6Parser parser, DRL6Parser.CompilationUnitContext cu, CommonTokenStream tokens, TokenStreamRewriter rewriter) {
-        boolean packageSetsRuleflowGroup = cu.drlStatementdef().stream()
-                .anyMatch(statement -> statement.attributes() != null && setsRuleflowGroup(statement.attributes()));
+        String packageName = packageName(cu);
+        boolean fileSetsRuleflowGroup = setsRuleflowGroupAtPackageLevel(cu);
+        boolean otherFileSetsRuleflowGroup = packagesSettingRuleflowGroup.contains(packageName);
         ParseTreeWalker.DEFAULT.walk(new DRL6ParserBaseListener() {
             @Override
             public void enterAttributes(DRL6Parser.AttributesContext ctx) {
-                boolean ruleflowGroupSet = packageSetsRuleflowGroup || setsRuleflowGroup(ctx);
+                boolean setHere = fileSetsRuleflowGroup || setsRuleflowGroup(ctx);
+                boolean ruleflowGroupSet = setHere || otherFileSetsRuleflowGroup;
+                String reason = setHere ? "ruleflow-group takes precedence over it"
+                        : "ruleflow-group set for package " + packageName + " in another file takes precedence over it";
                 List<DRL6Parser.AttributeContext> attributes = ctx.attribute();
                 if (ruleflowGroupSet && attributes.stream().allMatch(AgendaGroupRewriter::isAgendaGroup)) {
                     // Nothing is left: remove the whole statement, with its "attributes" keyword or its ";"
-                    attributes.forEach(AgendaGroupRewriter::warnDropping);
+                    attributes.forEach(attribute -> warnDropping(attribute, reason));
                     ParserRuleContext statement = ctx.getParent() instanceof DRL6Parser.DrlStatementdefContext drlStatement ? drlStatement : ctx;
                     rewriter.delete(statement.getStart(), statement.getStop());
                     deleteSeparators(tokens, rewriter, statement.getStart().getTokenIndex() - 1, -1);
@@ -70,7 +106,7 @@ public class AgendaGroupRewriter extends BaseDrlRewriter {
                         rewriter.replace(attribute.getStart(), "ruleflow-group");
                         continue;
                     }
-                    warnDropping(attribute);
+                    warnDropping(attribute, reason);
                     rewriter.delete(attribute.getStart(), attribute.getStop());
                     if (i + 1 < attributes.size()) {
                         deleteSeparators(tokens, rewriter, attribute.getStop().getTokenIndex() + 1, 1);
@@ -101,9 +137,17 @@ public class AgendaGroupRewriter extends BaseDrlRewriter {
         }
     }
 
-    private static void warnDropping(DRL6Parser.AttributeContext agendaGroup) {
-        LOG.warn("Dropping agenda-group {} at line {}, column {}: ruleflow-group takes precedence over it",
-                 agendaGroup.getStop().getText(), agendaGroup.getStart().getLine(), agendaGroup.getStart().getCharPositionInLine());
+    private static void warnDropping(DRL6Parser.AttributeContext agendaGroup, String reason) {
+        LOG.warn("Dropping agenda-group {} at line {}, column {}: {}",
+                 agendaGroup.getStop().getText(), agendaGroup.getStart().getLine(), agendaGroup.getStart().getCharPositionInLine(), reason);
+    }
+
+    private static boolean setsRuleflowGroupAtPackageLevel(DRL6Parser.CompilationUnitContext cu) {
+        return cu.drlStatementdef().stream().anyMatch(statement -> statement.attributes() != null && setsRuleflowGroup(statement.attributes()));
+    }
+
+    private static String packageName(DRL6Parser.CompilationUnitContext cu) {
+        return cu.packagedef() != null ? cu.packagedef().name.getText() : "";
     }
 
     private static boolean setsRuleflowGroup(DRL6Parser.AttributesContext attributes) {

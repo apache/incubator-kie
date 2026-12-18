@@ -19,6 +19,7 @@
 package org.drools.drl10.migration;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * Applies all the DRL10 migrations, in order: half constraints, LHS logical operators, custom operators, LHS operator
@@ -41,12 +42,20 @@ public class DrlMigration implements DrlRewriter {
     private final List<DrlRewriter> rewriters;
 
     public DrlMigration() {
+        this(Set.of());
+    }
+
+    /**
+     * @param packagesSettingRuleflowGroup the packages that other files set ruleflow-group for: package attributes apply to
+     *        the rules of every file of the package
+     */
+    public DrlMigration(Set<String> packagesSettingRuleflowGroup) {
         this(List.of(
                 new HalfConstraintRewriter(),
                 new LhsLogicalOperatorRewriter(),
                 new PrefixCustomOperatorRewriter(),
                 new LhsAnnotationRewriter(),
-                new AgendaGroupRewriter()));
+                new AgendaGroupRewriter(packagesSettingRuleflowGroup)));
     }
 
     DrlMigration(List<DrlRewriter> rewriters) {

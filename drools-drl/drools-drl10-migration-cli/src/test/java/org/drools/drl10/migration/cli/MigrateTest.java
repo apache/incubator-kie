@@ -389,6 +389,34 @@ class MigrateTest {
     }
 
     @Test
+    void dropsAgendaGroupWhenAnotherFileSetsRuleflowGroupForThePackage() throws IOException {
+        Path dir = tmp.resolve("packages");
+        Files.createDirectories(dir);
+        Files.writeString(dir.resolve("a.drl"), "package p;\nruleflow-group \"P\";\nrule A\nwhen\nthen\nend\n");
+        Files.writeString(dir.resolve("b.drl"), "package p;\nrule B agenda-group \"G\"\nwhen\nthen\nend\n");
+        Files.writeString(dir.resolve("c.drl"), "package q;\nrule C agenda-group \"G\"\nwhen\nthen\nend\n");
+
+        Logger logger = (Logger) LoggerFactory.getLogger("org.drools.drl10.migration");
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        Result result;
+        try {
+            result = run("migrate", dir.toString(), "--no-backup");
+        } finally {
+            logger.detachAppender(appender);
+        }
+
+        assertThat(result.exitCode).isZero();
+        assertThat(Files.readString(dir.resolve("b.drl"))).isEqualTo("package p;\nrule B\nwhen\nthen\nend\n");
+        assertThat(appender.list).singleElement().satisfies(event -> {
+            assertThat(event.getMDCPropertyMap()).containsEntry("file", dir.resolve("b.drl").toString());
+            assertThat(event.getFormattedMessage()).contains("ruleflow-group set for package p in another file");
+        });
+        assertThat(Files.readString(dir.resolve("c.drl"))).isEqualTo("package q;\nrule C ruleflow-group \"G\"\nwhen\nthen\nend\n");
+    }
+
+    @Test
     void backupRootOfAFileSystemRootIsTheTimestampDirectory() throws IOException {
         Path fileSystemRoot = tmp.getRoot();
 

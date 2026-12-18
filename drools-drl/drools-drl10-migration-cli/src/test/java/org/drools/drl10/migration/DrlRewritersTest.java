@@ -19,6 +19,7 @@
 package org.drools.drl10.migration;
 
 import java.util.List;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -679,6 +680,22 @@ class DrlRewritersTest {
                 package p
                 ruleflow-group "p"
                 """);
+    }
+
+    @Test
+    void dropsAgendaGroupWhenAnotherFileSetsRuleflowGroupForThePackage() {
+        assertRewrite(new AgendaGroupRewriter(Set.of("p")),
+                "package p;\nrule B agenda-group \"G\"\nwhen\nthen\nend\n",
+                "package p;\nrule B\nwhen\nthen\nend\n");
+        assertRewrite(new AgendaGroupRewriter(Set.of("q")),
+                "package p;\nrule B agenda-group \"G\"\nwhen\nthen\nend\n",
+                "package p;\nrule B ruleflow-group \"G\"\nwhen\nthen\nend\n");
+    }
+
+    @Test
+    void findsPackageSettingRuleflowGroup() {
+        assertThat(AgendaGroupRewriter.packageSettingRuleflowGroup("package a.b;\nruleflow-group \"P\";\n")).contains("a.b");
+        assertThat(AgendaGroupRewriter.packageSettingRuleflowGroup("package a.b;\nrule R ruleflow-group \"P\" when then end\n")).isEmpty();
     }
 
     @Test

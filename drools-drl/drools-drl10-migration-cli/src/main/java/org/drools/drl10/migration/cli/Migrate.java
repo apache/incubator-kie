@@ -32,11 +32,14 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.function.BiConsumer;
 
+import org.drools.drl10.migration.AgendaGroupRewriter;
 import org.drools.drl10.migration.DrlMigration;
 import org.drools.drl10.migration.DrlParseException;
 import org.drools.drl10.migration.ManualMigrationRequiredException;
@@ -75,7 +78,6 @@ public class Migrate implements Callable<Integer> {
     @Spec
     private CommandSpec spec;
 
-    private final DrlMigration migration = new DrlMigration();
 
     @Override
     public Integer call() throws IOException {
@@ -109,6 +111,8 @@ public class Migrate implements Callable<Integer> {
             out.println("No .drl files found under " + normalizedTarget);
             return 0;
         }
+
+        DrlMigration migration = new DrlMigration(packagesSettingRuleflowGroup(drlFiles));
 
         // Each file is backed up and written right after it is read, so that an edit made meanwhile is not overwritten
         Path root = Files.isDirectory(normalizedTarget) ? normalizedTarget : normalizedTarget.getParent();
@@ -191,6 +195,22 @@ public class Migrate implements Callable<Integer> {
      * Finds the .drl files under the target, leaving out the backups of earlier runs. When the target is a symbolic link,
      * the files are found under the directory it links to, and named through the link.
      */
+    /**
+     * Package attributes apply to the rules of every file of the package, so an agenda-group is dropped when another file
+     * sets ruleflow-group for its package. A file that cannot be read or parsed is reported when it is migrated.
+     */
+    private static Set<String> packagesSettingRuleflowGroup(List<Path> drlFiles) {
+        Set<String> packages = new HashSet<>();
+        for (Path file : drlFiles) {
+            try {
+                AgendaGroupRewriter.packageSettingRuleflowGroup(DrlFile.read(file).content()).ifPresent(packages::add);
+            } catch (IOException | RuntimeException e) {
+                // reported when the file is migrated
+            }
+        }
+        return packages;
+    }
+
     private static List<Path> findDrlFiles(Path target, Path backupDir, BiConsumer<Path, IOException> onFailure) throws IOException {
         if (Files.isRegularFile(target)) {
             return isDrlFile(target) ? List.of(target) : List.of();

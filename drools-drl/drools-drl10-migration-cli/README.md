@@ -34,7 +34,9 @@ Command line tool that rewrites legacy DRL syntax into syntax accepted by DRL10.
   The legacy engine reads a half constraint as one group: next to `&&`, it is put in parentheses to keep that meaning,
   `Person(age > 18 && city == "A" || == "B")` → `Person(age > 18 && (city == "A" || city == "B"))`.
 - `agenda-group` → `ruleflow-group`. When the rule or its package already sets `ruleflow-group`, which the legacy
-  engine lets win, the `agenda-group` is removed instead, with a warning.
+  engine lets win, the `agenda-group` is removed instead, with a warning. A package-level `ruleflow-group` applies to
+  every file of the package: it is looked for in all the files under `<path>`, so migrate a package's files together,
+  and the files of different projects that use the same package names separately.
 - `&&` / `||` connecting patterns in the LHS, including in `accumulate` and `groupby`, → `and` / `or`:
   `(Person() && Pet())` → `(Person() and Pet())`.
   `&&` / `||` inside constraints, such as `Person(age > 18 && age < 30)`, are left as they are.
