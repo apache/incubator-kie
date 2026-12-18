@@ -18,9 +18,11 @@
  */
 package org.kie.kogito.usertask.impl;
 
+import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,6 +46,29 @@ public class InMemoryUserTaskInstancesFilterTest {
         instances.setReconnectUserTaskInstance(task -> task);
         instances.setDisconnectUserTaskInstance(task -> task);
         identity = mock(IdentityProvider.class);
+    }
+
+    @Test
+    public void testTaskInputTypesSurviveReload() {
+        DefaultUserTaskInstance task = createTask("task1", "review", "recruiter", "hiring", "pi1", "Reserved");
+        Map<String, Object> inputs = Map.of("count", 5L, "ratio", 0.1f, "amount", new BigDecimal("12345.000000000000000001"));
+        task.getInputs().putAll(inputs);
+        instances.create(task);
+
+        UserTaskInstance reloaded = instances.findById(task.getId()).orElseThrow();
+        assertThat(reloaded.getInputs()).containsExactlyInAnyOrderEntriesOf(inputs);
+    }
+
+    @Test
+    public void testUpdateDoesNotRestoreRemovedTask() {
+        DefaultUserTaskInstance task = createTask("task1", "review", "recruiter", "hiring", "pi1", "Reserved");
+        instances.create(task);
+        UserTaskInstance stale = instances.findById(task.getId()).orElseThrow();
+        instances.remove(task);
+
+        assertThat(instances.update(stale)).isNull();
+        assertThat(instances.updateIfPresent(task.getId(), current -> true)).isEmpty();
+        assertThat(instances.findById(task.getId())).isEmpty();
     }
 
     @Test

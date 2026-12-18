@@ -24,7 +24,6 @@ import java.io.InputStream;
 import org.jbpm.flow.migration.MigrationPlanFileFormatException;
 import org.jbpm.flow.migration.MigrationPlanFileReader;
 import org.jbpm.flow.migration.model.MigrationPlan;
-import org.jbpm.flow.migration.model.VariableMigrationPlan;
 import org.kie.api.definition.process.WorkflowElementIdentifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -52,11 +51,22 @@ public class JsonMigrationPlanFileReader implements MigrationPlanFileReader {
         try {
 
             MigrationPlan migrationPlan = objectMapper.readValue(is, MigrationPlan.class);
-            LOGGER.trace("Read migration plan {} in json format", migrationPlan);
-            if (migrationPlan.getProcessMigrationPlan() != null) {
-                migrationPlan.getProcessMigrationPlan().getVariableMigrationPlan().forEach(VariableMigrationPlan::validate);
+            if (migrationPlan == null || migrationPlan.getProcessMigrationPlan() == null) {
+                throw new MigrationPlanFileFormatException("Invalid migration plan: processMigrationPlan is required");
             }
+            LOGGER.trace("Read migration plan {} in json format", migrationPlan);
+            if (migrationPlan.hasAmbiguousVariableRules()) {
+                throw new IllegalArgumentException("variableMigrationPlan is defined both at the top level and inside processMigrationPlan, use the top level only");
+            }
+            migrationPlan.variableRules().forEach(rule -> {
+                if (rule == null) {
+                    throw new IllegalArgumentException("null variable migration rule");
+                }
+                rule.validate();
+            });
             return migrationPlan;
+        } catch (MigrationPlanFileFormatException e) {
+            throw e;
         } catch (IOException e) {
             throw new MigrationPlanFileFormatException("Error during marshalling", e);
         } catch (IllegalArgumentException e) {
