@@ -60,7 +60,9 @@ The rest of the file is left byte for byte as it is.
 
 A file is not modified, and is reported as skipped, when:
 
-- it has syntax errors (`Skipped (cannot parse): <file>: <line:column message>`): fix them first, the tool only rewrites DRL it can fully parse;
+- it cannot be parsed (`Skipped (cannot parse): <file>: <line:column message>`): the tool only rewrites DRL it can fully
+  parse. Fix the syntax errors first; if the file builds with the legacy parser, the tool's grammar misses that syntax:
+  please report it;
 - it has legacy syntax that cannot be migrated without risking a change of meaning
   (`Skipped (needs manual migration): <file>: <line:column reason>`): migrate that part by hand, then run the tool again.
   These are half constraints whose legacy grouping cannot be kept: starting with parentheses, such as

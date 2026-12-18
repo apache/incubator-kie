@@ -41,6 +41,7 @@ literal
     :	STRING_LITERAL  
     |	DRL_STRING_LITERAL  
     |	DECIMAL_LITERAL 
+    |	OCT_LITERAL 
     |	DRL_BIG_INTEGER_LITERAL 
     |	HEX_LITERAL     
     |	FLOAT_LITERAL   
@@ -550,14 +551,14 @@ creator
     ;
 
 createdName
-    :	drlIdentifier typeArguments?
-        ( DOT drlIdentifier typeArguments?)*
+    :	drlIdentifier typeArgumentsOrDiamond?
+        ( DOT drlIdentifier typeArgumentsOrDiamond? )*
         |	primitiveType
     ;
 
 // Old parser cannot parse innerCreator with selector expression (outer.new InnerClass() != null) TODO: Delete this after investigation
 innerCreator
-    :	 drlIdentifier classCreatorRestExpr
+    :	 drlIdentifier nonWildcardTypeArgumentsOrDiamond? classCreatorRestExpr
     ;
 
 arrayCreatorRest
@@ -586,6 +587,16 @@ explicitGenericInvocation
 
 nonWildcardTypeArguments
     :	LT typeList GT
+    ;
+
+typeArgumentsOrDiamond
+    : LT GT
+    | typeArguments
+    ;
+
+nonWildcardTypeArgumentsOrDiamond
+    : LT GT
+    | nonWildcardTypeArguments
     ;
 
 explicitGenericInvocationSuffix
