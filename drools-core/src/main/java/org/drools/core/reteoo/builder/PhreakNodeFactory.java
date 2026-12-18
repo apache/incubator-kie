@@ -147,6 +147,16 @@ public class PhreakNodeFactory implements NodeFactory, Serializable {
         Arrays.stream(patterns).forEach(p -> objectTypeSet.add(p.getObjectType()));
         List<ObjectType> objectTypeList = new ArrayList<>(objectTypeSet);
 
+        // Each filter gets one bit in a per-type long mask, so a type can have at most 64.
+        // Check this before attaching any nodes, so a failure leaves the network untouched.
+        int[] filtersPerType = new int[objectTypeList.size()];
+        for (int i = 0; i < patterns.length; i++) {
+            int type = objectTypeList.indexOf(patterns[i].getObjectType());
+            if (++filtersPerType[type] > 64) {
+                throw new IllegalArgumentException("A sequence has more than 64 filters on object type " + patterns[i].getObjectType());
+            }
+        }
+
         Map<ObjectType, Integer> objectTypeIndex = new HashMap<>(objectTypeList.size() * 2);
         ObjectSource[] otns = new ObjectSource[objectTypeList.size()];
         EntryPointNode epn = context.getRuleBase().getRete().getEntryPointNode(context.getCurrentEntryPoint());

@@ -19,7 +19,6 @@
 package org.drools.mvel.integrationtests.phreak.sequencing;
 
 import org.drools.base.rule.Pattern;
-import org.drools.base.reteoo.SignalAdapter;
 import org.drools.base.reteoo.sequencing.Sequence;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
@@ -113,14 +112,7 @@ public class PhreakSequencerNotStepTest extends AbstractPhreakSequencerSubsequen
 
         // After reset, step 0 re-activated: at least one adapter must be active.
         assertThat(sequenceMemory.getStep()).isEqualTo(0);
-        boolean anyActive = false;
-        for (SignalAdapter adapter : sequenceMemory.getActiveSignalAdapters()) {
-            if (adapter != null) {
-                anyActive = true;
-                break;
-            }
-        }
-        assertThat(anyActive).isTrue();
+        assertThat(sequenceMemory.getSignalAdapters()).anyMatch(adapter -> adapter != null && adapter.isActive());
     }
 
     @Test

@@ -1,0 +1,89 @@
+Baseline of the PR base, recorded by chunk 0.1 (Plan 0.1, 5.5) and re-recorded on 2026-12-15 with the corrected run.sh.
+G10 compares against this file. One row has a recorded exception: Breakdown 6a.G, "G10 exception, one row".
+
+Code:     engine sources at 8ef840a610f (chunk 0.3: 6c60f3cca75 plus the three fix commits 1b91046cfa0, f3506a93082,
+          ffd5935fc1a), in a separate worktree; benchmark sources as chunk 0.1 left them (bcacff3d368); run.sh of
+          38709b0bdaa, which puts the module output of the checkout before the SNAPSHOT jars of ~/.m2. The first
+          recording (bcacff3d368) was made before that correction and is replaced by this one.
+JDK:      java version "21.0.12" 2026-07-21 LTS, Java(TM) SE Runtime Environment (build 21.0.12+7-LTS-205)
+Machine:  Apple M2, 8 cores, 16 GB, macOS 27.0.1 (arm64)
+Command:  bash sequencing-review-bench/run.sh      (all benchmarks, JMH defaults of the annotations: 2 forks, 3 warm-up x 1 s, 5 measurement x 1 s)
+Units:    ReviewBenchmarks report ns/op (avgt, lower is better); EndToEndBenchmarks report ops/s (thrpt, higher is better).
+          The score is the mean of the 10 measurement iterations; Error is the 99.9% confidence half-width.
+Notes:    The micro-benchmarks were measured in review on Corretto 22.0.2, arm64; the figures below are for this machine and
+          JDK and replace them. Each EndToEndBenchmarks operation inserts the events that complete the sequence, fires, deletes
+          the events and updates the driving fact to restart the sequence (so it includes the insert, delete and update of the
+          session, not only the sequence). stepTransition is five step transitions per operation; stepCorrelation (N) is one
+          operation with N sequences waiting. Each state's TearDown fails the run unless completions == operations.
+          Compiler Blackholes notice in the JMH output is expected.
+
+Benchmark                                          (tuples)             (variant)   Mode  Cnt        Score       Error  Units
+EndToEndBenchmarks.signalThroughput                     N/A                   N/A  thrpt   10   670617.420 ± 61650.465  ops/s
+EndToEndBenchmarks.stepCorrelation                        1                   N/A  thrpt   10  1112577.000 ±  9877.249  ops/s
+EndToEndBenchmarks.stepCorrelation                      100                   N/A  thrpt   10   696019.258 ± 24813.103  ops/s
+EndToEndBenchmarks.stepCorrelation                    10000                   N/A  thrpt   10    10847.550 ±   111.006  ops/s
+EndToEndBenchmarks.stepTransition                       N/A                   N/A  thrpt   10   447541.843 ±  8418.224  ops/s
+ReviewBenchmarks.betaFilterIndexed                        1                   N/A   avgt   10        9.885 ±     0.159  ns/op
+ReviewBenchmarks.betaFilterIndexed                      100                   N/A   avgt   10        9.826 ±     0.037  ns/op
+ReviewBenchmarks.betaFilterIndexed                    10000                   N/A   avgt   10       20.906 ±     0.201  ns/op
+ReviewBenchmarks.betaFilterLinear                         1                   N/A   avgt   10        8.124 ±     0.129  ns/op
+ReviewBenchmarks.betaFilterLinear                       100                   N/A   avgt   10      237.035 ±     1.672  ns/op
+ReviewBenchmarks.betaFilterLinear                     10000                   N/A   avgt   10    67903.764 ±  3551.329  ns/op
+ReviewBenchmarks.gatePredicate                          N/A            real-1type   avgt   10        2.694 ±     0.017  ns/op
+ReviewBenchmarks.gatePredicate                          N/A           real-2types   avgt   10        2.640 ±     0.008  ns/op
+ReviewBenchmarks.gatePredicate                          N/A           real-4types   avgt   10        6.505 ±     0.105  ns/op
+ReviewBenchmarks.gatePredicate                          N/A           copy-4types   avgt   10        6.467 ±     0.018  ns/op
+ReviewBenchmarks.gatePredicate                          N/A           switch-4ops   avgt   10        2.678 ±     0.047  ns/op
+ReviewBenchmarks.leafGates                              N/A      leaf-per-pattern   avgt   10       11.862 ±     0.052  ns/op
+ReviewBenchmarks.leafGates                              N/A         direct-inputs   avgt   10        4.336 ±     0.063  ns/op
+ReviewBenchmarks.outputDispatch                         N/A             pr-single   avgt   10        9.357 ±     0.139  ns/op
+ReviewBenchmarks.outputDispatch                         N/A           plan-switch   avgt   10        9.334 ±     0.315  ns/op
+ReviewBenchmarks.outputDispatch                         N/A              fastpath   avgt   10        9.662 ±     0.164  ns/op
+ReviewBenchmarks.stepTransitionAdapterHoldsFilter       N/A                    pr   avgt   10       10.896 ±     0.198  ns/op
+ReviewBenchmarks.stepTransitionAdapterHoldsFilter       N/A  adapter-holds-filter   avgt   10       10.914 ±     0.100  ns/op
+ReviewBenchmarks.stepTransitionPr                       N/A                    pr   avgt   10       15.812 ±     0.346  ns/op
+ReviewBenchmarks.stepTransitionPr                       N/A  adapter-holds-filter   avgt   10       15.579 ±     0.111  ns/op
+
+added by 2.1b
+Recorded 2026-12-15 on chunk 2.1b (uncommitted, on 6bca45b2b5d), same JDK, machine and run.sh; JMH defaults of the annotations
+(2 forks, 3 warm-up x 1 s, 5 measurement x 1 s). Command: bash sequencing-review-bench/run.sh 'counterOverhead|signalThroughput'.
+counterOverhead is the three steps of signalThroughput hand-wired with SessionSupport; "none" has no counter, "any" an ANY counter
+on every filter input, so "none" is the reference of "any". signalThroughput, run in the same invocation as a control of machine
+state, read 705924.865 ± 8619.257 ops/s (baseline above: 670617.420 ± 61650.465). Earlier runs the same day under load (average 13
+on 8 cores) gave bimodal forks and are not recorded. G10 compares counterOverhead against these figures from the next phase gate.
+
+Benchmark                            (variant)   Mode  Cnt       Score       Error  Units
+EndToEndBenchmarks.counterOverhead        none  thrpt   10  977093.111 ± 30478.952  ops/s
+EndToEndBenchmarks.counterOverhead         any  thrpt   10  989874.706 ± 14677.293  ops/s
+
+added by 3.3b
+Recorded 2026-12-16 on chunk 3.3b (uncommitted, on 46e6230c240), same JDK, machine and run.sh; JMH defaults of the annotations
+(2 forks, 3 warm-up x 1 s, 5 measurement x 1 s). Command: bash sequencing-review-bench/run.sh 'loopOverhead|signalThroughput'.
+One operation inserts 100 B events, fires once, deletes them and updates the driving fact. "loop" is one step under
+LoopController(m -> m.getCount() < 99), 100 passes; "flat" is the same step written out 100 times, so "flat" is the reference of
+"loop". The setup of each variant checks twice that the rule fires on the 100th event and on no earlier one. signalThroughput, run
+in the same invocation as a control of machine state, read 707775.264 ± 6031.553 ops/s. "loop" is bimodal between forks
+(fork 1 about 44,500, fork 2 about 40,800, each steady within itself), so its error is wide; an earlier run the same hour gave
+loop 41606.830 ± 2545.627, flat 43317.516 ± 1830.464, control 681321.507 ± 41628.619 (load 5 from a build that had just ended).
+G10 compares loopOverhead against these figures from the next phase gate.
+
+Benchmark                         (variant)   Mode  Cnt      Score      Error  Units
+EndToEndBenchmarks.loopOverhead        loop  thrpt   10  42586.428 ± 3020.322  ops/s
+EndToEndBenchmarks.loopOverhead        flat  thrpt   10  43287.210 ±  824.892  ops/s
+
+added by 3.2
+Recorded 2026-12-16 on chunk 3.2 (uncommitted, on 3d0cd8a7a50), same JDK, machine and run.sh; JMH defaults of the annotations
+(2 forks, 3 warm-up x 1 s, 5 measurement x 1 s). Command: bash sequencing-review-bench/run.sh 'subSequenceOverhead|signalThroughput'.
+One operation inserts B, C and D, fires once, deletes them and updates the driving fact. The three steps are hand-wired with
+SessionSupport: levels "0" in the root, "1" as one child sequence that is the root's only step, "2" as a child inside such a child,
+so "0" is the reference of the other two. The setup of each variant checks twice that the rule fires on D and not before it.
+Taken with IntelliJ closed, no other JVM running, and the 1-minute load below 1.5 at the start (1.48; 2.02 at the end).
+signalThroughput, run in the same invocation as a control of machine state, read 722624.957 ± 2961.904 ops/s. Level "1" is
+bimodal between forks (fork 1 about 927,000, fork 2 about 977,000 ops/s, each steady within itself), so its error is that
+spread; a G10 of that row reads the per-fork iterations. Two earlier runs the same evening, under the load of a build and of
+IntelliJ, are not recorded. G10 compares subSequenceOverhead against these figures from the next phase gate.
+
+Benchmark                               (levels)   Mode  Cnt        Score       Error  Units
+EndToEndBenchmarks.subSequenceOverhead         0  thrpt   10  1004702.169 ± 28064.205  ops/s
+EndToEndBenchmarks.subSequenceOverhead         1  thrpt   10   952274.275 ± 40564.407  ops/s
+EndToEndBenchmarks.subSequenceOverhead         2  thrpt   10   948845.748 ± 16894.930  ops/s

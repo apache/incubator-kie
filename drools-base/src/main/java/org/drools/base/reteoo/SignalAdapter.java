@@ -21,37 +21,71 @@ package org.drools.base.reteoo;
 import org.drools.base.base.ValueResolver;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 import org.drools.base.reteoo.sequencing.signalprocessors.SignalProcessor;
-import org.drools.base.util.AbstractLinkedListNode;
 import org.kie.api.runtime.rule.FactHandle;
 
-public class SignalAdapter extends AbstractLinkedListNode<SignalAdapter> {
+public class SignalAdapter {
     private SignalProcessor output;
-    private int             signalBitIndex;
+    private final long      signalBitMask;
     private int             filterIndex;
     private SequenceMemory  memory;
-    private long            registrationEpoch;
+    private final DynamicFilter filter;
+    // The left tuple of the sequencer memory, which never changes: the beta walk reads it for every waiting tuple.
+    private final BaseTuple anchorTuple;
+    private boolean         active;
+    private final boolean   records;
 
-    public SignalAdapter(SignalProcessor output, int signalBitIndex, int filterIndex, SequenceMemory memory) {
+    // The number the node issued when this adapter was registered on its filter. Each registration has its own;
+    // a swap-remove moves adapters, so a filter's slots are not in order of it. Kept on deactivation: a removed
+    // adapter is in no slot, so no walk reads it.
+    private long            registrationStamp;
+
+    // Written by the filter it is registered on, which reads it to remove the adapter without a search.
+    int                     slot;
+
+    public SignalAdapter(SignalProcessor output, int signalBitIndex, int filterIndex, SequenceMemory memory, DynamicFilter filter) {
         this.output         = output;
-        this.signalBitIndex = signalBitIndex;
+        this.signalBitMask  = 1L << (signalBitIndex - 1);
         this.filterIndex    = filterIndex;
         this.memory         = memory;
+        this.filter         = filter;
+        this.anchorTuple    = memory.getSequencerMemory().getLeftTuple();
+        this.records        = memory.getSequence().isRecordsEvents() && !output.isVetoInput();
     }
 
     public BaseTuple getAnchorTuple() {
-        return memory.getSequencerMemory().getLeftTuple();
+        return anchorTuple;
     }
 
-    public long getRegistrationEpoch() {
-        return registrationEpoch;
+    public long getRegistrationStamp() {
+        return registrationStamp;
     }
 
-    public void setRegistrationEpoch(long registrationEpoch) {
-        this.registrationEpoch = registrationEpoch;
+    public boolean isActive() {
+        return active;
+    }
+
+    public void activate(long registrationStamp) {
+        if (active) {
+            throw new IllegalStateException("signal adapter is already active");
+        }
+        active = true;
+        this.registrationStamp = registrationStamp;
+        filter.addSignalAdapter(this);
+    }
+
+    public void deactivate() {
+        if (!active) {
+            return;
+        }
+        active = false;
+        filter.removeSignalAdapter(this);
     }
 
     public void receive(ValueResolver reteEvaluator, FactHandle factHandle) {
         memory.setData(filterIndex, factHandle);
-        output.consume(signalBitIndex, memory, reteEvaluator);
+        if (records) {
+            memory.record(factHandle);
+        }
+        output.consume(signalBitMask, memory, reteEvaluator);
     }
 }

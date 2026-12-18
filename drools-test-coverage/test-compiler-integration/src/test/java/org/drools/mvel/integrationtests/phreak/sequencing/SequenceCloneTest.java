@@ -62,4 +62,20 @@ public class SequenceCloneTest {
         assertThat(clone.getFilters()).isSameAs(original.getFilters());
         assertThat(clone).isNotSameAs(original);
     }
+
+    @Test
+    public void cloneHasTheOwnedSlotsOfItsOriginal() {
+        // 2 steps: step 0 is AND over filters 0 and 1, step 1 is AND over filters 1 and 2 (filter 1 on both steps)
+        LogicGate firstStepGate = new LogicGate(LogicGate.AND, 0, new int[]{0, 1}, new int[]{0, 1}, 0);
+        firstStepGate.setOutput(TerminatingSignalProcessor.get());
+        LogicGate secondStepGate = new LogicGate(LogicGate.AND, 1, new int[]{1, 2}, new int[]{2, 3}, 0);
+        secondStepGate.setOutput(TerminatingSignalProcessor.get());
+
+        Sequence original = new Sequence(0, Step.of(new LogicCircuit(firstStepGate)), Step.of(new LogicCircuit(secondStepGate)));
+
+        Sequence clone = (Sequence) original.clone();
+
+        assertThat(original.getOwnedSlots()).containsExactly(0, 1, 1, 2);
+        assertThat(clone.getOwnedSlots()).isSameAs(original.getOwnedSlots());
+    }
 }

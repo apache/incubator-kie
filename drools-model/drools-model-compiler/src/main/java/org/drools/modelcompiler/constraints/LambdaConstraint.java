@@ -226,6 +226,15 @@ public class LambdaConstraint extends AbstractConstraint {
     }
 
     @Override
+    public boolean isAllowedLeft(ContextEntry context, BaseTuple tuple, FactHandle handle, ValueResolver valueResolver) {
+        try {
+            return evaluator.evaluate(handle, tuple, valueResolver);
+        } catch (RuntimeException e) {
+            throw new ConstraintEvaluationException(predicateInformation, e);
+        }
+    }
+
+    @Override
     public boolean isAllowedCachedRight(BaseTuple tuple, ContextEntry context) {
         LambdaContextEntry lambdaContext = ((LambdaContextEntry) context);
         try {

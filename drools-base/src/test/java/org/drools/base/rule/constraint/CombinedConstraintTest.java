@@ -30,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.kie.api.runtime.rule.FactHandle;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 class CombinedConstraintTest {
 
@@ -67,6 +68,93 @@ class CombinedConstraintTest {
         assertThat(allowed)
                 .as("NegConstraint failing inside mixed step must cause isAllowedCachedLeft to return false")
                 .isFalse();
+    }
+
+    @Test
+    void isAllowedLeftTestsABetaChildAgainstTheTupleOfEachCallWithOneContext() {
+        // mixed step: NegConstraint(false) passes every non-negated handle; the beta child passes for one tuple only
+        BaseTuple waitingTuple = mock(BaseTuple.class);
+        BaseTuple otherTuple   = mock(BaseTuple.class);
+        TupleIdentityConstraint onlyWaitingTuple = new TupleIdentityConstraint(waitingTuple);
+        CombinedConstraint combined = new CombinedConstraint(new AlphaNodeFieldConstraint[]{
+                new NegConstraint(false),
+                onlyWaitingTuple
+        });
+        CombinedConstraint.CombinedContextEntry context = combined.createContext();
+        FactHandle event = mock(FactHandle.class);
+
+        assertThat(combined.isAllowedLeft(context, otherTuple, event, null)).as("other tuple").isFalse();
+        assertThat(combined.isAllowedLeft(context, waitingTuple, event, null)).as("waiting tuple").isTrue();
+        assertThat(combined.isAllowedLeft(context, otherTuple, event, null)).as("other tuple, after the context held the waiting one").isFalse();
+        assertThat(onlyWaitingTuple.contextsCreated).as("contexts created for three evaluations").isEqualTo(1);
+    }
+
+    @Test
+    void isAllowedLeftIsFalseWhenAnAlphaChildRejectsTheEventWhateverTheTuple() {
+        // mixed step: NegConstraint(true) rejects every non-negated handle; the beta child would pass
+        BaseTuple waitingTuple = mock(BaseTuple.class);
+        CombinedConstraint combined = new CombinedConstraint(new AlphaNodeFieldConstraint[]{
+                new NegConstraint(true),
+                new TupleIdentityConstraint(waitingTuple)
+        });
+        FactHandle event = mock(FactHandle.class);
+
+        assertThat(combined.isAllowedLeft(combined.createContext(), waitingTuple, event, null)).isFalse();
+    }
+
+    @Test
+    void resettingTheCombinedContextReleasesTheTupleHeldForEachBetaChild() {
+        BaseTuple waitingTuple = mock(BaseTuple.class);
+        TupleIdentityConstraint onlyWaitingTuple = new TupleIdentityConstraint(waitingTuple);
+        CombinedConstraint combined = new CombinedConstraint(new AlphaNodeFieldConstraint[]{
+                new NegConstraint(false),
+                onlyWaitingTuple
+        });
+        CombinedConstraint.CombinedContextEntry context = combined.createContext();
+        combined.isAllowedLeft(context, waitingTuple, mock(FactHandle.class), null);
+        assertThat(onlyWaitingTuple.context.tuple).as("held while the walk is in progress").isSameAs(waitingTuple);
+
+        context.resetTuple();
+
+        assertThat(onlyWaitingTuple.context.tuple).as("released after the walk").isNull();
+    }
+
+    // Takes the default BetaConstraint.isAllowedLeft: it reads the tuple from its context, as a constraint of the engine does.
+    private static class TupleIdentityConstraint extends DummyBetaConstraint {
+        private final BaseTuple     allowedTuple;
+        private TupleHoldingContext context;
+        private int                 contextsCreated;
+
+        TupleIdentityConstraint(BaseTuple allowedTuple) {
+            super(false);
+            this.allowedTuple = allowedTuple;
+        }
+
+        @Override
+        public boolean isAllowedCachedLeft(DummyContextEntry context, FactHandle handle) {
+            return ((TupleHoldingContext) context).tuple == allowedTuple;
+        }
+
+        @Override
+        public DummyContextEntry createContext() {
+            contextsCreated++;
+            context = new TupleHoldingContext();
+            return context;
+        }
+    }
+
+    private static class TupleHoldingContext extends DummyContextEntry {
+        private BaseTuple tuple;
+
+        @Override
+        public void updateFromTuple(ValueResolver valueResolver, BaseTuple tuple) {
+            this.tuple = tuple;
+        }
+
+        @Override
+        public void resetTuple() {
+            tuple = null;
+        }
     }
 
     private static class DummyBetaConstraint implements AlphaNodeFieldConstraint, BetaConstraint<DummyContextEntry> {

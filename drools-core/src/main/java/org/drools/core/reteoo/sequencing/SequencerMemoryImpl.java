@@ -28,14 +28,16 @@ import org.drools.core.common.TupleSetsImpl;
 import org.drools.core.reteoo.LeftTupleSink;
 import org.drools.core.reteoo.PathMemory;
 import org.drools.core.reteoo.SegmentMemory;
-import org.drools.core.reteoo.SequenceNode;
 import org.drools.core.reteoo.SequenceNode.SequenceNodeMemory;
 import org.drools.base.reteoo.SignalAdapter;
 import org.drools.core.reteoo.TupleFactory;
 import org.drools.core.reteoo.TupleImpl;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
+import org.drools.base.reteoo.sequencing.signalprocessors.ConditionalSignalCounter;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
 import org.drools.base.util.CircularArrayList;
+
+import java.util.Arrays;
 
 
 public class SequencerMemoryImpl implements SequencerMemory {
@@ -52,16 +54,31 @@ public class SequencerMemoryImpl implements SequencerMemory {
 
     private SequenceNodeMemory nodeMemory;
 
-    private SequenceMemory childSequenceMemory;
+    private final SequenceMemory[] stack;
+
+    private int depth;
+
+    private final int nodeMemoryGeneration;
 
     public SequencerMemoryImpl(Sequencer sequencer, TupleImpl lt, LeftTupleSink sink, SequenceNodeMemory nodeMemory) {
         this.sequencer        = sequencer;
         this.lt               = lt;
-        int filterCount = sequencer.getSequence().getFilters().length;
-        this.events           = new CircularArrayList<>(Object.class, Math.max(filterCount, 4));
+        // CircularArrayList indexes with a mask: an output slot at or beyond its capacity would alias a filter's slot.
+        int slots = Math.max(sequencer.getSequence().getFilters().length, 4);
+        for (Sequence sequence : sequencer.getSequences()) {
+            slots = Math.max(slots, sequence.getOutputSlot() + 1);
+        }
+        this.events           = new CircularArrayList<>(Object.class, slots);
         this.sink             = sink;
         this.sequenceMemories = new SequenceMemory[sequencer.getSequences().length];
+        this.stack            = new SequenceMemory[sequencer.getSequences().length];
         this.nodeMemory = nodeMemory;
+        this.nodeMemoryGeneration = nodeMemory.getGeneration();
+    }
+
+    @Override
+    public boolean isValid() {
+        return nodeMemoryGeneration == nodeMemory.getGeneration();
     }
 
     @Override
@@ -80,13 +97,41 @@ public class SequencerMemoryImpl implements SequencerMemory {
     }
 
     @Override
-    public SequenceMemory getChildSequenceMemory() {
-        return childSequenceMemory;
+    public void pushSequence(SequenceMemory sequenceMemory) {
+        stack[depth++] = sequenceMemory;
     }
 
     @Override
-    public void setChildSequenceMemory(SequenceMemory childSequenceMemory) {
-        this.childSequenceMemory = childSequenceMemory;
+    public SequenceMemory popSequence() {
+        SequenceMemory sequenceMemory = stack[--depth];
+        stack[depth] = null;
+        return sequenceMemory;
+    }
+
+    @Override
+    public SequenceMemory getCurrentSequence() {
+        return depth == 0 ? null : stack[depth - 1];
+    }
+
+    @Override
+    public int getStackDepth() {
+        return depth;
+    }
+
+    @Override
+    public void clearStack() {
+        Arrays.fill(stack, 0, depth, null);
+        depth = 0;
+    }
+
+    @Override
+    public SequenceMemory getParentSequence(SequenceMemory child) {
+        for (int i = depth - 1; i > 0; i--) {
+            if (stack[i] == child) {
+                return stack[i - 1];
+            }
+        }
+        return null;
     }
 
     public SequenceMemory getOrCreateSequenceMemory(Sequence sequence, CircularArrayList<Object> newData) {
@@ -94,17 +139,25 @@ public class SequencerMemoryImpl implements SequencerMemory {
         if (sequenceMemory == null) {
 
             int signalAdapters = 0;
+            int counters = 0;
 
             for (LogicGate gate : sequence.getGates()) {
                 signalAdapters = signalAdapters + gate.getSignalAdapterIndexes().length;
+                for (ConditionalSignalCounter counter : gate.getInputCounters()) {
+                    if (counter != null) {
+                        counters++;
+                    }
+                }
+                if (gate.getOutput() instanceof ConditionalSignalCounter) {
+                    counters++;
+                }
             }
 
             long[] gateMemory    = new long[sequence.getGates().length];
-            long[] counterMemory = new long[0];
 
             sequenceMemory  = new SequenceMemory(this, sequence, newData,
-                                                  new SignalAdapter[signalAdapters], new SignalAdapter[signalAdapters],
-                                                  gateMemory, counterMemory);
+                                                  new SignalAdapter[signalAdapters], gateMemory,
+                                                  counters == 0 ? null : new long[counters]);
 
             sequenceMemories[sequence.getSequenceIndex()] = sequenceMemory;
         }
@@ -146,7 +199,7 @@ public class SequencerMemoryImpl implements SequencerMemory {
     }
 
     @Override
-    public void removeActiveFilter(DynamicFilter filter) {
-        nodeMemory.removeActiveFilter(filter);
+    public long getRegistrationStamp() {
+        return nodeMemory.nextRegistrationStamp();
     }
 }

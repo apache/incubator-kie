@@ -19,15 +19,22 @@
 package org.drools.base.reteoo.sequencing;
 
 import org.drools.base.base.ValueResolver;
-import org.drools.base.reteoo.DynamicFilter;
+import org.drools.base.reteoo.sequencing.signalprocessors.ConditionalSignalCounter;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
+import org.drools.base.reteoo.sequencing.signalprocessors.SignalProcessor;
 import org.drools.base.reteoo.sequencing.steps.LogicCircuitStep;
+import org.drools.base.reteoo.sequencing.steps.SequenceStep;
 import org.drools.base.reteoo.sequencing.steps.Step;
 import org.drools.base.reteoo.sequencing.steps.Step.StepFactory;
 import org.drools.base.rule.Declaration;
 import org.drools.base.rule.Pattern;
 import org.drools.base.rule.RuleConditionElement;
 import org.drools.base.reteoo.SignalAdapter;
+import org.drools.base.time.Job;
+import org.drools.base.time.JobContext;
+import org.drools.base.time.JobHandle;
+import org.drools.base.time.Trigger;
+import org.drools.base.time.impl.Timer;
 import org.drools.base.util.CircularArrayList;
 import org.kie.api.runtime.rule.FactHandle;
 
@@ -38,6 +45,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 public class Sequence implements RuleConditionElement {
     private final int sequenceIndex;
@@ -48,17 +57,54 @@ public class Sequence implements RuleConditionElement {
 
     private LogicGate[] gates;
 
+    private int[] ownedSlots;
+
     private SequenceController controller;
 
+    private final Consumer<SequenceMemory> onStart;
+
+    private final Consumer<SequenceMemory> onEnd;
+
+    private final boolean recordsEvents;
+
+    private final int outputSlot;
+
     public Sequence(int sequenceIndex, StepFactory... stepFactories) {
+        this(sequenceIndex, null, null, false, -1, stepFactories);
+    }
+
+    public Sequence(int sequenceIndex, Consumer<SequenceMemory> onStart, Consumer<SequenceMemory> onEnd, StepFactory... stepFactories) {
+        this(sequenceIndex, onStart, onEnd, false, -1, stepFactories);
+    }
+
+    public Sequence(int sequenceIndex, Consumer<SequenceMemory> onStart, Consumer<SequenceMemory> onEnd,
+                    boolean recordsEvents, int outputSlot, StepFactory... stepFactories) {
+        if (stepFactories.length == 0) {
+            throw new IllegalArgumentException("Sequence " + sequenceIndex + " has no steps");
+        }
         this.steps = new Step[stepFactories.length];
         this.sequenceIndex = sequenceIndex;
         this.controller = DefaultController.getInstance();
+        this.onStart = onStart;
+        this.onEnd = onEnd;
+        this.recordsEvents = recordsEvents;
+        this.outputSlot = outputSlot;
 
         for ( int i = 0; i < steps.length; i++ ) {
-            steps[i] = stepFactories[i].createStep(this);
+            steps[i] = stepFactories[i].createStep();
         }
         populateLogicGates();
+    }
+
+    private Sequence(int sequenceIndex, Step[] steps, Consumer<SequenceMemory> onStart, Consumer<SequenceMemory> onEnd,
+                     boolean recordsEvents, int outputSlot) {
+        this.sequenceIndex = sequenceIndex;
+        this.steps = steps;
+        this.controller = DefaultController.getInstance();
+        this.onStart = onStart;
+        this.onEnd = onEnd;
+        this.recordsEvents = recordsEvents;
+        this.outputSlot = outputSlot;
     }
 
     public Pattern[] getFilters() {
@@ -80,6 +126,37 @@ public class Sequence implements RuleConditionElement {
             }
         }
         gates = list.toArray(new LogicGate[0]);
+
+        int size = 0;
+        for (int i = 0; i < gates.length; i++) {
+            size += gates[i].getFilterIndexes().length;
+        }
+        for (int i = 0; i < steps.length; i++) {
+            if (steps[i] instanceof SequenceStep) {
+                Sequence child = ((SequenceStep) steps[i]).getChildSequence();
+                size += child.ownedSlots.length + (child.outputSlot >= 0 ? 1 : 0);
+            }
+        }
+        int[] slots = new int[size];
+        int next = 0;
+        for (int i = 0; i < gates.length; i++) {
+            int[] filterIndexes = gates[i].getFilterIndexes();
+            System.arraycopy(filterIndexes, 0, slots, next, filterIndexes.length);
+            next += filterIndexes.length;
+        }
+        // A child's slots are the parent's too: a restart of the parent must not leave the facts its child matched.
+        for (int i = 0; i < steps.length; i++) {
+            if (steps[i] instanceof SequenceStep) {
+                Sequence child = ((SequenceStep) steps[i]).getChildSequence();
+                System.arraycopy(child.ownedSlots, 0, slots, next, child.ownedSlots.length);
+                next += child.ownedSlots.length;
+                // The child's result outlives its passes: only the parent's clear, when the parent starts again, empties it.
+                if (child.outputSlot >= 0) {
+                    slots[next++] = child.outputSlot;
+                }
+            }
+        }
+        ownedSlots = slots;
     }
 
     public int getSequenceIndex() {
@@ -92,6 +169,18 @@ public class Sequence implements RuleConditionElement {
 
     public LogicGate[] getGates() {
         return gates;
+    }
+
+    public int[] getOwnedSlots() {
+        return ownedSlots;
+    }
+
+    public boolean isRecordsEvents() {
+        return recordsEvents;
+    }
+
+    public int getOutputSlot() {
+        return outputSlot;
     }
 
     @Override
@@ -111,9 +200,9 @@ public class Sequence implements RuleConditionElement {
 
     @Override
     public RuleConditionElement clone() {
-        Sequence clone = new Sequence(sequenceIndex);
-        clone.steps      = this.steps;
+        Sequence clone = new Sequence(sequenceIndex, this.steps, this.onStart, this.onEnd, this.recordsEvents, this.outputSlot);
         clone.gates      = this.gates;
+        clone.ownedSlots = this.ownedSlots;
         clone.filters    = this.filters;
         clone.controller = this.controller;
         return clone;
@@ -139,63 +228,138 @@ public class Sequence implements RuleConditionElement {
         throw new UnsupportedOperationException("Sequence does not support serialization");
     }
 
+    public void setController(SequenceController controller) {
+        this.controller = controller;
+    }
+
     public void start(SequenceMemory memory, ValueResolver valueResolver) {
+        memory.setCount(0);
+        // A start after a left-tuple update reuses the memory: facts matched by the abandoned run must not survive.
+        memory.clearData();
+        if (onStart != null) {
+            int stepEpoch = memory.getStepEpoch();
+            int runEpoch = memory.getRunEpoch();
+            onStart.accept(memory);
+            if (memory.getStepEpoch() != stepEpoch || memory.getRunEpoch() != runEpoch) {
+                return;
+            }
+        }
         controller.start(memory, valueResolver);
     }
 
     public void next(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
-         controller.next(sequenceMemory, valueResolver);
+        controller.next(sequenceMemory, valueResolver);
+    }
+
+    static void complete(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
+        sequenceMemory.cancelDeadline(valueResolver);
+        sequenceMemory.clearHistory();
+        SequencerMemory sequencerMemory = sequenceMemory.getSequencerMemory();
+        if (sequencerMemory.getStackDepth() > 1) {
+            // Pop before the parent's next: it deactivates the parent's SequenceStep, which tests whether the child is still on the stack.
+            sequencerMemory.popSequence();
+            SequenceMemory parent = sequencerMemory.getCurrentSequence();
+            parent.getSequence().next(parent, valueResolver);
+        } else {
+            sequencerMemory.match(valueResolver);
+        }
+    }
+
+    public void abort(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
+        sequenceMemory.cancelDeadline(valueResolver);
+        sequenceMemory.clearHistory();
+        int step = sequenceMemory.getStep();
+        if (step < steps.length) {
+            steps[step].deactivate(sequenceMemory, valueResolver);
+            sequenceMemory.setStep(steps.length);
+        }
+    }
+
+    public void fail(SequenceMemory sequenceMemory, FailureCause cause, SignalProcessor source, ValueResolver valueResolver) {
+        int step = sequenceMemory.getStep();
+        if (step == steps.length) {
+            step--;
+        }
+        steps[step].onFail(cause, source, sequenceMemory, valueResolver);
     }
 
     public void restart(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
         controller.restart(sequenceMemory, valueResolver);
     }
 
+    public enum FailureCause { DEADLINE, STEP_TIMEOUT, DELAY, COUNTER }
+
     public interface SequenceController {
-        default void start(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
-            sequenceMemory.setStep(0);
-            sequenceMemory.sequence.steps[0].activate(sequenceMemory, valueResolver);
-        }
+        void start(SequenceMemory memory, ValueResolver valueResolver);
 
-        default void restart(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
-            sequenceMemory.sequence.steps[sequenceMemory.getStep()].deactivate(sequenceMemory, valueResolver);
-            sequenceMemory.clearData();
-            start(sequenceMemory, valueResolver);
-        }
-
-        default void next(SequenceMemory memory, ValueResolver valueResolver) {
-
-        }
+        void next(SequenceMemory memory, ValueResolver valueResolver);
 
         void end(SequenceMemory memory, ValueResolver valueResolver);
+
+        void restart(SequenceMemory memory, ValueResolver valueResolver);
     }
 
     public static class DefaultController implements SequenceController {
         private static final DefaultController INSTANCE = new DefaultController();
 
-        private DefaultController() {}
+        protected DefaultController() {}
 
         public static DefaultController getInstance() {
             return INSTANCE;
         }
 
-        public void next(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
+        @Override
+        public void start(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
+            sequenceMemory.setStep(0);
+            sequenceMemory.getSequence().steps[0].activate(sequenceMemory, valueResolver);
+        }
+
+        @Override
+        public final void next(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
             Sequence sequence = sequenceMemory.getSequence();
-            int step = sequenceMemory.getStep();
-
-            sequence.steps[step].deactivate(sequenceMemory, valueResolver);
-            step = sequenceMemory.incrementStep();
-
-            if (step < sequenceMemory.getSequence().getSteps().length) {
+            sequence.steps[sequenceMemory.getStep()].deactivate(sequenceMemory, valueResolver);
+            int step = sequenceMemory.incrementStep();
+            if (step < sequence.steps.length) {
                 sequence.steps[step].activate(sequenceMemory, valueResolver);
-            } else {
-                end(sequenceMemory, valueResolver);
+                return;
             }
+            if (sequence.onEnd != null) {
+                int stepEpoch = sequenceMemory.getStepEpoch();
+                int runEpoch = sequenceMemory.getRunEpoch();
+                sequence.onEnd.accept(sequenceMemory);
+                if (sequenceMemory.getStepEpoch() != stepEpoch || sequenceMemory.getRunEpoch() != runEpoch) {
+                    return;
+                }
+            }
+            end(sequenceMemory, valueResolver);
         }
 
         @Override
         public void end(SequenceMemory sequenceMemory, ValueResolver valueResolver)  {
-            sequenceMemory.getSequencerMemory().match(valueResolver);
+            Sequence.complete(sequenceMemory, valueResolver);
+        }
+
+        @Override
+        public void restart(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
+            Sequence sequence = sequenceMemory.getSequence();
+            int step = sequenceMemory.getStep();
+            if (step < sequence.steps.length) {
+                sequence.steps[step].deactivate(sequenceMemory, valueResolver);
+            }
+            sequenceMemory.setCount(0);
+            sequenceMemory.clearData();
+            if (sequence.outputSlot >= 0) {
+                sequenceMemory.setOutput(null);
+            }
+            if (sequence.onStart != null) {
+                int stepEpoch = sequenceMemory.getStepEpoch();
+                int runEpoch = sequenceMemory.getRunEpoch();
+                sequence.onStart.accept(sequenceMemory);
+                if (sequenceMemory.getStepEpoch() != stepEpoch || sequenceMemory.getRunEpoch() != runEpoch) {
+                    return;
+                }
+            }
+            start(sequenceMemory, valueResolver);
         }
 
         @Override
@@ -204,33 +368,82 @@ public class Sequence implements RuleConditionElement {
         }
     }
 
+    public static class LoopController extends DefaultController {
+        private final Predicate<SequenceMemory> predicate;
+
+        public LoopController(Predicate<SequenceMemory> predicate) {
+            this.predicate = predicate;
+        }
+
+        @Override
+        public void end(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
+            int stepEpoch = sequenceMemory.getStepEpoch();
+            int runEpoch = sequenceMemory.getRunEpoch();
+            // Tested before the increment, as in the original: the predicate sees the passes ended before this one.
+            boolean again = predicate.test(sequenceMemory);
+            // The predicate is caller code: by moving the clock or inserting it can have stopped this sequence (Plan 3.1).
+            if (sequenceMemory.getStepEpoch() != stepEpoch || sequenceMemory.getRunEpoch() != runEpoch) {
+                return;
+            }
+            sequenceMemory.setCount(sequenceMemory.getCount() + 1);
+            if (again) {
+                // Not restart(): the last step is already deactivated and the step reads steps.length.
+                sequenceMemory.clearData();
+                start(sequenceMemory, valueResolver);
+            } else {
+                Sequence.complete(sequenceMemory, valueResolver);
+            }
+        }
+
+        @Override
+        public String toString() {
+            return "LoopController{}";
+        }
+    }
+
     public static class SequenceMemory {
         private final Sequence sequence;
 
         private int step;
 
+        // Changes whenever the step changes: a per-step timer action scheduled under an older value is stale.
+        private int stepEpoch;
+
+        // Changes whenever the whole-sequence deadline is armed or cancelled: a deadline action scheduled under an older value is stale.
+        private int runEpoch;
+
+        private int count;
+
         private final SequencerMemory sequencerMemory;
 
         private final SignalAdapter[] signalAdapters;
 
-        private final SignalAdapter[] activeSignalAdapters;
-
         private final long[] gateMemory;
 
-        private final boolean[] gateMatched;
+        private long matchedMask;
+
+        private long counterMatchedMask;
+
+        private final long[] counterMemories;
 
         private CircularArrayList<Object> data;
 
+        private Object[] history;
+
+        private int historySize;
+
+        private JobHandle jobHandle;
+
+        private JobHandle[] jobHandles;
+
         public SequenceMemory(SequencerMemory sequencerMemory, Sequence sequence, CircularArrayList<Object> data,
-                              SignalAdapter[] signalAdapters, SignalAdapter[] activeSignalAdapters,
-                              long[] gateMemory, long[] counterMemories) {
+                              SignalAdapter[] signalAdapters, long[] gateMemory, long[] counterMemories) {
             this.sequencerMemory      = sequencerMemory;
             this.data                 = data;
             this.sequence             = sequence;
             this.signalAdapters       = signalAdapters;
-            this.activeSignalAdapters = activeSignalAdapters;
             this.gateMemory           = gateMemory;
-            this.gateMatched          = new boolean[gateMemory.length + counterMemories.length];
+            this.counterMemories      = counterMemories;
         }
 
         public Sequence getSequence() {
@@ -241,27 +454,52 @@ public class Sequence implements RuleConditionElement {
             return sequencerMemory;
         }
 
-        public boolean isLogicGateMatched(int index) {
-            return gateMatched[index];
+        public boolean isLogicGateMatched(LogicGate gate) {
+            return (matchedMask & gate.getMatchedBit()) != 0;
         }
 
-        public void setLogicGateMatched(int index, boolean matched) {
-            gateMatched[index] = matched;
+        public void setLogicGateMatched(LogicGate gate, boolean matched) {
+            if (matched) {
+                matchedMask |= gate.getMatchedBit();
+            } else {
+                matchedMask &= ~gate.getMatchedBit();
+            }
         }
 
         public SignalAdapter[] getSignalAdapters() {
             return signalAdapters;
         }
 
-        public SignalAdapter[] getActiveSignalAdapters() {
-            return activeSignalAdapters;
-        }
-
         public long[] getLogicGateMemory() {
             return gateMemory;
         }
 
+        public long[] getCounterMemories() {
+            return counterMemories;
+        }
+
+        public boolean isCounterMatched(ConditionalSignalCounter counter) {
+            return (counterMatchedMask & counter.getMatchedBit()) != 0;
+        }
+
+        public void setCounterMatched(ConditionalSignalCounter counter, boolean matched) {
+            if (matched) {
+                counterMatchedMask |= counter.getMatchedBit();
+            } else {
+                counterMatchedMask &= ~counter.getMatchedBit();
+            }
+        }
+
+        public void resetCounterMemory(ConditionalSignalCounter counter) {
+            counterMemories[counter.getCounterIndex()] = 0;
+            counterMatchedMask &= ~counter.getMatchedBit();
+        }
+
+        // A matched bit is a gate's position in its step, so the next step's gates reuse the bits.
         public int incrementStep() {
+            stepEpoch++;
+            matchedMask = 0;
+            counterMatchedMask = 0;
             return ++step;
         }
 
@@ -270,7 +508,38 @@ public class Sequence implements RuleConditionElement {
         }
 
         public void setStep(int step) {
+            stepEpoch++;
+            matchedMask = 0;
+            counterMatchedMask = 0;
             this.step = step;
+        }
+
+        public int getStepEpoch() {
+            return stepEpoch;
+        }
+
+        public int getRunEpoch() {
+            return runEpoch;
+        }
+
+        public int getCount() {
+            return count;
+        }
+
+        public void setCount(int count) {
+            this.count = count;
+        }
+
+        /**
+         * Cancels the whole-sequence deadline, if one is scheduled. Also invalidates a deadline action that
+         * the timer has already queued for the session but that has not run yet.
+         */
+        public void cancelDeadline(ValueResolver valueResolver) {
+            runEpoch++;
+            if (jobHandle != null) {
+                valueResolver.getTimerService().removeJob(jobHandle);
+                jobHandle = null;
+            }
         }
 
         public void setData(int filterIndex, FactHandle handle) {
@@ -278,48 +547,121 @@ public class Sequence implements RuleConditionElement {
         }
 
         public void clearData() {
-            data.clearSlots();
+            int[] owned = sequence.ownedSlots;
+            for (int i = 0; i < owned.length; i++) {
+                data.set(owned[i], null);
+            }
+            clearHistory();
         }
 
-        public SignalAdapter activateSignalAdapter(int filterIndex, LogicGate gate, int signalAdapterIndex, int signalBitIndex) {
-            if (activeSignalAdapters[signalAdapterIndex] != null) {
-                throw new RuntimeException("Defensive coding, this should not be re-entrant");
-            }
+        public Object[] getHistory() {
+            return history;
+        }
 
+        public int getHistorySize() {
+            return historySize;
+        }
+
+        public final void record(Object event) {
+            if (history == null) {
+                history = new Object[8];
+            } else if (historySize == history.length) {
+                history = Arrays.copyOf(history, historySize << 1);
+            }
+            history[historySize++] = event;
+        }
+
+        public final void clearHistory() {
+            if (historySize != 0) {
+                for (int i = 0; i < historySize; i++) {
+                    history[i] = null;
+                }
+                historySize = 0;
+            }
+        }
+
+        public Object getOutput() {
+            int slot = sequence.outputSlot;
+            if (slot < 0) {
+                throw new IllegalStateException("Sequence " + sequence.getSequenceIndex() + " has no output slot");
+            }
+            return data.getOrNull(slot);
+        }
+
+        public void setOutput(Object output) {
+            int slot = sequence.outputSlot;
+            if (slot < 0) {
+                throw new IllegalStateException("Sequence " + sequence.getSequenceIndex() + " has no output slot");
+            }
+            data.put(slot, output);
+        }
+
+        public void activateSignalAdapter(int filterIndex, SignalProcessor output, int signalAdapterIndex, int signalBitIndex) {
             SignalAdapter signalAdapter = signalAdapters[signalAdapterIndex];
 
             if (signalAdapter == null) {
-                signalAdapter = new SignalAdapter(gate, signalBitIndex, filterIndex, this);
+                signalAdapter = new SignalAdapter(output, signalBitIndex, filterIndex, this, sequencerMemory.getActiveDynamicFilter(filterIndex));
                 signalAdapters[signalAdapterIndex] = signalAdapter;
             }
 
-            activeSignalAdapters[signalAdapterIndex] = signalAdapter;
-
-            DynamicFilter filter = sequencerMemory.getActiveDynamicFilter(filterIndex);
-            filter.addSignalAdapter(signalAdapter);
-
-            return signalAdapter;
+            signalAdapter.activate(sequencerMemory.getRegistrationStamp());
         }
 
-        public void deactivateSignalAdapter(int filterIndex, int signalAdapterIndex) {
-            SignalAdapter signalAdapter = activeSignalAdapters[signalAdapterIndex];
+        public void deactivateSignalAdapter(int signalAdapterIndex) {
+            SignalAdapter signalAdapter = signalAdapters[signalAdapterIndex];
             if (signalAdapter == null) {
-                // Already deactivated — no-op to prevent a double-remove from the linked filter list.
                 return;
             }
-            activeSignalAdapters[signalAdapterIndex] = null;
+            signalAdapter.deactivate();
+        }
 
-            DynamicFilter filter = sequencerMemory.getActiveDynamicFilter(filterIndex);
-            filter.removeSignalAdapter(signalAdapter);
+        // This gate's bit only: resetPrior resets the inputs of a reverting parent whose own bit must survive (Plan 2.3).
+        public void resetLogicGateMemory(LogicGate gate) {
+            gateMemory[gate.getGateIndex()] = 0;
+            matchedMask &= ~gate.getMatchedBit();
+        }
 
-            if (filter.getSignalAdapters().isEmpty()) {
-                sequencerMemory.removeActiveFilter(filter);
+        // ---- whole-sequence timeout job handle ----
+
+        public JobHandle getJobHandle() {
+            return jobHandle;
+        }
+
+        public void setJobHandle(JobHandle jobHandle) {
+            this.jobHandle = jobHandle;
+        }
+
+        // ---- per-gate timeout job handles ----
+
+        public void setJobHandle(int gateIndex, JobHandle handle) {
+            if (jobHandles == null) {
+                jobHandles = new JobHandle[gateMemory.length];
+            }
+            jobHandles[gateIndex] = handle;
+        }
+
+        public void cancelJobHandle(int gateIndex, ValueResolver valueResolver) {
+            if (jobHandles != null) {
+                JobHandle handle = jobHandles[gateIndex];
+                if (handle != null) {
+                    valueResolver.getTimerService().removeJob(handle);
+                    jobHandles[gateIndex] = null;
+                }
             }
         }
 
-        public void resetLogicGateMemory(int gateIndex, ValueResolver valueResolver) {
-            gateMemory[gateIndex]     = 0;
-            gateMatched[gateIndex]    = false;
+        public void clearJobHandle(int gateIndex) {
+            if (jobHandles != null) {
+                jobHandles[gateIndex] = null;
+            }
+        }
+
+        public boolean hasJobHandle(int gateIndex) {
+            return jobHandles != null && jobHandles[gateIndex] != null;
+        }
+
+        public JobHandle getJobHandle(int gateIndex) {
+            return jobHandles == null ? null : jobHandles[gateIndex];
         }
 
         @Override
@@ -328,6 +670,174 @@ public class Sequence implements RuleConditionElement {
                    "sequence=" + sequence.getSequenceIndex() +
                    ", step=" + step +
                    '}';
+        }
+    }
+
+    public static class TimeoutController extends DefaultController {
+        private final Timer timer;
+
+        public TimeoutController(Timer timer) {
+            this.timer = timer;
+        }
+
+        void arm(SequenceMemory memory, ValueResolver valueResolver) {
+            // First: a superseded deadline must not fail the new run, and the cancel advances runEpoch, which the new job context captures.
+            memory.cancelDeadline(valueResolver);
+            Trigger trigger = timer.createTrigger(valueResolver.getTimerService().getCurrentTime(), null, null);
+            SequenceTimerJobContext ctx = new SequenceTimerJobContext(valueResolver, memory);
+            JobHandle jobHandle = valueResolver.getTimerService().scheduleJob(SequenceJob.getInstance(), ctx, trigger);
+            memory.setJobHandle(jobHandle);
+        }
+
+        @Override
+        public void start(SequenceMemory memory, ValueResolver valueResolver) {
+            // Activate after arming: step 0 can complete the sequence at once, and complete() must find the deadline to cancel.
+            arm(memory, valueResolver);
+            super.start(memory, valueResolver);
+        }
+
+        @Override
+        public String toString() {
+            return "TimeoutController{timer=" + timer + '}';
+        }
+    }
+
+    public static class CompositeController implements SequenceController {
+        private final DefaultController primary;
+
+        private final TimeoutController[] modifiers;
+
+        public CompositeController(DefaultController primary, TimeoutController[] modifiers) {
+            // A sequence memory has one deadline handle and arm() cancels it first: a second arm would drop a deadline silently.
+            if (modifiers.length != 1) {
+                throw new IllegalArgumentException("CompositeController takes exactly one TimeoutController modifier, got " + modifiers.length);
+            }
+            if (primary instanceof TimeoutController) {
+                throw new IllegalArgumentException("CompositeController primary must not be a TimeoutController: " + primary);
+            }
+            this.primary   = primary;
+            this.modifiers = modifiers;
+        }
+
+        @Override
+        public void start(SequenceMemory memory, ValueResolver valueResolver) {
+            // Arm before the primary activates step 0: activation can complete the sequence at once.
+            for (int i = 0; i < modifiers.length; i++) {
+                modifiers[i].arm(memory, valueResolver);
+            }
+            primary.start(memory, valueResolver);
+        }
+
+        @Override
+        public void next(SequenceMemory memory, ValueResolver valueResolver) {
+            primary.next(memory, valueResolver);
+        }
+
+        @Override
+        public void end(SequenceMemory memory, ValueResolver valueResolver) {
+            primary.end(memory, valueResolver);
+        }
+
+        @Override
+        public void restart(SequenceMemory memory, ValueResolver valueResolver) {
+            // A veto discards the attempt, and the deadline belongs to the attempt: arm a full one again.
+            for (int i = 0; i < modifiers.length; i++) {
+                modifiers[i].arm(memory, valueResolver);
+            }
+            primary.restart(memory, valueResolver);
+        }
+
+        @Override
+        public String toString() {
+            return "CompositeController{primary=" + primary + ", modifiers=" + Arrays.toString(modifiers) + '}';
+        }
+    }
+
+    /**
+     * The timer-service job that fires when the whole-sequence deadline expires.
+     */
+    public static class SequenceJob implements Job {
+        private static final SequenceJob INSTANCE = new SequenceJob();
+
+        public static SequenceJob getInstance() {
+            return INSTANCE;
+        }
+
+        @Override
+        public void execute(JobContext ctx) {
+            SequenceTimerJobContext timerJobCtx = (SequenceTimerJobContext) ctx;
+            ValueResolver valueResolver = timerJobCtx.getValueResolver();
+            valueResolver.addTimerAction(new SequenceTimerAction(timerJobCtx));
+        }
+    }
+
+    /**
+     * Context passed to the {@link SequenceJob} when a whole-sequence deadline is scheduled.
+     */
+    public static class SequenceTimerJobContext implements JobContext {
+        private static final long serialVersionUID = 1L;
+
+        private       JobHandle     jobHandle;
+        private final ValueResolver valueResolver;
+        private final SequenceMemory sequenceMemory;
+        private final int           runEpoch;
+
+        public SequenceTimerJobContext(ValueResolver valueResolver, SequenceMemory sequenceMemory) {
+            this.valueResolver  = valueResolver;
+            this.sequenceMemory = sequenceMemory;
+            this.runEpoch       = sequenceMemory.getRunEpoch();
+        }
+
+        public int getRunEpoch() {
+            return runEpoch;
+        }
+
+        @Override
+        public JobHandle getJobHandle() {
+            return jobHandle;
+        }
+
+        @Override
+        public ValueResolver getValueResolver() {
+            return valueResolver;
+        }
+
+        @Override
+        public void setJobHandle(JobHandle jobHandle) {
+            this.jobHandle = jobHandle;
+        }
+
+        public SequenceMemory getSequenceMemory() {
+            return sequenceMemory;
+        }
+    }
+
+    /**
+     * Action executed on the session thread when a whole-sequence deadline fires.
+     */
+    public static class SequenceTimerAction implements ValueResolver.TimerAction {
+
+        private final SequenceTimerJobContext jobCtx;
+
+        public SequenceTimerAction(SequenceTimerJobContext jobCtx) {
+            this.jobCtx = jobCtx;
+        }
+
+        @Override
+        public void execute(ValueResolver valueResolver) {
+            SequenceMemory sequenceMemory = jobCtx.getSequenceMemory();
+
+            // The timer queued this action before the deadline was cancelled or re-armed, or before the session
+            // was reset: it belongs to an earlier run and must not touch this one.
+            if (jobCtx.getRunEpoch() != sequenceMemory.getRunEpoch() || !sequenceMemory.getSequencerMemory().isValid()) {
+                return;
+            }
+
+            // Clear the handle first — the job is firing, not being cancelled.
+            sequenceMemory.setJobHandle(null);
+
+            // No test of the step: at the end of a pass it reads steps.length before the sequence has completed (Plan 3.1).
+            sequenceMemory.getSequence().fail(sequenceMemory, FailureCause.DEADLINE, null, valueResolver);
         }
     }
 

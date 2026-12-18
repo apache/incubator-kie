@@ -20,6 +20,8 @@ package org.drools.base.reteoo.sequencing;
 
 import org.drools.base.base.ValueResolver;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
+import org.drools.base.reteoo.sequencing.steps.SequenceStep;
+import org.drools.base.reteoo.sequencing.steps.Step;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -31,12 +33,38 @@ public class Sequencer {
     private final Sequence[] sequences;
 
     public Sequencer(Sequence sequence) {
+        if (sequence.getOutputSlot() >= 0) {
+            throw new IllegalArgumentException("The root sequence cannot have an output slot; got " + sequence.getOutputSlot());
+        }
         this.sequence = sequence;
         this.sequences = populateSequences(sequence, new ArrayList<>()).stream().toArray(Sequence[]::new);
+        for (int i = 0; i < sequences.length; i++) {
+            for (int j = 0; j < i; j++) {
+                if (sequences[j] == sequences[i]) {
+                    throw new IllegalArgumentException("Sequence " + sequences[i].getSequenceIndex() + " appears more than once in the sequence tree");
+                }
+            }
+        }
+        boolean[] seen = new boolean[sequences.length];
+        for (Sequence s : sequences) {
+            int k = s.getSequenceIndex();
+            if (k < 0 || k >= seen.length || seen[k]) {
+                throw new IllegalArgumentException("Sequence indexes of a node must be 0.." + (seen.length - 1) + ", each once; got " + k);
+            }
+            seen[k] = true;
+        }
+        if (sequences[0].getSequenceIndex() != 0) {
+            throw new IllegalArgumentException("The root sequence must have index 0; got " + sequences[0].getSequenceIndex());
+        }
     }
 
     public static List<Sequence> populateSequences(Sequence sequence, List<Sequence> list) {
         list.add(sequence);
+        for (Step step : sequence.getSteps()) {
+            if (step instanceof SequenceStep) {
+                populateSequences(((SequenceStep) step).getChildSequence(), list);
+            }
+        }
         return list;
     }
 
@@ -44,22 +72,18 @@ public class Sequencer {
         return sequences;
     }
 
-    public void start(SequencerMemory memory, ValueResolver valueResolver) {
-        SequenceMemory sequenceMemory = memory.getOrCreateSequenceMemory(sequence, memory.getData());
-        memory.setChildSequenceMemory(sequenceMemory);
-        sequence.start(sequenceMemory, valueResolver);
+    public void start(SequencerMemory sequencerMemory, ValueResolver valueResolver) {
+        SequenceMemory root = sequencerMemory.getOrCreateSequenceMemory(sequence, sequencerMemory.getData());
+        sequencerMemory.pushSequence(root);
+        sequence.start(root, valueResolver);
     }
 
-    public void stop(SequenceMemory memory, ValueResolver valueResolver) {
-        if (memory != null) {
-            Sequence sequence = memory.getSequence();
-            int step = memory.getStep();
-            if (step < sequence.getSteps().length) {
-                sequence.getSteps()[step].deactivate(memory, valueResolver);
-            }
-            // Mark terminal so a subsequent stop() (e.g. retract after completion) is a no-op.
-            memory.setStep(sequence.getSteps().length);
+    public void stop(SequencerMemory sequencerMemory, ValueResolver valueResolver) {
+        SequenceMemory root = sequencerMemory.getSequenceMemory(sequence);
+        if (root != null) {
+            sequence.abort(root, valueResolver);
         }
+        sequencerMemory.clearStack();
     }
 
     public Sequence getSequence() {

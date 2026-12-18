@@ -18,80 +18,171 @@
  */
 package org.drools.base.reteoo;
 
+import java.util.Arrays;
+
 import org.drools.base.base.ValueResolver;
 import org.drools.base.rule.ContextEntry;
 import org.drools.base.rule.constraint.AlphaNodeFieldConstraint;
 import org.drools.base.rule.constraint.BetaConstraint;
-import org.drools.base.util.AbstractLinkedListNode;
-import org.drools.base.util.LinkedList;
 import org.kie.api.runtime.rule.FactHandle;
 
-public class DynamicFilter extends AbstractLinkedListNode<DynamicFilter> {
+public class DynamicFilter {
     private AlphaNodeFieldConstraint  constraint;
-    private LinkedList<SignalAdapter> signalAdapters;
     private int                       adapterIndex;
-    private long                      deliveryEpoch;
+    private final long[]              activeMask;
+    private final long                activeBit;
 
-    public DynamicFilter(DynamicFilterProto proto) {
-        this.constraint    = proto.getConstraint();
-        this.adapterIndex  = proto.getAdapterIndex();
-        this.signalAdapters = new LinkedList<>();
+    private final boolean                      hasDeclarations;
+    private final BetaConstraint<ContextEntry> betaConstraint;
+    private final ContextEntry                 betaContextEntry;
+
+    // The node memory's count, per alpha adapter, of deliveries in progress, and its flag that a slot was freed
+    // and is to be closed when the last of them ends. Null for a filter that is not owned by a node memory.
+    private final int[]               delivering;
+    private final boolean[]           pendingRemoval;
+
+    private SignalAdapter[]           adapters = new SignalAdapter[4];
+    private int                       size;
+    // isEmpty() reads this and not size, which counts the slots freed during a delivery.
+    private int                       registered;
+    private int                       lowestFreed = -1;
+
+    public DynamicFilter(DynamicFilterProto proto, long[] activeMask, long activeBit) {
+        this(proto, null, null, activeMask, activeBit);
     }
 
-    public int getAdapterIndex() {
-        return adapterIndex;
+    public DynamicFilter(DynamicFilterProto proto, int[] delivering, boolean[] pendingRemoval, long[] activeMask, long activeBit) {
+        this.constraint     = proto.getConstraint();
+        this.adapterIndex   = proto.getAdapterIndex();
+        this.delivering     = delivering;
+        this.pendingRemoval = pendingRemoval;
+        this.activeMask     = activeMask;
+        this.activeBit      = activeBit;
+        this.hasDeclarations = constraint.getRequiredDeclarations().length > 0;
+        if (!hasDeclarations) {
+            this.betaConstraint   = null;
+            this.betaContextEntry = null;
+        } else if (constraint instanceof BetaConstraint) {
+            this.betaConstraint   = (BetaConstraint<ContextEntry>) constraint;
+            this.betaContextEntry = betaConstraint.createContext();
+        } else {
+            throw new IllegalStateException("A constraint with required declarations is not a BetaConstraint: " + constraint.getClass());
+        }
     }
 
+    public long getActiveBit() {
+        return activeBit;
+    }
+
+    // Appended, so that it lies beyond the end of every walk in progress.
     public void addSignalAdapter(SignalAdapter signalAdapter) {
-        signalAdapter.setRegistrationEpoch(deliveryEpoch);
-        signalAdapters.add(signalAdapter);
+        if (registered == 0) {
+            activeMask[adapterIndex] |= activeBit;
+        }
+        if (size == adapters.length) {
+            adapters = Arrays.copyOf(adapters, size << 1);
+        }
+        signalAdapter.slot = size;
+        adapters[size++] = signalAdapter;
+        registered++;
     }
 
+    // While an event is being delivered to this filter's object type, a walk may hold positions: no adapter moves.
+    // The slot is freed, and closed by sweepRetired() when the last delivery in progress ends.
     public void removeSignalAdapter(SignalAdapter signalAdapter) {
-        signalAdapters.remove(signalAdapter);
+        registered--;
+        // On registered, not size, and during a delivery too: the filter is inactive at once although its freed
+        // slots are closed only when the delivery ends. Each walk of the mask drops it at its next re-read.
+        if (registered == 0) {
+            activeMask[adapterIndex] &= ~activeBit;
+        }
+        int slot = signalAdapter.slot;
+        if (delivering != null && delivering[adapterIndex] > 0) {
+            adapters[slot] = null;
+            if (lowestFreed < 0 || slot < lowestFreed) {
+                lowestFreed = slot;
+            }
+            pendingRemoval[adapterIndex] = true;
+            return;
+        }
+        SignalAdapter last = adapters[--size];
+        adapters[size] = null;
+        if (last != signalAdapter) {
+            adapters[slot] = last;
+            last.slot = slot;
+        }
     }
 
-    public LinkedList<SignalAdapter> getSignalAdapters() {
-        return signalAdapters;
+    public boolean isEmpty() {
+        return registered == 0;
     }
 
+    public void sweepRetired() {
+        if (lowestFreed < 0) {
+            return;
+        }
+        int i = lowestFreed;
+        lowestFreed = -1;
+        while (i < size) {
+            if (adapters[i] != null) {
+                i++;
+                continue;
+            }
+            SignalAdapter last = adapters[--size];
+            adapters[size] = null;
+            // When the last slot was itself freed, the same slot is tried again.
+            if (last != null) {
+                adapters[i] = last;
+                last.slot = i;
+                i++;
+            }
+        }
+    }
+
+    public int slotsInUse() {
+        return size;
+    }
+
+    public SignalAdapter adapterAt(int slot) {
+        return adapters[slot];
+    }
+
+    // deliveryMark is the number the node issued when the delivery of this event began. An adapter receives the
+    // event only if its stamp is below it: one registered since the delivery began, on this filter or on another,
+    // has a higher stamp. Receiving the event can remove any adapter of the filter or add one (the step advances;
+    // an event is inserted, or a timeout runs, from inside the delivery). While a delivery is in progress no
+    // adapter changes slot: a removed one leaves a null, and an added one lies at or beyond end. Every slot is
+    // visited, with no early exit, whatever the stamps of the slots before it. The array is read from the field on
+    // every pass, not held in a local: a registration inside the delivery can replace it, and a later removal
+    // frees the slot in the new one.
     public void assertObject(final FactHandle factHandle,
-                             final ValueResolver valueResolver) {
+                             final ValueResolver valueResolver,
+                             final long deliveryMark) {
 
-        final long startEpoch = ++this.deliveryEpoch;
-
-        if (constraint.getRequiredDeclarations().length == 0) {
+        if (!hasDeclarations) {
             if (constraint.isAllowed(factHandle, valueResolver)) {
-                for (SignalAdapter current = signalAdapters.getFirst(); current != null; ) {
-                    if (current.getRegistrationEpoch() - startEpoch >= 0) {
-                        break;
+                int end = size;
+                for (int i = 0; i < end; i++) {
+                    SignalAdapter adapter = adapters[i];
+                    if (adapter == null || adapter.getRegistrationStamp() >= deliveryMark) {
+                        continue;
                     }
-                    SignalAdapter next = current.getNext();
-                    current.receive(valueResolver, factHandle);
-                    current = next;
+                    adapter.receive(valueResolver, factHandle);
                 }
             }
         } else {
-            for (SignalAdapter current = signalAdapters.getFirst(); current != null; ) {
-                if (current.getRegistrationEpoch() - startEpoch >= 0) {
-                    break;
+            int end = size;
+            for (int i = 0; i < end; i++) {
+                SignalAdapter adapter = adapters[i];
+                if (adapter == null || adapter.getRegistrationStamp() >= deliveryMark) {
+                    continue;
                 }
-                SignalAdapter next = current.getNext();
-                if (test(factHandle, current.getAnchorTuple(), valueResolver)) {
-                    current.receive(valueResolver, factHandle);
+                if (betaConstraint.isAllowedLeft(betaContextEntry, adapter.getAnchorTuple(), factHandle, valueResolver)) {
+                    adapter.receive(valueResolver, factHandle);
                 }
-                current = next;
             }
+            // The filter outlives every left tuple: a context that was filled must not keep the last one reachable.
+            betaContextEntry.resetTuple();
         }
-    }
-
-    private boolean test(final FactHandle factHandle, final BaseTuple anchorTuple, final ValueResolver valueResolver) {
-        if (constraint instanceof BetaConstraint) {
-            BetaConstraint<ContextEntry> betaConstraint = (BetaConstraint<ContextEntry>) constraint;
-            ContextEntry ctx = betaConstraint.createContext();
-            ctx.updateFromTuple(valueResolver, anchorTuple);
-            return betaConstraint.isAllowedCachedLeft(ctx, factHandle);
-        }
-        throw new IllegalStateException("test() called with a non-beta constraint: " + constraint.getClass());
     }
 }
