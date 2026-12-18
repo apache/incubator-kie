@@ -92,7 +92,7 @@
     <version.black.ninia>4.2.0</version.black.ninia>
     <version.build.helper.maven.plugin>3.4.0</version.build.helper.maven.plugin>
     <version.ch.obermuhlner>2.0.1</version.ch.obermuhlner>
-    <version.ch.qos.logback>1.6.5</version.ch.qos.logback>
+    <version.ch.qos.logback>1.6.8</version.ch.qos.logback>
     <version.com.fasterxml.jackson>2.22.3</version.com.fasterxml.jackson>
     <version.com.fasterxml.jackson.annotations>2.22</version.com.fasterxml.jackson.annotations>
     <version.com.fasterxml.jackson.databind>2.22.3</version.com.fasterxml.jackson.databind>
@@ -117,8 +117,8 @@
     <version.com.google.protobuf>3.25.5</version.com.google.protobuf>
     <version.com.graphql-java>25.0</version.com.graphql-java>
     <version.com.graphql-java-extended-scalars>24.0</version.com.graphql-java-extended-scalars>
-    <version.com.h2>2.4.240</version.com.h2>
-    <version.com.h2database>2.4.240</version.com.h2database>
+    <version.com.h2>2.5.252</version.com.h2>
+    <version.com.h2database>2.5.252</version.com.h2database>
     <version.com.jayway.jsonpath>2.9.0</version.com.jayway.jsonpath>
     <!-- victools should align with Jackson if possible -->
     <version.com.miglayout>3.7.4</version.com.miglayout>
@@ -211,7 +211,7 @@
     <version.maven.plugin>3.15.1</version.maven.plugin>
     <version.maven.project>2.2.1</version.maven.project>
     <version.maven.resolver.api>1.9.27</version.maven.resolver.api>
-    <version.mongodb-driver-sync>5.14.0</version.mongodb-driver-sync>
+    <version.mongodb-driver-sync>5.15.0</version.mongodb-driver-sync>
     <version.nashorn>15.3</version.nashorn>
     <version.native2ascii-maven-plugin>1.0-beta-1</version.native2ascii-maven-plugin>
     <version.net.byte-buddy>1.17.6</version.net.byte-buddy>
@@ -254,7 +254,7 @@
     <version.org.asciidoctor.asciidoctorj-pdf>1.5.0</version.org.asciidoctor.asciidoctorj-pdf>
     <version.org.assertj>3.27.7</version.org.assertj>
     <version.org.awaitility>4.3.0</version.org.awaitility>
-    <version.org.bouncycastle.bc.jdk18on>1.86</version.org.bouncycastle.bc.jdk18on>
+    <version.org.bouncycastle.bc.jdk18on>1.87</version.org.bouncycastle.bc.jdk18on>
     <version.org.codehaus.plexus.plexus-utils>3.6.1</version.org.codehaus.plexus.plexus-utils>
     <version.org.eclipse.jdt>3.44.0</version.org.eclipse.jdt>
     <version.org.eclipse.jetty>12.0.36</version.org.eclipse.jetty>
@@ -293,7 +293,7 @@
     <!-- Version of JMH -->
     <version.org.openjdk.jmh>1.21</version.org.openjdk.jmh>
     <version.org.ow2.asm>9.11.1</version.org.ow2.asm>
-    <version.org.postgresql>42.7.14</version.org.postgresql>
+    <version.org.postgresql>42.7.15</version.org.postgresql>
     <version.org.reactivestreams>1.0.4</version.org.reactivestreams>
     <version.org.reflections>0.10.2</version.org.reflections>
     <version.org.rocksdb>7.10.2</version.org.rocksdb>
@@ -340,7 +340,7 @@
     <version.simple-jndi>0.11.4.1</version.simple-jndi>
     <version.sisu.inject>1.4.2</version.sisu.inject>
     <version.sonar-maven-plugin>3.6.0.1398</version.sonar-maven-plugin>
-    <version.tomcat.embed.core>11.0.26</version.tomcat.embed.core>
+    <version.tomcat.embed.core>11.0.29</version.tomcat.embed.core>
     <version.versions-maven-plugin>2.10.0</version.versions-maven-plugin>
     <version.wildfly-maven-plugin>1.2.0.Final</version.wildfly-maven-plugin>
     <version.xerces>2.12.2</version.xerces>
