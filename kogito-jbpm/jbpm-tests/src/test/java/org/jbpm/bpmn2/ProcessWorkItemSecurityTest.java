@@ -36,6 +36,7 @@ import org.kie.kogito.internal.process.workitem.WorkItemNotFoundException;
 import org.kie.kogito.process.Process;
 import org.kie.kogito.process.ProcessInstance;
 import org.kie.kogito.process.WorkItem;
+import org.kie.kogito.process.impl.AbstractProcessInstance;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -159,6 +160,27 @@ public class ProcessWorkItemSecurityTest extends JbpmBpmn2TestCase {
             instance.workItem("wrongWorkItemIdThatWillFail", SecurityPolicy.of("alice", Collections.emptyList()));
         }).isInstanceOf(WorkItemNotFoundException.class)
                 .hasMessage("Work item with id 'wrongWorkItemIdThatWillFail' was not found in process instance '" + instance.id() + "'");
+
+        instance.abort();
+
+        assertThat(instance.status()).isEqualTo(ProcessInstance.STATE_ABORTED);
+    }
+
+    @Test
+    public void testFailedReadReleasesLoadedProcessInstanceState() {
+        Process<MultipleUserTasksModel> process = MultipleUserTasksProcess.newProcess(application);
+
+        ProcessInstance<MultipleUserTasksModel> instance = process.createInstance(process.createModel());
+
+        instance.start();
+
+        assertThat(instance.status()).isEqualTo(ProcessInstance.STATE_ACTIVE);
+
+        assertThatThrownBy(() -> instance.workItem("wrongWorkItemIdThatWillFail", SecurityPolicy.of("alice", Collections.emptyList())))
+                .isInstanceOf(WorkItemNotFoundException.class);
+
+        // a failed read must not leave the process instance loaded and connected to the runtime
+        assertThat(((AbstractProcessInstance<?>) instance).internalGetProcessInstance()).isNull();
 
         instance.abort();
 
