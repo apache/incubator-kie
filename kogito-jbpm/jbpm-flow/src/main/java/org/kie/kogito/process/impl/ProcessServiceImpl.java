@@ -240,12 +240,23 @@ public class ProcessServiceImpl implements ProcessService {
         return application.unitOfWorkExecutor().execute(() -> {
             return process.instances()
                     .findById(processInstanceId)
-                    .map(pi -> {
-                        WorkItem workItem = pi.workItem(workItemId, policy);
+                    .flatMap(pi -> lookupWorkItem(pi, workItemId, policy).map(workItem -> {
                         pi.transitionWorkItem(workItemId, process.newTransition(workItem, phaseId, model.toMap(), policy));
                         return pi.variables().toModel();
-                    });
+                    }));
         });
+    }
+
+    /**
+     * Looks up a work item by id, returning an empty optional (instead of throwing) when the process instance
+     * has no such work item, e.g. because it has already been completed.
+     */
+    private <T extends Model> Optional<WorkItem> lookupWorkItem(ProcessInstance<T> pi, String workItemId, Policy policy) {
+        try {
+            return Optional.of(pi.workItem(workItemId, policy));
+        } catch (WorkItemNotFoundException e) {
+            return Optional.empty();
+        }
     }
 
     @Override
@@ -256,7 +267,7 @@ public class ProcessServiceImpl implements ProcessService {
             Function<WorkItem, R> mapper) {
         return process.instances()
                 .findById(id, ProcessInstanceReadMode.READ_ONLY)
-                .map(pi -> pi.workItem(taskId, policy))
+                .flatMap(pi -> lookupWorkItem(pi, taskId, policy))
                 .map(mapper);
     }
 
