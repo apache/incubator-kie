@@ -2386,6 +2386,55 @@ class MiscDRLParserTest {
     }
 
     @Test
+    void forallWithCommas() {
+        final String text =
+                """
+                        rule "ForallParserTest"
+                        when
+                             forall( Person( age > 21, $likes : likes ),
+                                     Cheese( type == $likes ),
+                                     Wine( type == $likes ) );
+                        then
+                        end
+                        """;
+        final RuleDescr rule = parseAndGetFirstRuleDescr(text);
+        assertThat(rule.getLhs().getDescrs()).hasSize(1);
+        assertThat(rule.getLhs().getDescrs().get(0)).isInstanceOf(ForallDescr.class);
+
+        final ForallDescr forall = (ForallDescr) rule.getLhs().getDescrs().get(0);
+        assertThat(forall.getBasePattern().getObjectType()).isEqualTo("Person");
+        assertThat(forall.getRemainingPatterns())
+                .extracting(pattern -> ((PatternDescr) pattern).getObjectType())
+                .containsExactly("Cheese", "Wine");
+    }
+
+    @Test
+    void forallWithFromAndCommas() {
+        final String text =
+                """
+                        rule "ForallParserTest"
+                        when
+                             forall( Person( age > 21, $likes : likes ) from $village,
+                                     Cheese( type == $likes ) from $cheesery );
+                        then
+                        end
+                        """;
+        final RuleDescr rule = parseAndGetFirstRuleDescr(text);
+        assertThat(rule.getLhs().getDescrs()).hasSize(1);
+        assertThat(rule.getLhs().getDescrs().get(0)).isInstanceOf(ForallDescr.class);
+
+        final ForallDescr forall = (ForallDescr) rule.getLhs().getDescrs().get(0);
+        final PatternDescr pattern = forall.getBasePattern();
+        assertThat(pattern.getObjectType()).isEqualTo("Person");
+        assertThat(((FromDescr) pattern.getSource()).getDataSource().toString()).isEqualTo("$village");
+        final List<BaseDescr> remaining = forall.getRemainingPatterns();
+        assertThat(remaining).hasSize(1);
+        final PatternDescr cheese = (PatternDescr) remaining.get(0);
+        assertThat(cheese.getObjectType()).isEqualTo("Cheese");
+        assertThat(((FromDescr) cheese.getSource()).getDataSource().toString()).isEqualTo("$cheesery");
+    }
+
+    @Test
     void memberof() {
         final String text = "rule X when Country( $cities : city )\nPerson( city memberOf $cities )\n then end";
         AndDescr descrs = parseAndGetFirstRuleDescr(
