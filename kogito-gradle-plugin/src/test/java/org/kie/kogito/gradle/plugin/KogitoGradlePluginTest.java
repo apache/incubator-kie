@@ -21,9 +21,11 @@ package org.kie.kogito.gradle.plugin;
 import java.io.File;
 
 import org.gradle.api.Project;
+import org.gradle.api.tasks.compile.JavaCompile;
 import org.gradle.testfixtures.ProjectBuilder;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.kie.kogito.gradle.plugin.util.TaskUtil;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.kie.kogito.gradle.plugin.GenerateModelTask.GENERATE_MODEL_TASK_NAME;
@@ -59,5 +61,16 @@ class KogitoGradlePluginTest {
                 .resolve("sources")
                 .resolve("kogito")
                 .toFile());
+    }
+
+    @Test
+    void classesOfOtherJvmLanguagesAreOnTheCodegenClasspath() {
+        // The Groovy plugin adds build/classes/groovy/main to the main source set output, as the Kotlin plugin does for Kotlin
+        project.getPlugins().apply("groovy");
+        File groovyClassesDir = project.getLayout().getBuildDirectory().dir("classes/groovy/main").get().getAsFile();
+
+        assertThat(TaskUtil.getRuntimeClasspathElements(project)).contains(groovyClassesDir.getAbsolutePath());
+        JavaCompile compileSecondaryJava = (JavaCompile) project.getTasks().getByName("compileSecondaryJava");
+        assertThat(compileSecondaryJava.getClasspath().getFiles()).contains(groovyClassesDir);
     }
 }
