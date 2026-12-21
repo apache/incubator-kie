@@ -33,8 +33,6 @@ public class KogitoGradleExtension {
 
     private final Property<String> jsonSchemaVersion;
 
-    private final Project gradleProject;
-
     public KogitoGradleExtension(Project gradleProject) {
         projectBaseDir = gradleProject.getObjects().property(File.class);
         projectBaseDir.set(gradleProject.getLayout().getProjectDirectory().getAsFile());
@@ -46,8 +44,6 @@ public class KogitoGradleExtension {
         generatedSourcesDir.set(projectBuildOutputDirectory.get().toPath().resolve("generated").resolve("sources").resolve("kogito").toFile());
 
         jsonSchemaVersion = gradleProject.getObjects().property(String.class);
-        this.gradleProject = gradleProject;
-
     }
 
     public Property<File> getGeneratedSourcesDir() {
@@ -64,9 +60,5 @@ public class KogitoGradleExtension {
 
     public Property<String> getJsonSchemaVersion() {
         return jsonSchemaVersion;
-    }
-
-    public Project getGradleProject() {
-        return gradleProject;
     }
 }
