@@ -57,17 +57,10 @@ public class KogitoGradlePlugin implements Plugin<Project> {
         compileSecondaryJava.setDescription("Compile generated secondary Java sources");
         compileSecondaryJava.dependsOn(project.getTasks().named(GENERATE_MODEL_TASK_NAME));
         compileSecondaryJava.setSource(secondaryGenDir);
-        File compiledClassesDirectory = project.getProjectDir().toPath()
-                .resolve("build")
-                .resolve(CLASSES)
-                .resolve("java")
-                .resolve("main")
-                .toFile();
-        FileCollection fileCollection = project.getConfigurations().getByName("compileClasspath")
-                .plus(main.getCompileClasspath())
-                .plus(project.files(compiledClassesDirectory));
+        FileCollection fileCollection = main.getCompileClasspath()
+                .plus(main.getOutput().getClassesDirs());
         compileSecondaryJava.setClasspath(fileCollection);
-        compileSecondaryJava.getDestinationDirectory().set(compiledClassesDirectory);
+        compileSecondaryJava.getDestinationDirectory().set(main.getJava().getDestinationDirectory());
     }
 
 }
