@@ -189,10 +189,6 @@ public class Migrate implements Callable<Integer> {
     }
 
     /**
-     * Finds the .drl files under the target, leaving out the backups of earlier runs. When the target is a symbolic link,
-     * the files are found under the directory it links to, and named through the link.
-     */
-    /**
      * Package attributes apply to the rules of every file of the package, so an agenda-group is dropped when another file
      * sets ruleflow-group for its package. A file that cannot be read or parsed is reported when it is migrated.
      */
@@ -208,6 +204,10 @@ public class Migrate implements Callable<Integer> {
         return packages;
     }
 
+    /**
+     * Finds the .drl files under the target, leaving out the backups of earlier runs. When the target is a symbolic link,
+     * the files are found under the directory it links to, and named through the link.
+     */
     private static List<Path> findDrlFiles(Path target, Path backupDir, BiConsumer<Path, IOException> onFailure) throws IOException {
         if (Files.isRegularFile(target)) {
             return isDrlFile(target) ? List.of(target) : List.of();

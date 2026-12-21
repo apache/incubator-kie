@@ -40,7 +40,7 @@ Command line tool that rewrites legacy DRL syntax into syntax accepted by DRL10.
 - `&&` / `||` connecting patterns in the LHS, including in `accumulate` and `groupby`, → `and` / `or`:
   `(Person() && Pet())` → `(Person() and Pet())`.
   `&&` / `||` inside constraints, such as `Person(age > 18 && age < 30)`, are left as they are.
-- commas between the patterns of `forall`, which DRL10 rejects, are removed:
+- commas between the patterns of `forall`, which DRL10 does not accept, are removed:
   `forall( $i : Item() from $o.items, Approved( item == $i ) )` → `forall( $i : Item() from $o.items Approved( item == $i ) )`.
 - annotations between LHS logical operators and the following pattern are removed, with a warning:
 
