@@ -33,15 +33,18 @@ import org.kie.kogito.process.Process;
 import org.kie.kogito.process.ProcessInstance;
 import org.kie.kogito.process.ProcessInstanceReadMode;
 import org.kie.kogito.process.ProcessInstances;
+import org.kie.kogito.process.WorkItem;
 import org.kie.kogito.services.uow.DefaultUnitOfWorkExecutor;
 import org.kie.kogito.uow.UnitOfWork;
 import org.kie.kogito.uow.UnitOfWorkManager;
 import org.kie.kogito.uow.WorkUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -101,6 +104,29 @@ class ProcessServiceImplWorkItemTest {
 
         assertThat(result).isEmpty();
         verify(processInstance, never()).transitionWorkItem(any(), any());
+    }
+
+    @Test
+    void transitionWorkItemReturnsEmptyWhenWorkItemIsCompletedConcurrently() {
+        when(processInstances.findById(PROCESS_INSTANCE_ID)).thenReturn(Optional.of(processInstance));
+        when(processInstance.workItem(eq(WORK_ITEM_ID), any(Policy[].class))).thenReturn(mock(WorkItem.class));
+        doThrow(new WorkItemNotFoundException(WORK_ITEM_ID)).when(processInstance).transitionWorkItem(eq(WORK_ITEM_ID), any());
+
+        Optional<TestModel> result = processService.transitionWorkItem(process, PROCESS_INSTANCE_ID, WORK_ITEM_ID, "complete", policy, mock(MapOutput.class));
+
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    void transitionWorkItemPropagatesNotFoundForAnotherWorkItem() {
+        when(processInstances.findById(PROCESS_INSTANCE_ID)).thenReturn(Optional.of(processInstance));
+        when(processInstance.workItem(eq(WORK_ITEM_ID), any(Policy[].class))).thenReturn(mock(WorkItem.class));
+        doThrow(new WorkItemNotFoundException("other-wi")).when(processInstance).transitionWorkItem(eq(WORK_ITEM_ID), any());
+
+        MapOutput output = mock(MapOutput.class);
+
+        assertThatThrownBy(() -> processService.transitionWorkItem(process, PROCESS_INSTANCE_ID, WORK_ITEM_ID, "complete", policy, output))
+                .isInstanceOf(WorkItemNotFoundException.class);
     }
 
     @Test

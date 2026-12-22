@@ -240,9 +240,18 @@ public class ProcessServiceImpl implements ProcessService {
         return application.unitOfWorkExecutor().execute(() -> {
             return process.instances()
                     .findById(processInstanceId)
-                    .flatMap(pi -> lookupWorkItem(pi, workItemId, policy).map(workItem -> {
-                        pi.transitionWorkItem(workItemId, process.newTransition(workItem, phaseId, model.toMap(), policy));
-                        return pi.variables().toModel();
+                    .flatMap(pi -> lookupWorkItem(pi, workItemId, policy).flatMap(workItem -> {
+                        try {
+                            pi.transitionWorkItem(workItemId, process.newTransition(workItem, phaseId, model.toMap(), policy));
+                        } catch (WorkItemNotFoundException e) {
+                            // the lookup above and the transition run under separate process instance lock scopes, so a
+                            // concurrent request may have completed the work item in between
+                            if (workItemId.equals(e.getWorkItemId())) {
+                                return Optional.<R> empty();
+                            }
+                            throw e;
+                        }
+                        return Optional.of(pi.variables().toModel());
                     }));
         });
     }
