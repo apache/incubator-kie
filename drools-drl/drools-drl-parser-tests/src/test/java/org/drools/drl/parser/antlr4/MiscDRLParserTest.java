@@ -2393,7 +2393,7 @@ class MiscDRLParserTest {
                         when
                              forall( Person( age > 21, $likes : likes ),
                                      Cheese( type == $likes ),
-                                     Wine( type == $likes ) );
+                                     Wine( type == $likes ), );
                         then
                         end
                         """;
