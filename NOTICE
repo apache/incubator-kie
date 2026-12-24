@@ -1,4 +1,4 @@
-Apache KIE
+Apache KIE (incubating)
 Copyright 2023-2026 The Apache Software Foundation
 
 This product includes software developed at
@@ -6,7 +6,7 @@ The Apache Software Foundation (http://www.apache.org/).
 
 The Initial Developer of some parts of the framework, which are copied from, derived from, or
 inspired by KIE (Knowledge Is Everything) group, is Red Hat, Inc (https://www.redhat.com/).
-Copyright Red Hat, Inc. and/or its affiliates.. All Rights Reserved.
+Copyright Red Hat, Inc. and/or its affiliates. All Rights Reserved.
 
 The Initial Developer of the kie-dmn/kie-dmn-trisotech/src/main/resources/org/kie/dmn/trisotech/validation/extension/TrisotechDMN13.xsd
 is Trisotech Inc (https://www.trisotech.com/).

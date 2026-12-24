@@ -50,8 +50,7 @@ mvn clean package -Djitexecutor.log.level=DEBUG
 DMN
 ===
 
-An helper HTML page is available at `localhost:8080/index.html`. You can use this page to submit a DMN model with a context and get back the results. 
-Otherwise, you can make a POST request directly to the endpoint `/jitdmn` with the following body
+You can make a POST request directly to the endpoint `/jitdmn` with the following body
 
 ```json
 
