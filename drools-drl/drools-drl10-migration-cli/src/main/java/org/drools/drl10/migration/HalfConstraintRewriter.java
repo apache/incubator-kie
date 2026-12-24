@@ -298,15 +298,25 @@ public class HalfConstraintRewriter extends BaseDrlRewriter {
     }
 
     /**
-     * The {@code ||} or {@code &&} expression that the given expression starts the right side of, if any.
+     * The {@code ||} or {@code &&} expression that the given expression starts the right side of, if any. The legacy parser
+     * also reads a restriction alone in parentheses after {@code ||}, as in {@code countries contains "UK" || (contains ("US"))}.
      */
     private static ParserRuleContext rightSideOf(ParserRuleContext expression) {
         ParserRuleContext cursor = expression;
+        boolean alone = true;
+        boolean inParentheses = false;
         while (cursor.getParent() != null) {
             ParserRuleContext parent = cursor.getParent();
-            if (parent.children.indexOf(cursor) > 0) {
-                return parent instanceof DRL6Parser.ConditionalOrExpressionContext || parent instanceof DRL6Parser.ConditionalAndExpressionContext ? parent : null;
+            if (parent instanceof DRL6Parser.ParExpressionContext && alone && !inParentheses) {
+                inParentheses = true;
+                cursor = parent;
+                continue;
             }
+            if (parent.children.indexOf(cursor) > 0) {
+                return parent instanceof DRL6Parser.ConditionalOrExpressionContext
+                        || (parent instanceof DRL6Parser.ConditionalAndExpressionContext && !inParentheses) ? parent : null;
+            }
+            alone &= parent.getChildCount() == 1;
             cursor = parent;
         }
         return null;

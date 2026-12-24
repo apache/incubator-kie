@@ -630,6 +630,20 @@ class DrlRewritersTest {
     }
 
     @Test
+    void halfConstraintWithValueInParenthesesInParentheses() {
+        // The legacy parser reads a restriction in parentheses after "||", not after "&&"
+        assertRewrite(new HalfConstraintRewriter(),
+                lhs("Person(countries contains \"UK\" || (contains (\"US\")))"),
+                lhs("Person(countries contains \"UK\" || (countries contains (\"US\")))"));
+        assertRewrite(new HalfConstraintRewriter(),
+                lhs("Person(countries contains \"UK\" || (not contains (\"US\")))"),
+                lhs("Person(countries contains \"UK\" || (countries not contains (\"US\")))"));
+        assertUnchanged(new HalfConstraintRewriter(), lhs("Person(countries contains \"UK\" && (contains (\"US\")))"));
+        assertUnchanged(new HalfConstraintRewriter(), lhs("Person(countries contains \"UK\" || (contains (\"US\") && active))"));
+        assertUnchanged(new HalfConstraintRewriter(), lhs("Person(countries contains \"UK\" || !(contains (\"US\")))"));
+    }
+
+    @Test
     void callsAfterConstraintsWithoutOperatorAreLeftAlone() {
         // The legacy parser reads a half constraint only after a constraint with an operator: these are plain calls
         assertUnchanged(new DrlMigration(), lhs("String(isEmpty() || contains(\"x\"))"));
