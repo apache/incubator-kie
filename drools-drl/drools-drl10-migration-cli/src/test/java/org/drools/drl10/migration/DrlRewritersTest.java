@@ -604,6 +604,22 @@ class DrlRewritersTest {
                 lhs("Person(countries contains \"UK\" || contains (\"US\"))"),
                 lhs("Person(countries contains \"UK\" || countries contains (\"US\"))"));
         assertUnchanged(new HalfConstraintRewriter(), lhs("Person(contains (\"US\"))"));
+        assertRewrite(new HalfConstraintRewriter(),
+                lhs("Person(countries contains \"UK\" || contains (\"US\") || contains (\"FR\"))"),
+                lhs("Person(countries contains \"UK\" || countries contains (\"US\") || countries contains (\"FR\"))"));
+        assertRewrite(new HalfConstraintRewriter(),
+                lhs("String(isEmpty() == false || contains(\"x\"))"),
+                lhs("String(isEmpty() == false || isEmpty() contains(\"x\"))"));
+    }
+
+    @Test
+    void callsAfterConstraintsWithoutOperatorAreLeftAlone() {
+        // The legacy parser reads a half constraint only after a constraint with an operator: these are plain calls
+        assertUnchanged(new DrlMigration(), lhs("String(isEmpty() || contains(\"x\"))"));
+        assertUnchanged(new DrlMigration(), lhs("Period(active && overlaps($other))"));
+        assertUnchanged(new DrlMigration(), lhs("String((length() > 1) || contains(\"x\"))"));
+        // and this a constraint on a field named "not"
+        assertUnchanged(new HalfConstraintRewriter(), lhs("String(isEmpty() || not contains \"x\")"));
     }
 
     @Test

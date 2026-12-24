@@ -218,7 +218,27 @@ public class HalfConstraintRewriter extends BaseDrlRewriter {
      * Only pattern constraints have half constraints: {@code eval(...)} and attribute values are plain expressions.
      */
     private static boolean isDanglingHalfConstraint(DRL6Parser.RelationalExpressionContext rel, CommonTokenStream tokens) {
-        return isInPatternConstraint(rel) && (isNegatedHalfConstraint(rel) || isOperatorCallHalfConstraint(rel, tokens));
+        return isInPatternConstraint(rel) && (isNegatedHalfConstraint(rel) || isOperatorCallHalfConstraint(rel, tokens))
+                && endsWithRestriction(previousOperand(rel), tokens);
+    }
+
+    /**
+     * Whether the expression ends with a restriction, as {@code age > 1} does: the legacy parser reads a half constraint only
+     * after one, so in {@code isEmpty() || contains("x")} or {@code (age > 1) || contains("x")} the call is a plain call.
+     */
+    private static boolean endsWithRestriction(ParserRuleContext expression, CommonTokenStream tokens) {
+        ParserRuleContext cursor = expression;
+        while (cursor != null) {
+            if (cursor instanceof DRL6Parser.EqualityExpressionContext && cursor.getChildCount() > 1) {
+                return true;
+            }
+            if (cursor instanceof DRL6Parser.RelationalExpressionContext rel) {
+                return !rel.orRestriction().isEmpty() || isDanglingHalfConstraint(rel, tokens);
+            }
+            ParseTree last = cursor.getChildCount() > 0 ? cursor.getChild(cursor.getChildCount() - 1) : null;
+            cursor = last instanceof ParserRuleContext child && child.getStop() == cursor.getStop() ? child : null;
+        }
+        return false;
     }
 
     private static boolean isInPatternConstraint(ParserRuleContext ctx) {
@@ -301,6 +321,14 @@ public class HalfConstraintRewriter extends BaseDrlRewriter {
      * the legacy precedence.
      */
     private static DRL6Parser.RelationalExpressionContext previousConstraint(ParserRuleContext expression) {
+        ParserRuleContext previous = previousOperand(expression);
+        return previous != null ? leftmostConstraint(previous) : null;
+    }
+
+    /**
+     * The operand before the {@code ||} or {@code &&} that the expression starts the right side of, if any.
+     */
+    private static ParserRuleContext previousOperand(ParserRuleContext expression) {
         ParserRuleContext side = rightSideOf(expression);
         if (side == null) {
             return null;
@@ -311,7 +339,7 @@ public class HalfConstraintRewriter extends BaseDrlRewriter {
         }
         for (int i = side.children.indexOf(cursor) - 1; i >= 0; i--) {
             if (side.getChild(i) instanceof ParserRuleContext previous && !(previous instanceof DRL6Parser.FullAnnotationContext)) {
-                return leftmostConstraint(previous);
+                return previous;
             }
         }
         return null;
