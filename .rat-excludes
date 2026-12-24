@@ -268,6 +268,7 @@ optaplanner-core/optaplanner-core-impl/src/test/resources/org/optaplanner/core/c
 optaplanner-core/optaplanner-core-impl/src/test/resources/org/optaplanner/core/config/solver/testdataSolverConfig.xml
 optaplanner-benchmark/src/main/resources/benchmark.xsd
 optaplanner-benchmark/src/main/resources/org/optaplanner/benchmark/impl/report/twitterbootstrap/css/prettify.css
+optaplanner-benchmark/src/main/resources/org/optaplanner/benchmark/impl/report/twitterbootstrap/js/jquery.js
 optaplanner-benchmark/src/main/resources/org/optaplanner/benchmark/impl/report/twitterbootstrap/js/jquery.min.js
 optaplanner-benchmark/src/main/resources/org/optaplanner/benchmark/impl/report/twitterbootstrap/js/prettify.js
 optaplanner-benchmark/src/test/resources/org/optaplanner/benchmark/config/testBenchmarkConfigWithNamespace.xml
