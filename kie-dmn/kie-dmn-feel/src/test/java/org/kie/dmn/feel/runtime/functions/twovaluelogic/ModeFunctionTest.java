@@ -63,6 +63,12 @@ class ModeFunctionTest {
     }
 
     @Test
+    void invokeListNumbersWithDifferentScale() {
+        FunctionTestUtil.assertResult(modeFunction.invoke(Arrays.asList(5, new BigDecimal("100"), 5, new BigDecimal("100.00"), new BigDecimal("100.0"))),
+                                      List.of(new BigDecimal("100")));
+    }
+
+    @Test
     void invokeArrayNull() {
         FunctionTestUtil.assertResult(modeFunction.invoke((Object[]) null), null);
     }
