@@ -564,6 +564,23 @@ class DrlRewritersTest {
     }
 
     @Test
+    void halfConstraintAfterAndStaysInTheGroupOfTheConstraint() {
+        // The legacy parser reads "age > 18 || < 10 && contains ("x")" as "age > 18 || (age < 10 && age contains ("x"))"
+        assertRewrite(new HalfConstraintRewriter(),
+                lhs("Person(age > 18 || < 10 && contains (\"x\"))"),
+                lhs("Person(age > 18 || age < 10 && age contains (\"x\"))"));
+        assertRewrite(new HalfConstraintRewriter(),
+                lhs("Person(city == \"A\" || == \"B\" && not contains \"x\")"),
+                lhs("Person(city == \"A\" || city == \"B\" && city not contains \"x\")"));
+        assertRewrite(new HalfConstraintRewriter(),
+                lhs("Person(age > 18 || < 10 && contains (\"x\") && active == true)"),
+                lhs("Person((age > 18 || age < 10 && age contains (\"x\")) && active == true)"));
+        assertRewrite(new HalfConstraintRewriter(),
+                lhs("Person(active == true && age > 18 || < 10 && contains (\"x\"))"),
+                lhs("Person(active == true && (age > 18 || age < 10 && age contains (\"x\")))"));
+    }
+
+    @Test
     void requiresManualMigrationOfHalfConstraintsThatCannotKeepTheirGrouping() {
         // "(...)" around "$c : city == ..." would bind $c to the whole expression
         assertThatThrownBy(() -> new HalfConstraintRewriter().rewrite(lhs("Person(age > 18 && $c : city == \"A\" || == \"B\")")))

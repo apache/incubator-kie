@@ -100,12 +100,40 @@ public class HalfConstraintRewriter extends BaseDrlRewriter {
         if (!inParentheses && ctx.getParent() instanceof DRL6Parser.RelationalExpressionContext rel
                 && !isDanglingHalfConstraint(rel, tokens) && isOperandOfAnd(rel)) {
             // The legacy parser reads "age > 18 && city == "A" || == "B"" as "age > 18 && (city == "A" || city == "B")"
+            Token stop = groupStop(rel, tokens);
+            if (stop == null) {
+                return; // the group is the whole && expression
+            }
             if (withoutBinding(rel.left) != rel.left.getStart()) {
                 throw manualMigration(rel, "half constraint with a binding next to &&: parentheses would bind the whole expression", tokens);
             }
             rewriter.insertBefore(rel.getStart(), "(");
-            rewriter.insertAfter(rel.getStop(), ")");
+            rewriter.insertAfter(stop, ")");
         }
+    }
+
+    /**
+     * The last token of the group the legacy parser reads the restrictions of the relational expression in: the half
+     * constraints that follow it after {@code &&} belong to it, as in {@code age > 18 || < 10 && contains ("x")}. Null when
+     * the group is the whole {@code &&} expression.
+     */
+    private static Token groupStop(DRL6Parser.RelationalExpressionContext rel, CommonTokenStream tokens) {
+        ParserRuleContext operand = rel;
+        while (!(operand.getParent() instanceof DRL6Parser.ConditionalAndExpressionContext)) {
+            operand = operand.getParent();
+        }
+        List<DRL6Parser.InclusiveOrExpressionContext> operands = ((DRL6Parser.ConditionalAndExpressionContext) operand.getParent()).inclusiveOrExpression();
+        int first = operands.indexOf(operand);
+        int last = first;
+        while (last + 1 < operands.size() && isHalfConstraint(operands.get(last + 1), tokens)) {
+            last++;
+        }
+        return first == 0 && last == operands.size() - 1 ? null : operands.get(last).getStop();
+    }
+
+    private static boolean isHalfConstraint(ParserRuleContext operand, CommonTokenStream tokens) {
+        DRL6Parser.RelationalExpressionContext rel = leftmostConstraint(operand);
+        return rel != null && isDanglingHalfConstraint(rel, tokens);
     }
 
     private void rewriteAndRestriction(DRL6Parser.AndRestrictionContext ctx, CommonTokenStream tokens, TokenStreamRewriter rewriter, java.util.Set<ParserRuleContext> processed) {
