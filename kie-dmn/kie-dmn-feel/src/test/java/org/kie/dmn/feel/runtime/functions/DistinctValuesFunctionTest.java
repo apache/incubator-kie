@@ -62,4 +62,19 @@ class DistinctValuesFunctionTest {
                 distinctValuesFunction.invoke(testValues),
                 Arrays.asList(1, BigDecimal.valueOf(10.1), "test"));
     }
+
+    @Test
+    void invokeListNumbersWithDifferentScaleOrType() {
+        final List testValues = Arrays.asList(new BigDecimal("100.00"), 100, 100L, 100.0d, new BigDecimal("1E+2"), 100.01d);
+        FunctionTestUtil.assertResultList(
+                distinctValuesFunction.invoke(testValues),
+                Arrays.asList(new BigDecimal("100.00"), 100.01d));
+    }
+
+    @Test
+    void invokeListNullAndNaNAreDistinct() {
+        FunctionTestUtil.assertResultList(
+                distinctValuesFunction.invoke(Arrays.asList(null, Double.NaN, null, Double.NaN)),
+                Arrays.asList(null, Double.NaN));
+    }
 }

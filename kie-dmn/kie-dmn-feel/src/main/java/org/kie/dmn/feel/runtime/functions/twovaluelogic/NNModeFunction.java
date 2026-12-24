@@ -20,9 +20,9 @@ package org.kie.dmn.feel.runtime.functions.twovaluelogic;
 
 import java.math.BigDecimal;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 import org.kie.dmn.api.feel.runtime.events.FEELEvent;
@@ -45,7 +45,8 @@ public class NNModeFunction
             return FEELFnResult.ofResult( null );
         }
 
-        Map<BigDecimal, Long> collect = new HashMap<>();
+        // TreeMap compares keys with compareTo, so that numbers differing only in scale (1 and 1.0) are counted together
+        Map<BigDecimal, Long> collect = new TreeMap<>();
         long maxFreq = 0;
         for( int i = 0; i < list.size(); i++ ) {
             Object original = list.get( i );

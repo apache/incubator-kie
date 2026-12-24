@@ -62,6 +62,8 @@ public class FEEL12ExtendedFunctionsTest extends BaseFEELTest {
                 { "mode( 6 )", List.of(BigDecimal.valueOf(6)), null },
                 { "mode( 6, 3, 9, 6, 6 )", List.of(BigDecimal.valueOf(6)), null },
                 { "mode( [6, 1, 9, 6, 1] )",  Arrays.asList(BigDecimal.valueOf( 1 ),  BigDecimal.valueOf( 6 ) ), null },
+                { "mode( [100, 100.00, 5] )", List.of(BigDecimal.valueOf(100)), null },
+                { "mode( [100, 5, 100.00, 5, 100.0] )", List.of(BigDecimal.valueOf(100)), null },
                 { "mode( [ ] )", List.of(), null },
         };
         return addAdditionalParameters(cases, false);

@@ -23,6 +23,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -48,7 +49,8 @@ public class ModeFunction
             return FEELFnResult.ofResult( Collections.emptyList() );
         }
 
-        Map<BigDecimal, Long> collect = list.stream().map(NumberEvalHelper::getBigDecimalOrNull).collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
+        // TreeMap compares keys with compareTo, so that numbers differing only in scale (1 and 1.0) are counted together
+        Map<BigDecimal, Long> collect = list.stream().map(NumberEvalHelper::getBigDecimalOrNull).collect(Collectors.groupingBy(Function.identity(), TreeMap::new, Collectors.counting()));
 
         long maxFreq = collect.values().stream().mapToLong(Long::longValue).max().orElse(-1);
 
