@@ -267,10 +267,7 @@ optaplanner-core/optaplanner-core-impl/src/test/resources/org/optaplanner/core/c
 optaplanner-core/optaplanner-core-impl/src/test/resources/org/optaplanner/core/config/solver/testSolverConfigWithoutNamespace.xml
 optaplanner-core/optaplanner-core-impl/src/test/resources/org/optaplanner/core/config/solver/testdataSolverConfig.xml
 optaplanner-benchmark/src/main/resources/benchmark.xsd
-optaplanner-benchmark/src/main/resources/org/optaplanner/benchmark/impl/report/twitterbootstrap/css/prettify.css
 optaplanner-benchmark/src/main/resources/org/optaplanner/benchmark/impl/report/twitterbootstrap/js/jquery.js
-optaplanner-benchmark/src/main/resources/org/optaplanner/benchmark/impl/report/twitterbootstrap/js/jquery.min.js
-optaplanner-benchmark/src/main/resources/org/optaplanner/benchmark/impl/report/twitterbootstrap/js/prettify.js
 optaplanner-benchmark/src/test/resources/org/optaplanner/benchmark/config/testBenchmarkConfigWithNamespace.xml
 optaplanner-benchmark/src/test/resources/org/optaplanner/benchmark/config/testBenchmarkConfigWithoutNamespace.xml
 optaplanner-benchmark/src/test/resources/org/optaplanner/benchmark/config/testdataBenchmarkConfigNoInheritence.xml
@@ -2531,7 +2528,6 @@ kogito-jitexecutor/jitexecutor-bpmn/src/test/resources/RestWIH_Invalid.bpmn2
 kogito-jitexecutor/jitexecutor-bpmn/src/test/resources/RestWIH_Valid.bpmn2
 kogito-jitexecutor/jitexecutor-bpmn/src/test/resources/RestWIH_Valid_Proper.bpmn2
 kogito-jitexecutor/jitexecutor-bpmn/src/test/resources/RestWIH_Valid_Simple.bpmn2
-kogito-jitexecutor/jitexecutor-dmn/src/main/resources/META-INF/resources/bundle.js
 kogito-apps-springboot/jobs-springboot/kogito-addons-springboot-embedded-jobs/src/test/resources/application.properties
 kogito-apps-quarkus/jobs-service-quarkus/kogito-addons-jobs-service/kogito-addons-quarkus-jobs/src/test/resources/application.properties
 kogito-apps-quarkus/jobs-service-quarkus/kogito-addons-jobs-service/kogito-addons-quarkus-jobs-service-embedded/runtime/src/main/resources/META-INF/services/org.eclipse.microprofile.config.spi.ConfigSource
