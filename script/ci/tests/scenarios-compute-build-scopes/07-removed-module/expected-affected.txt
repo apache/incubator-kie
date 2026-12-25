@@ -25,6 +25,7 @@ org.drools:drools-drl-ast
 org.drools:drools-drl-extensions
 org.drools:drools-drl-parser
 org.drools:drools-drl-parser-tests
+org.drools:drools-drl10-migration-cli
 org.drools:drools-drlonyaml-cli
 org.drools:drools-drlonyaml-cli-tests
 org.drools:drools-drlonyaml-integration-tests
