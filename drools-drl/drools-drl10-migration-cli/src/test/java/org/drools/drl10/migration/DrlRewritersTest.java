@@ -565,19 +565,20 @@ class DrlRewritersTest {
 
     @Test
     void halfConstraintAfterAndStaysInTheGroupOfTheConstraint() {
-        // The legacy parser reads "age > 18 || < 10 && contains ("x")" as "age > 18 || (age < 10 && age contains ("x"))"
+        // The legacy parser reads "name == "Bob" || matches "A.*" && contains ("x")" as
+        // "name == "Bob" || (name matches "A.*" && name contains ("x"))"
         assertRewrite(new HalfConstraintRewriter(),
-                lhs("Person(age > 18 || < 10 && contains (\"x\"))"),
-                lhs("Person(age > 18 || age < 10 && age contains (\"x\"))"));
+                lhs("Person(name == \"Bob\" || matches \"A.*\" && contains (\"x\"))"),
+                lhs("Person(name == \"Bob\" || name matches \"A.*\" && name contains (\"x\"))"));
         assertRewrite(new HalfConstraintRewriter(),
                 lhs("Person(city == \"A\" || == \"B\" && not contains \"x\")"),
                 lhs("Person(city == \"A\" || city == \"B\" && city not contains \"x\")"));
         assertRewrite(new HalfConstraintRewriter(),
-                lhs("Person(age > 18 || < 10 && contains (\"x\") && active == true)"),
-                lhs("Person((age > 18 || age < 10 && age contains (\"x\")) && active == true)"));
+                lhs("Person(name == \"Bob\" || matches \"A.*\" && contains (\"x\") && active == true)"),
+                lhs("Person((name == \"Bob\" || name matches \"A.*\" && name contains (\"x\")) && active == true)"));
         assertRewrite(new HalfConstraintRewriter(),
-                lhs("Person(active == true && age > 18 || < 10 && contains (\"x\"))"),
-                lhs("Person(active == true && (age > 18 || age < 10 && age contains (\"x\")))"));
+                lhs("Person(active == true && name == \"Bob\" || matches \"A.*\" && contains (\"x\"))"),
+                lhs("Person(active == true && (name == \"Bob\" || name matches \"A.*\" && name contains (\"x\")))"));
     }
 
     @Test
@@ -624,6 +625,8 @@ class DrlRewritersTest {
         assertRewrite(new HalfConstraintRewriter(),
                 lhs("Person(countries contains \"UK\" || contains (\"US\") || contains (\"FR\"))"),
                 lhs("Person(countries contains \"UK\" || countries contains (\"US\") || countries contains (\"FR\"))"));
+        // Meaningless, as isEmpty() is a boolean, but it is how the legacy parser reads it: the restriction before ||
+        // makes contains("x") a half constraint
         assertRewrite(new HalfConstraintRewriter(),
                 lhs("String(isEmpty() == false || contains(\"x\"))"),
                 lhs("String(isEmpty() == false || isEmpty() contains(\"x\"))"));
