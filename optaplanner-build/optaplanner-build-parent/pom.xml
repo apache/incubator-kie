@@ -652,13 +652,10 @@
           <groupId>net.revelc.code.formatter</groupId>
           <artifactId>formatter-maven-plugin</artifactId>
           <version>${version.formatter.plugin}</version>
-          <dependencies>
-            <dependency>
-              <groupId>org.optaplanner</groupId>
-              <artifactId>optaplanner-ide-config</artifactId>
-              <version>${project.version}</version>
-            </dependency>
-          </dependencies>
+          <!-- optaplanner-ide-config dependency moved to format-check profile.
+               This prevents Maven from resolving the internal SNAPSHOT during
+               parallel split builds (Maven resolves plugin deps at initialization,
+               before skip flags take effect). Activate -Pformat-check for format/validate. -->
           <configuration>
             <configFile>eclipse-format.xml</configFile>
             <lineEnding>LF</lineEnding>
@@ -810,6 +807,31 @@
   </build>
 
   <profiles>
+
+    <profile>
+      <!-- Activate with -Pformat-check to enable formatter-maven-plugin's
+           optaplanner-ide-config dependency. Not activated by default so
+           parallel split builds don't trigger Maven's plugin dep resolution
+           for internal SNAPSHOTs that may not be pre-built on every runner. -->
+      <id>format-check</id>
+      <build>
+        <pluginManagement>
+          <plugins>
+            <plugin>
+              <groupId>net.revelc.code.formatter</groupId>
+              <artifactId>formatter-maven-plugin</artifactId>
+              <dependencies>
+                <dependency>
+                  <groupId>org.optaplanner</groupId>
+                  <artifactId>optaplanner-ide-config</artifactId>
+                  <version>${project.version}</version>
+                </dependency>
+              </dependencies>
+            </plugin>
+          </plugins>
+        </pluginManagement>
+      </build>
+    </profile>
 
     <profile>
       <id>run-code-coverage</id>
