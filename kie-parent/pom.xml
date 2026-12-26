@@ -2427,38 +2427,11 @@
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-enforcer-plugin</artifactId>
           <version>${version.maven.enforcer}</version>
-          <dependencies>
-            <dependency>
-              <groupId>de.is24.maven.enforcer.rules</groupId>
-              <artifactId>illegal-transitive-dependency-check</artifactId>
-              <version>${version.illegal-transitive-dependency-check}</version>
-            </dependency>
-            <dependency>
-              <groupId>com.redhat.victims</groupId>
-              <artifactId>enforce-victims-rule</artifactId>
-              <version>${version.enforce-victims-rule}</version>
-            </dependency>
-            <dependency>
-              <groupId>org.commonjava.maven.enforcer</groupId>
-              <artifactId>enforce-managed-deps-rule</artifactId>
-              <version>${version.enforce-managed-deps-rule}</version>
-            </dependency>
-            <dependency>
-              <groupId>org.codehaus.mojo</groupId>
-              <artifactId>extra-enforcer-rules</artifactId>
-              <version>${version.extra-enforcer-rules}</version>
-            </dependency>
-            <dependency>
-              <groupId>org.kie</groupId>
-              <artifactId>kie-no-dependency-management-enforcer-rule</artifactId>
-              <version>${project.version}</version>
-            </dependency>
-            <dependency>
-              <groupId>org.kie</groupId>
-              <artifactId>kie-no-external-managed-dependency-enforcer-rule</artifactId>
-              <version>${project.version}</version>
-            </dependency>
-          </dependencies>
+          <!-- All plugin dependencies moved to run-enforcer profile.
+               Maven resolves plugin deps at initialization (before enforcer.skip takes effect).
+               In parallel split builds, internal SNAPSHOT rule JARs may not be in ~/.m2 on
+               every runner, and external rule JARs may not be in the warm cache.
+               Activate -Prun-enforcer to include these deps. -->
           <executions>
             <execution>
               <id>no-managed-deps</id>
@@ -3147,6 +3120,54 @@
     </plugins>
   </build>
   <profiles>
+    <profile>
+      <!-- Activate with -Prun-enforcer to add enforcer plugin dependencies.
+           Not activated by default so parallel split builds don't trigger Maven's
+           plugin dep resolution for internal SNAPSHOTs or external enforcer rule
+           JARs that may not be in ~/.m2 on every runner.
+           Use -Prun-enforcer in dedicated code-quality CI jobs. -->
+      <id>run-enforcer</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-enforcer-plugin</artifactId>
+            <dependencies>
+              <dependency>
+                <groupId>de.is24.maven.enforcer.rules</groupId>
+                <artifactId>illegal-transitive-dependency-check</artifactId>
+                <version>${version.illegal-transitive-dependency-check}</version>
+              </dependency>
+              <dependency>
+                <groupId>com.redhat.victims</groupId>
+                <artifactId>enforce-victims-rule</artifactId>
+                <version>${version.enforce-victims-rule}</version>
+              </dependency>
+              <dependency>
+                <groupId>org.commonjava.maven.enforcer</groupId>
+                <artifactId>enforce-managed-deps-rule</artifactId>
+                <version>${version.enforce-managed-deps-rule}</version>
+              </dependency>
+              <dependency>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>extra-enforcer-rules</artifactId>
+                <version>${version.extra-enforcer-rules}</version>
+              </dependency>
+              <dependency>
+                <groupId>org.kie</groupId>
+                <artifactId>kie-no-dependency-management-enforcer-rule</artifactId>
+                <version>${project.version}</version>
+              </dependency>
+              <dependency>
+                <groupId>org.kie</groupId>
+                <artifactId>kie-no-external-managed-dependency-enforcer-rule</artifactId>
+                <version>${project.version}</version>
+              </dependency>
+            </dependencies>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
     <profile>
       <!-- Performs the quick build: all plugins deactivated -->
       <id>quick-build</id>
