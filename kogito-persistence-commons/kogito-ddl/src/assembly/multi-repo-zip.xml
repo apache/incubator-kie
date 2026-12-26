@@ -29,6 +29,13 @@
     <dependencySets>
         <dependencySet>
             <unpack>true</unpack>
+            <unpackOptions>
+                <excludes>
+                    <exclude>LICENSE</exclude>
+                    <exclude>NOTICE</exclude>
+                    <exclude>DISCLAIMER</exclude>
+                </excludes>
+            </unpackOptions>
             <outputDirectory>.</outputDirectory>
             <includes>
                 <include>org.kie:kie-ddl-runtimes:zip:db-scripts</include>
@@ -36,6 +43,17 @@
         </dependencySet>
     </dependencySets>
     <fileSets>
+        <fileSet>
+            <directory>${project.basedir}/../../src/assembly/binary</directory>
+            <outputDirectory>/</outputDirectory>
+        </fileSet>
+        <fileSet>
+            <directory>${project.basedir}/../..</directory>
+            <includes>
+                <include>DISCLAIMER</include>
+            </includes>
+            <outputDirectory>/</outputDirectory>
+        </fileSet>
         <!-- Persistence Commons -->
         <fileSet>
             <directory>${project.root.dir}/persistence-commons/persistence-commons-jpa/src/main/resources/kie-flyway/db/persistence-commons/ansi</directory>

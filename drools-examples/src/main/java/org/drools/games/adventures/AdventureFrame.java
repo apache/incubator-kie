@@ -599,6 +599,8 @@ public class AdventureFrame extends JFrame {
         return scroll;
     }
 
+    // Constraint editor adapted from MiGLayout's SwingDemo, Copyright (c) 2004, Mikael Grev, MiG InfoCom AB.
+    // The BSD terms are reproduced in LICENSE.
     private class ConstraintListener extends MouseAdapter
     {
         public void mousePressed(MouseEvent e)

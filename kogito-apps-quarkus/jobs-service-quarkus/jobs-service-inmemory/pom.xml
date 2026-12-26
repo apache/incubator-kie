@@ -126,7 +126,10 @@
                 </configuration>
                 <executions>
                     <execution>
-                        <phase>package</phase>
+                        <!-- With apache-release, assembly runs before Quarkus during package.
+                             Maven can then produce a ZIP without quarkus-run.jar, so the service cannot start.
+                             Assemble the ZIP in verify to include the current build. -->
+                        <phase>${kie.image-build.phase}</phase>
                         <goals>
                             <goal>single</goal>
                         </goals>

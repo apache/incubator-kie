@@ -30,12 +30,26 @@
   <includeBaseDirectory>false</includeBaseDirectory>
 
   <fileSets>
-    <fileSet><!-- Note: going outside the module dir is bad, but it is not fetching generated files -->
-      <directory>../..</directory>
+    <fileSet>
+      <directory>${project.basedir}/../../src/assembly/licenses</directory>
+      <outputDirectory>licenses</outputDirectory>
       <includes>
-        <include>LICENSE.txt</include>
+        <include>LICENSE-ANTLR4</include>
+        <include>LICENSE-Istack</include>
+        <include>LICENSE-OptaPlanner</include>
+        <include>LICENSE-Rule-engine</include>
       </includes>
-      <outputDirectory/>
+    </fileSet>
+    <fileSet>
+      <directory>${project.basedir}/../../src/assembly/binary</directory>
+      <outputDirectory>/</outputDirectory>
+    </fileSet>
+    <fileSet>
+      <directory>${project.basedir}/../..</directory>
+      <includes>
+        <include>DISCLAIMER</include>
+      </includes>
+      <outputDirectory>/</outputDirectory>
     </fileSet>
     <fileSet>
       <directory>src/main/assembly/scripts</directory>

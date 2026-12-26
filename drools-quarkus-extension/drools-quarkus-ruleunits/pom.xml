@@ -153,6 +153,40 @@
                 <artifactId>jandex-maven-plugin</artifactId>
             </plugin>
         
+            <plugin>
+                <artifactId>maven-resources-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>stage-codestarts</id>
+                        <phase>initialize</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.build.directory}/codestarts-jar</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>src/main</directory>
+                                    <includes>
+                                        <include>codestarts/**</include>
+                                    </includes>
+                                </resource>
+                                <resource>
+                                    <directory>${project.basedir}/../../src/assembly/binary</directory>
+                                    <targetPath>META-INF</targetPath>
+                                </resource>
+                                <resource>
+                                    <directory>${project.basedir}/../..</directory>
+                                    <targetPath>META-INF</targetPath>
+                                    <includes>
+                                        <include>DISCLAIMER</include>
+                                    </includes>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
 		      <plugin>
 		        <artifactId>maven-jar-plugin</artifactId>
 		        <executions>
@@ -163,10 +197,7 @@
 		              <goal>jar</goal>
 		            </goals>
 		            <configuration>
-		              <classesDirectory>${project.basedir}/src/main</classesDirectory>
-		              <includes>
-		                <include>codestarts/**</include>
-		              </includes>
+		              <classesDirectory>${project.build.directory}/codestarts-jar</classesDirectory>
 		              <classifier>codestarts</classifier>
 		              <skipIfEmpty>true</skipIfEmpty>
 		            </configuration>

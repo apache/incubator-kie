@@ -235,8 +235,102 @@ for drools-drl/drools-drl-parser/src/main/antlr4/org/drools/drl/parser/antlr4/Ja
  THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------------
+for drools-compiler/src/main/resources/org/drools/compiler/semantics/java/parser/Java.g
+
+ANTLR v3 Java grammar (https://github.com/antlr/examples-v3/tree/master/java/java)
+Copyright (c) 2007-2008 Terence Parr
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in the
+   documentation and/or other materials provided with the distribution.
+3. The name of the author may not be used to endorse or promote products
+   derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE AUTHOR ``AS IS'' AND ANY EXPRESS OR
+IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES
+OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED.
+IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY DIRECT, INDIRECT,
+INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT
+NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
+THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+------------------------------------------------------------------------------------
+for drools-examples/src/main/java/org/drools/games/adventures/AdventureFrame.java
+
+MiGLayout SwingDemo (BSD), constraint editor in AdventureFrame
+Copyright (c) 2004, Mikael Grev, MiG InfoCom AB. (miglayout (at) miginfocom (dot) com)
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+Redistributions of source code must retain the above copyright notice, this list
+of conditions and the following disclaimer.
+Redistributions in binary form must reproduce the above copyright notice, this
+list of conditions and the following disclaimer in the documentation and/or other
+materials provided with the distribution.
+Neither the name of the MiG InfoCom AB nor the names of its contributors may be
+used to endorse or promote products derived from this software without specific
+prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED.
+IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT,
+INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
+BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA,
+OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY
+OF SUCH DAMAGE.
+
+------------------------------------------------------------------------------------
 for drools-model/drools-mvel-parser/src/main/javacc/mvel.jj
-    JavaParser is dual licensed under LGPL license and Apache License Version 2.0 license. We choose the Apache License Version 2.0.
+    drools-model/drools-mvel-parser/src/main/java/org/drools/mvel/parser/DrlxParser.java
+    drools-model/drools-mvel-parser/src/main/java/org/drools/mvel/parser/JavaToken.java
+    drools-model/drools-mvel-parser/src/main/java/org/drools/mvel/parser/MvelParser.java
+    drools-model/drools-mvel-parser/src/main/java/org/drools/mvel/parser/ParseStart.java
+    drools-model/drools-mvel-parser/src/main/java/org/drools/mvel/parser/Providers.java
+    drools-model/drools-mvel-parser/src/main/java/org/drools/mvel/parser/TokenTypes.java
+    drools-model/drools-mvel-parser/src/main/java/org/drools/mvel/parser/ast/expr/BigDecimalLiteralExpr.java
+    drools-model/drools-mvel-parser/src/main/java/org/drools/mvel/parser/ast/expr/BigIntegerLiteralExpr.java
+    drools-model/drools-mvel-parser/src/main/java/org/drools/mvel/parser/ast/expr/DrlNameExpr.java
+    drools-model/drools-mvel-parser/src/main/java/org/drools/mvel/parser/ast/expr/HalfBinaryExpr.java
+    drools-model/drools-mvel-parser/src/main/java/org/drools/mvel/parser/ast/expr/HalfPointFreeExpr.java
+    drools-model/drools-mvel-parser/src/main/java/org/drools/mvel/parser/ast/expr/InlineCastExpr.java
+    drools-model/drools-mvel-parser/src/main/java/org/drools/mvel/parser/ast/expr/NullSafeFieldAccessExpr.java
+    drools-model/drools-mvel-parser/src/main/java/org/drools/mvel/parser/ast/expr/NullSafeMethodCallExpr.java
+    drools-model/drools-mvel-parser/src/main/javacc-support/org/drools/mvel/parser/GeneratedMvelParserBase.java
+    drools-model/drools-mvel-parser/src/main/javacc-support/org/drools/mvel/parser/GeneratedMvelParserTokenManagerBase.java
+    drools-model/drools-mvel-parser/src/main/javacc-support/org/drools/mvel/parser/ModifierHolder.java
+    drools-model/drools-mvel-parser/src/main/javacc-support/org/drools/mvel/parser/RangedList.java
+    drools-model/drools-mvel-parser/src/main/javacc-support/org/drools/mvel/parser/TokenBase.java
+
+Portions derived from JavaParser (https://github.com/javaparser/javaparser).
+Copyright (C) 2007-2010 Júlio Vilmar Gesser.
+Copyright (C) 2011, 2013-2016 The JavaParser Team.
+Copyright (C) 2011, 2013-2021 The JavaParser Team (GeneratedMvelParserBase,
+GeneratedMvelParserTokenManagerBase and TokenBase).
+Copyright 2019 Red Hat, Inc. and/or its affiliates.
+JavaParser is dual licensed under the LGPL and Apache License, Version 2.0.
+This distribution uses the Apache License, Version 2.0.
+
+------------------------------------------------------------------------------------
+for drools-util/src/main/java/org/drools/util/MethodUtils.java
+    drools-drl/drools-drl-parser/src/main/java/org/drools/drl/parser/lang/dsl/AntlrDSLMappingEntry.java
+
+Portions shared with MVEL 2.0 (org.mvel2.util.ParseTools).
+Copyright (C) 2007 The Codehaus
+Mike Brock, Dhanji Prasanna, John Graham, Mark Proctor
+Licensed under the Apache License, Version 2.0.
 
 ------------------------------------------------------------------------------------
 for drools-model/drools-canonical-model/src/main/java/org/drools/model/bitmask/OpenBitSet.java
@@ -517,6 +611,12 @@ for drools-util/src/main/java/org/drools/util/StringUtils.java
 Licensed under the Apache License, Version 2.0 (the "License");
 
 ------------------------------------------------------------------------------------
+for optaplanner-core/optaplanner-core-impl/src/main/java/org/optaplanner/core/impl/domain/common/ReflectionHelper.java
+
+Copyright Red Hat Inc. and Hibernate Authors
+Licensed under the Apache License, Version 2.0
+
+------------------------------------------------------------------------------------
 for kie-dmn/kie-dmn-pmml-tests-parent/kie-dmn-pmml-tests/src/test/resources/org/kie/dmn/pmml/test_naive_bayes.pmml
     kie-dmn/kie-dmn-ruleset2dmn-parent/kie-dmn-ruleset2dmn/src/test/resources/Churn Rules from SPSS Modeler.xml
     kie-dmn/kie-dmn-ruleset2dmn-parent/kie-dmn-ruleset2dmn/src/test/resources/adult.pmml
@@ -558,6 +658,21 @@ for kie-dmn/kie-dmn-pmml-tests-parent/kie-dmn-pmml-tests/src/test/resources/org/
     kie-pmml-trusty/kie-pmml-models/kie-pmml-models-tests/src/test/resources/MiningModel_Mixed.pmml
     kie-pmml-trusty/kie-pmml-models/kie-pmml-models-tree/kie-pmml-models-tree-compiler/src/test/resources/TreeSample.pmml
     kie-pmml-trusty/kie-pmml-models/kie-pmml-models-tree/kie-pmml-models-tree-compiler/src/test/resources/TreeSimplified.pmml
+    kogito-codegen-modules/kogito-codegen-predictions/src/test/resources/prediction/test_miningmodel.pmml
+    kogito-codegen-modules/kogito-codegen-predictions/src/test/resources/prediction/test_multiplemodels.pmml
+    kogito-codegen-modules/kogito-codegen-predictions/src/test/resources/prediction/test_regression.pmml
+    kogito-codegen-modules/kogito-codegen-predictions/src/test/resources/prediction/test_scorecard.pmml
+    kogito-drools/kogito-pmml/src/test/resources/org/kie/kogito/pmml/test_regression.pmml
+    kogito-drools/kogito-pmml/src/test/resources/org/kie/kogito/pmml/test_tree.pmml
+    kogito-drools/kogito-scenario-simulation/src/test/resources/dmnPmml/test_regression.pmml
+    kogito-drools/kogito-scenario-simulation/src/test/resources/dmnPmml/test_tree.pmml
+    kogito-quarkus/extensions/kogito-quarkus-predictions-extension/kogito-quarkus-predictions-integration-test/src/main/resources/PMMLRegression.pmml
+    kogito-quarkus/integration-tests/integration-tests-quarkus-norest/src/main/resources/PMMLRegression.pmml
+    kogito-quarkus/integration-tests/integration-tests-quarkus-predictions/src/main/resources/PMMLRegression.pmml
+    kogito-quarkus/integration-tests/integration-tests-quarkus-predictions/src/main/resources/PMMLTree.pmml
+    kogito-springboot/integration-tests/integration-tests-springboot-decisions-it/src/main/resources/PMMLRegression.pmml
+    kogito-springboot/integration-tests/integration-tests-springboot-decisions-it/src/main/resources/PMMLTree.pmml
+    kogito-springboot/integration-tests/integration-tests-springboot-norest-it/src/main/resources/PMMLRegression.pmml
 
 Copyright (c) 2020 jovyan
 (C) Copyright IBM Corp. 1994, 2021

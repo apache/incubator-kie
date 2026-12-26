@@ -48,4 +48,20 @@
     <module>integration-tests-jobs-service-quarkus</module>
   </modules>
 
+  <profiles>
+    <profile>
+      <id>apache-release</id>
+      <activation>
+        <property>
+          <name>kie.release.build</name>
+          <value>true</value>
+        </property>
+      </activation>
+      <properties>
+        <!-- The Alpine PostgreSQL JAR bundles standalone GCC runtimes. Prefix the regular exclusions. -->
+        <quarkus.kie.release-postgres-exclusions>io.zonky.test.postgres:embedded-postgres-binaries-linux-amd64-alpine,</quarkus.kie.release-postgres-exclusions>
+      </properties>
+    </profile>
+  </profiles>
+
 </project>
