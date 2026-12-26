@@ -2433,7 +2433,6 @@
                every runner, and external rule JARs may not be in the warm cache.
                Activate -Prun-enforcer to include these deps. -->
           <executions>
-          <executions>
             <execution>
               <id>no-managed-deps</id>
               <goals>
