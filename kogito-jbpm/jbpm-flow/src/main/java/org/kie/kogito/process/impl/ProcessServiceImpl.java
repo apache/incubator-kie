@@ -240,12 +240,32 @@ public class ProcessServiceImpl implements ProcessService {
         return application.unitOfWorkExecutor().execute(() -> {
             return process.instances()
                     .findById(processInstanceId)
-                    .map(pi -> {
-                        WorkItem workItem = pi.workItem(workItemId, policy);
-                        pi.transitionWorkItem(workItemId, process.newTransition(workItem, phaseId, model.toMap(), policy));
-                        return pi.variables().toModel();
-                    });
+                    .flatMap(pi -> lookupWorkItem(pi, workItemId, policy).flatMap(workItem -> {
+                        try {
+                            pi.transitionWorkItem(workItemId, process.newTransition(workItem, phaseId, model.toMap(), policy));
+                        } catch (WorkItemNotFoundException e) {
+                            // the lookup above and the transition run under separate process instance lock scopes, so a
+                            // concurrent request may have completed the work item in between
+                            if (workItemId.equals(e.getWorkItemId())) {
+                                return Optional.<R> empty();
+                            }
+                            throw e;
+                        }
+                        return Optional.of(pi.variables().toModel());
+                    }));
         });
+    }
+
+    /**
+     * Looks up a work item by id, returning an empty optional (instead of throwing) when the process instance
+     * has no such work item, e.g. because it has already been completed.
+     */
+    private <T extends Model> Optional<WorkItem> lookupWorkItem(ProcessInstance<T> pi, String workItemId, Policy policy) {
+        try {
+            return Optional.of(pi.workItem(workItemId, policy));
+        } catch (WorkItemNotFoundException e) {
+            return Optional.empty();
+        }
     }
 
     @Override
@@ -256,7 +276,7 @@ public class ProcessServiceImpl implements ProcessService {
             Function<WorkItem, R> mapper) {
         return process.instances()
                 .findById(id, ProcessInstanceReadMode.READ_ONLY)
-                .map(pi -> pi.workItem(taskId, policy))
+                .flatMap(pi -> lookupWorkItem(pi, taskId, policy))
                 .map(mapper);
     }
 

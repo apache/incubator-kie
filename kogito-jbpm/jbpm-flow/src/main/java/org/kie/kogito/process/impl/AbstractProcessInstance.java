@@ -623,7 +623,17 @@ public abstract class AbstractProcessInstance<T extends Model> implements Proces
     public <R> R executeInWorkflowProcessInstanceRead(Function<WorkflowProcessInstanceImpl, R> execution) {
         return processInstanceLockStrategy.executeOperation(id, () -> {
             WorkflowProcessInstanceImpl workflowProcessInstance = internalLoadProcessInstanceState();
-            R outcome = execution.apply(workflowProcessInstance);
+            R outcome;
+            try {
+                outcome = execution.apply(workflowProcessInstance);
+            } catch (Throwable th) {
+                // same cleanup as executeInWorkflowProcessInstance: disconnect, so the signal listeners are removed
+                if (workflowProcessInstance.getKnowledgeRuntime() != null) {
+                    disconnect();
+                }
+                internalUnloadState();
+                throw th;
+            }
             internalUnloadProcessInstanceState();
             return outcome;
         });
