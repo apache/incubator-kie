@@ -40,6 +40,7 @@ import java.io.Reader;
 import java.io.Writer;
 import java.net.JarURLConnection;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.URL;
 import java.net.URLConnection;
 import java.nio.charset.Charset;
@@ -357,7 +358,11 @@ public class NativeJavaCompiler extends AbstractJavaCompiler {
                 List<JavaFileObject> result = new ArrayList<>();
                 while (urlEnumeration.hasMoreElements()) { // one URL for each jar on the classpath that has the given package
                     URL packageFolderURL = urlEnumeration.nextElement();
-                    if (!new File(packageFolderURL.getFile()).isDirectory()) {
+                    File packageFolder = toDirectory(packageFolderURL);
+                    if (packageFolder != null) {
+                        // classes exposed as an exploded directory (e.g. a reactor module's target/classes) rather than a jar
+                        result.addAll(processDirectory(packageName, packageFolder));
+                    } else {
                         if (result == null) {
                             result = processJar(packageFolderURL);
                         } else {
@@ -372,6 +377,36 @@ public class NativeJavaCompiler extends AbstractJavaCompiler {
             } catch (IOException e) {
                 return Collections.emptyList();
             }
+        }
+
+        /**
+         * Returns the directory a {@code file:} URL points to, or null if the URL is not a file URL or not a directory.
+         * The URL is converted through {@link URI} so that percent-encoded characters (e.g. spaces) and Windows paths
+         * are decoded correctly, which {@link URL#getFile()} does not do.
+         */
+        private File toDirectory(URL url) {
+            if (!"file".equals(url.getProtocol())) {
+                return null;
+            }
+            try {
+                File folder = new File(url.toURI());
+                return folder.isDirectory() ? folder : null;
+            } catch (URISyntaxException | IllegalArgumentException e) {
+                return null;
+            }
+        }
+
+        private List<JavaFileObject> processDirectory(String packageName, File packageFolder) {
+            List<JavaFileObject> result = new ArrayList<>();
+            File[] classFiles = packageFolder.listFiles((dir, name) -> name.endsWith(".class"));
+            if (classFiles != null) {
+                for (File classFile : classFiles) {
+                    String simpleName = classFile.getName();
+                    String binaryName = packageName + "." + simpleName.substring(0, simpleName.length() - 6);
+                    result.add(new CustomJavaFileObject(binaryName, classFile.toURI()));
+                }
+            }
+            return result;
         }
 
         private List<JavaFileObject> processJar(URL packageFolderURL) throws IOException {
