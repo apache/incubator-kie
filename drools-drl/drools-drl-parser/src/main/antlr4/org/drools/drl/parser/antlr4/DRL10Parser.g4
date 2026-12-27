@@ -415,10 +415,10 @@ lhsNot : DRL_NOT ( LPAREN lhsExpression RPAREN | lhsPatternBind ) ;
 lhsEval : DRL_EVAL LPAREN conditionalOrExpression RPAREN ;
 
 /**
- * lhsForall := FORALL LEFT_PAREN lhsPatternBind+ RIGHT_PAREN
+ * lhsForall := FORALL LEFT_PAREN ( lhsPatternBind COMMA? )+ RIGHT_PAREN
  */
 
-lhsForall : DRL_FORALL LPAREN lhsPatternBind+ RPAREN ;
+lhsForall : DRL_FORALL LPAREN ( lhsPatternBind COMMA? )+ RPAREN ;
 
 /**
  * lhsAccumulate := (ACCUMULATE|ACC) LEFT_PAREN lhsAnd (COMMA|SEMICOLON)
