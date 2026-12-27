@@ -61,6 +61,7 @@
     <!-- quarkus-bom alignment; smallrye-open-api 4.2.4 requires jandex 3.5, so it is pinned in the same scope as jandex. -->
     <version.io.smallrye-open-api>4.2.4</version.io.smallrye-open-api>
     <version.io.smallrye.openapi.core>4.2.4</version.io.smallrye.openapi.core>
+    <version.org.eclipse.yasson.legacy>3.0.5</version.org.eclipse.yasson.legacy>
     <!-- Framework-specific pins moved out of kie-parent: only this tree declares these artifacts. -->
     <version.io.smallrye-health>4.3.0</version.io.smallrye-health>
     <version.com.github.stephenc.jcip>1.0-1</version.com.github.stephenc.jcip>
@@ -243,6 +244,13 @@
         <groupId>io.opentelemetry</groupId>
         <artifactId>opentelemetry-api</artifactId>
         <version>${version.io.opentelemetry.api}</version>
+      </dependency>
+      <!-- CVE-2026-132043: quarkus-bom 3.33.x manages yasson 3.0.4 (vulnerable). 3.0.5 is the last release of the legacy
+           org.eclipse:yasson coordinate and redirects to org.eclipse.yasson:yasson, managed in kie-parent. -->
+      <dependency>
+        <groupId>org.eclipse</groupId>
+        <artifactId>yasson</artifactId>
+        <version>${version.org.eclipse.yasson.legacy}</version>
       </dependency>
       <dependency>
         <groupId>io.quarkus</groupId>
