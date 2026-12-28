@@ -19,6 +19,7 @@
 package org.kie.dmn.core.ast;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -89,18 +90,19 @@ public class DMNLiteralExpressionEvaluator
         EvaluationContextImpl ectx = feelInstance.newEvaluationContext(List.of(liListener), result.getContext().getAll());
         ectx.setDMNRuntime(dmrem.getRuntime());
         // in case an exception is thrown, the parent node will report it
-        Set<FEELEvent> previousFeelEvents = result.getMessages(DMNMessage.Severity.WARN, DMNMessage.Severity.ERROR)
-                .stream()
-                .map(DMNMessage::getFeelEvent)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
+        // Messages are only ever appended, so the messages present before the evaluation are the first ones of the list afterwards
+        List<DMNMessage> messages = result.getMessages();
+        int messagesBefore = messages.size();
         Object val = feelInstance.evaluate(expression, ectx);
-        Set<FEELEvent> currentFeelEvents = result.getMessages(DMNMessage.Severity.WARN, DMNMessage.Severity.ERROR)
-                .stream()
-                .map(DMNMessage::getFeelEvent)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
-        currentFeelEvents.removeAll(previousFeelEvents);
+        Set<FEELEvent> currentFeelEvents;
+        if (messages.size() == messagesBefore) {
+            // nothing was added by the evaluation: no new FEEL events to report
+            currentFeelEvents = Collections.emptySet();
+        } else {
+            Set<FEELEvent> previousFeelEvents = warnOrErrorFeelEvents(messages.subList(0, messagesBefore));
+            currentFeelEvents = warnOrErrorFeelEvents(messages);
+            currentFeelEvents.removeAll(previousFeelEvents);
+        }
         boolean error = false;
         for (FEELEvent captured : liListener.events) {
             MsgUtil.reportMessage(LOG,
@@ -131,6 +133,14 @@ public class DMNLiteralExpressionEvaluator
         Severity severity = error ? Severity.ERROR : Severity.INFO;
         ResultType resultType = getFEELDialectAdaptedResultType(severity, val, feelInstance.getFeelDialect());
         return new EvaluatorResultImpl(val, resultType);
+    }
+
+    private static Set<FEELEvent> warnOrErrorFeelEvents(List<DMNMessage> messages) {
+        return messages.stream()
+                .filter(m -> m.getSeverity() == DMNMessage.Severity.WARN || m.getSeverity() == DMNMessage.Severity.ERROR)
+                .map(DMNMessage::getFeelEvent)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
     }
 
     /**
