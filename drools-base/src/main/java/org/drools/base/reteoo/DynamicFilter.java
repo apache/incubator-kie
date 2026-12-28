@@ -171,18 +171,24 @@ public class DynamicFilter {
                 }
             }
         } else {
-            int end = size;
-            for (int i = 0; i < end; i++) {
-                SignalAdapter adapter = adapters[i];
-                if (adapter == null || adapter.getRegistrationStamp() >= deliveryMark) {
-                    continue;
-                }
-                if (betaConstraint.isAllowedLeft(betaContextEntry, adapter.getAnchorTuple(), factHandle, valueResolver)) {
-                    adapter.receive(valueResolver, factHandle);
-                }
-            }
-            // The filter outlives every left tuple: a context that was filled must not keep the last one reachable.
-            betaContextEntry.resetTuple();
+            assertObjectBeta(factHandle, deliveryMark, valueResolver);
         }
+    }
+
+    private void assertObjectBeta(final FactHandle factHandle,
+                                  final long deliveryMark,
+                                  final ValueResolver valueResolver) {
+        int end = size;
+        for (int i = 0; i < end; i++) {
+            SignalAdapter adapter = adapters[i];
+            if (adapter == null || adapter.getRegistrationStamp() >= deliveryMark) {
+                continue;
+            }
+            if (betaConstraint.isAllowedLeft(betaContextEntry, adapter.getAnchorTuple(), factHandle, valueResolver)) {
+                adapter.receive(valueResolver, factHandle);
+            }
+        }
+        // The filter outlives every left tuple: a context that was filled must not keep the last one reachable.
+        betaContextEntry.resetTuple();
     }
 }
