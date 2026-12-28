@@ -18,7 +18,9 @@
  */
 package org.kie.dmn.feel.util;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.kie.dmn.feel.lang.FEELProperty;
@@ -46,6 +48,20 @@ class EvalHelperTest {
         assertThat(EvalHelper.getGenericAccessor(TestPojo.class, "aProperty")).as("getGenericAccessor should work on Java bean accessors.").isEqualTo(expectedAccessor);
 
         assertThat(EvalHelper.getGenericAccessor(TestPojo.class, "feelPropertyIdentifier")).as("getGenericAccessor should work for methods annotated with '@FEELProperty'.").isEqualTo(expectedAccessor);
+    }
+
+    @Test
+    void getGenericAccessorCachesMissingAccessor() throws ReflectiveOperationException {
+        Field cacheField = EvalHelper.class.getDeclaredField("accessorCache");
+        cacheField.setAccessible(true);
+        Map<?, ?> cache = (Map<?, ?>) cacheField.get(null);
+
+        int sizeBefore = cache.size();
+        assertThat(EvalHelper.getGenericAccessor(TestPojo.class, "missingPropertyForCacheTest")).isNull();
+        assertThat(cache).as("a missing accessor should be cached, to avoid looking it up again on every call").hasSize(sizeBefore + 1);
+
+        assertThat(EvalHelper.getGenericAccessor(TestPojo.class, "missingPropertyForCacheTest")).isNull();
+        assertThat(cache).as("the second lookup should be served from the cache").hasSize(sizeBefore + 1);
     }
 
 

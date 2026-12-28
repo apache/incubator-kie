@@ -52,7 +52,12 @@ import org.slf4j.LoggerFactory;
 public class EvalHelper {
     public static final Logger LOG = LoggerFactory.getLogger( EvalHelper.class );
 
-    private static final Map<AccessorCacheKey, Method> accessorCache = new ConcurrentHashMap<>();
+    private static final Map<AccessorCacheKey, CachedAccessor> accessorCache = new ConcurrentHashMap<>();
+
+    // ConcurrentHashMap#computeIfAbsent does not store null: this holder allows caching a missing accessor (null method),
+    // which would otherwise be looked up again on every call
+    private record CachedAccessor(Method method) {
+    }
 
     public static class PropertyValueResult implements FEELPropertyAccessible.AbstractPropertyValueResult {
 
@@ -266,13 +271,13 @@ public class EvalHelper {
                 new AccessorCacheKey( clazz.getClassLoader(), clazz.getCanonicalName(), field );
 
         return accessorCache.computeIfAbsent(accessorCacheKey, key ->
-        	Stream.of( clazz.getMethods() )
+        	new CachedAccessor(Stream.of( clazz.getMethods() )
             .filter( m -> Optional.ofNullable( m.getAnnotation( FEELProperty.class ) )
                     .map( ann -> ann.value().equals( field ) )
                     .orElse( false )
             )
             .findFirst()
-            .orElse( getAccessor( clazz, field ) ));
+            .orElse( getAccessor( clazz, field ) ))).method();
     }
 
     public static void clearGenericAccessorCache() {
