@@ -52,4 +52,4 @@ In this module you will find all the add-ons supported by the community for Quar
 
 ## Contributing
 
-To know more about creating a new add-on, please check the main `addons` module [README](../../addons/README.md).
+To know more about creating a new add-on, please check the main `addons` module [README](../../kogito-addons/README.md).

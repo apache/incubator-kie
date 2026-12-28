@@ -32,11 +32,11 @@ The following table lists all the add-ons, independent of runtime implementation
 
 ### Quarkus Implementation
 
-See the [Quarkus Add-Ons](../quarkus/addons) documentation.
+See the [Quarkus Add-Ons](../kogito-quarkus/addons) documentation.
 
 ### Spring Boot Implementation
 
-See the [Spring Boot Add-Ons](../springboot/addons) documentation.
+See the [Spring Boot Add-Ons](../kogito-springboot/addons) documentation.
 
 ## Modules organization
 
@@ -48,9 +48,9 @@ At the root of this project you will find:
 
 The add-ons for Quarkus/Spring Boot you will find in their own modules in the root of this repository:
 
-1. [`quarkus/addons`](../quarkus/addons) - contains the add-ons for Quarkus. If your Kogito project is built with
+1. [`quarkus/addons`](../kogito-quarkus/addons) - contains the add-ons for Quarkus. If your Kogito project is built with
    Quarkus, use the dependencies listed in this sub-module
-2. [`springboot/addons`](../springboot/addons) - contains the add-ons for Spring Boot. These dependencies are meant to
+2. [`springboot/addons`](../kogito-springboot/addons) - contains the add-ons for Spring Boot. These dependencies are meant to
    use only with Kogito projects built with Spring Boot
 
 Inside each of these modules, you will find the add-ons organized by its capabilities.
@@ -94,7 +94,7 @@ In general, the add-on name is composed like `kogito-addons-{runtime}-{capabilit
   the capability. It's more a way to differentiate the implementations.
 
 The core add-ons don't have a `runtime` prefix either because they are the bases for the implementation by a runtime, or
-they are a generic implementation that can work either on [Quarkus](../quarkus/addons) or [Spring Boot](../quarkus/addons).
+they are a generic implementation that can work either on [Quarkus](../kogito-quarkus/addons) or [Spring Boot](../kogito-springboot/addons).
 Check the [listing above](#addons-catalog) of the add-ons to find out more.
 
 ## Creating a new Kogito Add-on
@@ -111,10 +111,10 @@ knowledge of the Kogito engine internals. Then follow these steps:
 2. Do not use any dependencies from Quarkus or Spring Boot in `common` module. Your add-on must only have code to support
    your capability. New dependencies must be added to the [kogito-build](../kogito-build/kogito-build-parent) BOM.
 3. Create the same capability under the `addons` module in the runtime module you wish to add support (
-   [`quarkus`](../quarkus/addons) or [`springboot`](../springboot/addons)). You can give support to
+   [`quarkus`](../kogito-quarkus/addons) or [`springboot`](../kogito-springboot/addons)). You can give support to
    one add-on only. Make the reason for your decision clear and discuss this decision with the community.
 4. If your capability can have multiple implementations, add at least one flavor under `{runtime}/addons/{capability}`
-   module. See [`monitoring`](../quarkus/addons/monitoring) as an example
+   module. See [`monitoring`](../kogito-quarkus/addons/monitoring) as an example
 5. Document each top-level module with a `README.md` and make it clear what your add-on is capable to do
 6. Create an example of usage in the [`kogito-examples`](https://github.com/kiegroup/kogito-examples) repository
 
