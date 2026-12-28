@@ -53,7 +53,7 @@ public class Sequence implements RuleConditionElement {
 
     private Pattern[] filters;
 
-    private Step[] steps;
+    private final Step[] steps;
 
     private LogicGate[] gates;
 

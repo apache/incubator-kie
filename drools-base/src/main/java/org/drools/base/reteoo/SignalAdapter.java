@@ -24,10 +24,10 @@ import org.drools.base.reteoo.sequencing.signalprocessors.SignalProcessor;
 import org.kie.api.runtime.rule.FactHandle;
 
 public class SignalAdapter {
-    private SignalProcessor output;
+    private final SignalProcessor output;
     private final long      signalBitMask;
-    private int             filterIndex;
-    private SequenceMemory  memory;
+    private final int       filterIndex;
+    private final SequenceMemory memory;
     private final DynamicFilter filter;
     // The left tuple of the sequencer memory, which never changes: the beta walk reads it for every waiting tuple.
     private final BaseTuple anchorTuple;

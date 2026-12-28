@@ -33,7 +33,7 @@ public class LogicGate extends SignalProcessor {
 
     public static final int TIMEOUT = 0, DELAY = 1, DELAY_FROM_MATCH = 2;
 
-    protected long allMatched;
+    protected final long allMatched;
 
     private long matchedBit;
 
@@ -53,9 +53,9 @@ public class LogicGate extends SignalProcessor {
 
     private final int[] filterIndexes;
 
-    private int[] signalAdapterIndexes;
+    private final int[] signalAdapterIndexes;
 
-    private boolean statusCanRevert;
+    private final boolean statusCanRevert;
 
     private boolean vetoInput;
 
@@ -66,17 +66,15 @@ public class LogicGate extends SignalProcessor {
     private PropagationTimer propagationTimer;
 
     public LogicGate(LongBiPredicate predicate, int gateIndex, int[] filterIndexes, int[] signalAdapterIndexes, int nbrOfInputGates) {
-        this(CUSTOM, predicate, gateIndex, filterIndexes, signalAdapterIndexes, nbrOfInputGates);
+        this(predicate, gateIndex, filterIndexes, signalAdapterIndexes, nbrOfInputGates, false);
     }
 
     public LogicGate(int op, int gateIndex, int[] filterIndexes, int[] signalAdapterIndexes, int nbrOfInputGates) {
-        this(op, null, gateIndex, filterIndexes, signalAdapterIndexes, nbrOfInputGates);
-        if (op < AND || op >= CUSTOM) {
-            throw new IllegalArgumentException("LogicGate op must be AND, OR, XOR, XNOR, NOR or NAND (0 to 5); got " + op);
-        }
+        this(op, gateIndex, filterIndexes, signalAdapterIndexes, nbrOfInputGates, false);
     }
 
-    private LogicGate(int op, LongBiPredicate predicate, int gateIndex, int[] filterIndexes, int[] signalAdapterIndexes, int nbrOfInputGates) {
+    private LogicGate(int op, LongBiPredicate predicate, int gateIndex, int[] filterIndexes, int[] signalAdapterIndexes,
+                      int nbrOfInputGates, boolean statusCanRevert) {
         this.op        = op;
         this.predicate = predicate;
 
@@ -88,23 +86,27 @@ public class LogicGate extends SignalProcessor {
             throw new IllegalArgumentException(
                     "LogicGate supports at most " + Long.SIZE + " inputs; got " + totalInputs);
         }
+        long all = 0L;
         for (int i = 0; i < totalInputs; i++) {
-            allMatched = allMatched | (1L << i);
+            all = all | (1L << i);
         }
+        this.allMatched = all;
 
-        this.gateIndex = gateIndex;
+        this.gateIndex       = gateIndex;
+        this.statusCanRevert = statusCanRevert;
     }
 
     public LogicGate(LongBiPredicate predicate, int gateIndex, int[] filterIndexes,
                      int[] signalAdapterIndexes, int nbrOfInputGates, boolean statusCanRevert) {
-        this(predicate, gateIndex, filterIndexes, signalAdapterIndexes, nbrOfInputGates);
-        this.statusCanRevert = statusCanRevert;
+        this(CUSTOM, predicate, gateIndex, filterIndexes, signalAdapterIndexes, nbrOfInputGates, statusCanRevert);
     }
 
     public LogicGate(int op, int gateIndex, int[] filterIndexes,
                      int[] signalAdapterIndexes, int nbrOfInputGates, boolean statusCanRevert) {
-        this(op, gateIndex, filterIndexes, signalAdapterIndexes, nbrOfInputGates);
-        this.statusCanRevert = statusCanRevert;
+        this(op, null, gateIndex, filterIndexes, signalAdapterIndexes, nbrOfInputGates, statusCanRevert);
+        if (op < AND || op >= CUSTOM) {
+            throw new IllegalArgumentException("LogicGate op must be AND, OR, XOR, XNOR, NOR or NAND (0 to 5); got " + op);
+        }
     }
 
     // current is always a subset of allMatched, so the "& b" of the Gates functions is not needed

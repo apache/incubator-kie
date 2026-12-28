@@ -208,9 +208,9 @@ public class SequenceNode extends LeftTupleSource
 
         private static final long serialVersionUID = 510l;
 
-        private TupleMemory       leftTupleMemory;
+        private final TupleMemory leftTupleMemory;
 
-        private TupleSets         stagedChildTuples;
+        private final TupleSets   stagedChildTuples;
 
         private SegmentMemory     memory;
 
@@ -253,9 +253,9 @@ public class SequenceNode extends LeftTupleSource
         // Incremented by reset(). Sequencer memories created before a reset report themselves invalid.
         private int generation;
 
-        private DynamicFilter[] filters;
+        private final DynamicFilter[] filters;
 
-        private SequenceNode node;
+        private final SequenceNode node;
 
         private long          nodePosMaskBit;
 

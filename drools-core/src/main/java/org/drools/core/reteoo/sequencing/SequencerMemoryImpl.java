@@ -50,9 +50,9 @@ public class SequencerMemoryImpl implements SequencerMemory {
 
     private final LeftTupleSink sink;
 
-    private Sequencer sequencer;
+    private final Sequencer sequencer;
 
-    private SequenceNodeMemory nodeMemory;
+    private final SequenceNodeMemory nodeMemory;
 
     private final SequenceMemory[] stack;
 

@@ -27,8 +27,8 @@ import org.drools.base.rule.constraint.BetaConstraint;
 import org.kie.api.runtime.rule.FactHandle;
 
 public class DynamicFilter {
-    private AlphaNodeFieldConstraint  constraint;
-    private int                       adapterIndex;
+    private final AlphaNodeFieldConstraint constraint;
+    private final int                 adapterIndex;
     private final long[]              activeMask;
     private final long                activeBit;
 
