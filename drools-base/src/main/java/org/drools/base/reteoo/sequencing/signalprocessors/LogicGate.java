@@ -33,37 +33,37 @@ public class LogicGate extends SignalProcessor {
 
     public static final int TIMEOUT = 0, DELAY = 1, DELAY_FROM_MATCH = 2;
 
+    private final int gateIndex;
+
     protected final long allMatched;
 
     private long matchedBit;
 
-    private SignalProcessor output;
-
-    private SignalProcessor reversionOutput;
-
-    private final LongBiPredicate predicate;
-
     private final int op;
 
-    private final int gateIndex;
+    private SignalProcessor output;
 
-    private LogicGate[] inputGates = EMPTY_INPUT_GATES;
-
-    private ConditionalSignalCounter[] inputCounters = EMPTY_INPUT_COUNTERS;
+    private final boolean statusCanRevert;
 
     private final int[] filterIndexes;
 
     private final int[] signalAdapterIndexes;
 
-    private final boolean statusCanRevert;
+    private LogicGate[] inputGates = EMPTY_INPUT_GATES;
+
+    private ConditionalSignalCounter[] inputCounters = EMPTY_INPUT_COUNTERS;
+
+    private PropagationTimer propagationTimer;
+
+    private SignalProcessor reversionOutput;
+
+    private final LongBiPredicate predicate;
 
     private boolean vetoInput;
 
     private static final LogicGate[] EMPTY_INPUT_GATES = new LogicGate[0];
 
     private static final ConditionalSignalCounter[] EMPTY_INPUT_COUNTERS = new ConditionalSignalCounter[0];
-
-    private PropagationTimer propagationTimer;
 
     public LogicGate(LongBiPredicate predicate, int gateIndex, int[] filterIndexes, int[] signalAdapterIndexes, int nbrOfInputGates) {
         this(predicate, gateIndex, filterIndexes, signalAdapterIndexes, nbrOfInputGates, false);
