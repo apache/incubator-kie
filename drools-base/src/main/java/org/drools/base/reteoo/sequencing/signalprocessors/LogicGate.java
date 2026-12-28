@@ -28,6 +28,7 @@ import org.drools.base.time.JobHandle;
 import org.drools.base.time.Trigger;
 import org.drools.base.time.impl.Timer;
 
+// Call sites and inlining record: docs/sequencing-call-sites.md
 public class LogicGate extends SignalProcessor {
     public static final int AND = 0, OR = 1, XOR = 2, XNOR = 3, NOR = 4, NAND = 5, CUSTOM = 6;
 
