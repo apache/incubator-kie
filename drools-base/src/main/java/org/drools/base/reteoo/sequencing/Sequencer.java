@@ -56,6 +56,23 @@ public class Sequencer {
         if (sequences[0].getSequenceIndex() != 0) {
             throw new IllegalArgumentException("The root sequence must have index 0; got " + sequences[0].getSequenceIndex());
         }
+        // The slot list is shared by the node: an output slot below the filter count would overwrite a filter's fact handle.
+        int filterCount = sequence.getFilters() == null ? 0 : sequence.getFilters().length;
+        for (int i = 0; i < sequences.length; i++) {
+            int slot = sequences[i].getOutputSlot();
+            if (slot != -1) {
+                if (slot < filterCount) {
+                    throw new IllegalArgumentException("Sequence " + sequences[i].getSequenceIndex() + " has output slot " + slot +
+                                                       ", which is not -1 and is below the node's filter count " + filterCount);
+                }
+                for (int j = 0; j < i; j++) {
+                    if (sequences[j].getOutputSlot() == slot) {
+                        throw new IllegalArgumentException("Sequences " + sequences[j].getSequenceIndex() + " and " +
+                                                           sequences[i].getSequenceIndex() + " share output slot " + slot);
+                    }
+                }
+            }
+        }
     }
 
     public static List<Sequence> populateSequences(Sequence sequence, List<Sequence> list) {

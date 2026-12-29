@@ -43,6 +43,8 @@ import org.drools.core.common.InternalFactHandle;
 import org.drools.mvel.integrationtests.phreak.A;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -332,6 +334,51 @@ public class PhreakSequencerEventHistoryTest extends AbstractPhreakSequencerSubs
 
         Sequence recordingRoot = new Sequence(0, null, null, true, -1, step(gate(0, 0)));
         assertThatCode(() -> new Sequencer(recordingRoot)).doesNotThrowAnyException();
+    }
+
+    @ParameterizedTest(name = "output slot {0}")
+    @ValueSource(ints = {-2, 0, 3})
+    public void sequencerRejectsAChildOutputSlotBelowTheFilterCountOfFour(int slot) {
+        seq1 = new Sequence(1, null, null, false, slot, step(gate(0, 1)));
+        seq0 = new Sequence(0, step(gate(0, 0)), Step.of(seq1));
+        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern, epattern});
+
+        assertThatThrownBy(() -> new Sequencer(seq0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Sequence 1 has output slot " + slot + ", which is not -1 and is below the node's filter count 4");
+    }
+
+    @Test
+    public void sequencerAcceptsAChildOutputSlotEqualToTheFilterCount() {
+        seq1 = new Sequence(1, null, null, false, 4, step(gate(0, 1)));
+        seq0 = new Sequence(0, step(gate(0, 0)), Step.of(seq1));
+        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern, epattern});
+
+        assertThatCode(() -> new Sequencer(seq0)).doesNotThrowAnyException();
+    }
+
+    @Test
+    public void sequencerRejectsTwoChildrenThatShareAnOutputSlot() {
+        seq1 = new Sequence(1, null, null, false, OUTPUT_SLOT, step(gate(0, 1)));
+        seq2 = new Sequence(2, null, null, false, OUTPUT_SLOT, step(gate(0, 2)));
+        seq0 = new Sequence(0, Step.of(seq1), Step.of(seq2), step(gate(0, 0)));
+        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern, epattern});
+
+        assertThatThrownBy(() -> new Sequencer(seq0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Sequences 1 and 2 share output slot 4");
+    }
+
+    @Test
+    public void sequencerRejectsAGrandchildThatSharesItsParentsOutputSlot() {
+        seq2 = new Sequence(2, null, null, false, OUTPUT_SLOT, step(gate(0, 2)));
+        seq1 = new Sequence(1, null, null, false, OUTPUT_SLOT, step(gate(0, 1)), Step.of(seq2));
+        seq0 = new Sequence(0, step(gate(0, 0)), Step.of(seq1));
+        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern, epattern});
+
+        assertThatThrownBy(() -> new Sequencer(seq0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Sequences 1 and 2 share output slot 4");
     }
 
     @Test

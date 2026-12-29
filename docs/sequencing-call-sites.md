@@ -48,12 +48,15 @@ line can sit under a tree it does not belong to. The figures below come from one
 whose lines are contiguous: the C2 compilation whose root is
 `SequenceNode$AlphaAdapter::assertObject` (its call of `DynamicFilter::assertObject` is at
 bytecode 103 of that method, as the first line shows). Depth is the level below that root
-as `PrintInlining` indents it; the depth of Plan 6.10's hand count, which numbers
-`AlphaAdapter.assertObject` 1, is one more.
+as `PrintInlining` indents it. Plan 6.10's hand count numbers `AlphaAdapter.assertObject` 1,
+so its depth is one more, except at `LogicGate.consume` and `onMatched`, where it is two
+more: the Plan counts the optional counter as a level of its own (`LogicGate.consume` is its
+5, here 3), and merges `onMatched → propagate` into one level (its 6; here `onMatched` 4 and
+`propagate` 5).
 
 | Method (Plan 6.15 list) | Inlined | Depth | Line of the output |
 |---|---|---|---|
-| `AlphaAdapter.assertObject` | root of its own compilation; inlined at depth 3 of a compilation rooted above `ObjectTypeNode::propagateAssert`; not inlined in another | 0 | `@ 7   org.drools.core.reteoo.SequenceNode$AlphaAdapter::assertObject (168 bytes)   inline (hot)` and `@ 7   org.drools.core.reteoo.SequenceNode$AlphaAdapter::assertObject (168 bytes)   already compiled into a big method` |
+| `AlphaAdapter.assertObject` | root of its own compilation; inlined at depth 3 of a compilation rooted above `ObjectTypeNode::propagateAssert`; not inlined in another | 0 | none: a root has no line of its own. The two `@ 7` lines are the other compilations, the depth-3 inlining and the refusal: `@ 7   org.drools.core.reteoo.SequenceNode$AlphaAdapter::assertObject (168 bytes)   inline (hot)` and `@ 7   org.drools.core.reteoo.SequenceNode$AlphaAdapter::assertObject (168 bytes)   already compiled into a big method` |
 | `DynamicFilter.assertObject` | yes | 1 | `@ 103   org.drools.base.reteoo.DynamicFilter::assertObject (88 bytes)   inline (hot)` |
 | `SignalAdapter.receive` | yes | 2 | `@ 68   org.drools.base.reteoo.SignalAdapter::receive (44 bytes)   inline (hot)` |
 | `ConditionalSignalCounter.consume` | not on this benchmark's path | — | no line |

@@ -26,6 +26,7 @@ import org.drools.base.reteoo.sequencing.Sequence;
 import org.drools.base.reteoo.sequencing.Sequence.CompositeController;
 import org.drools.base.reteoo.sequencing.Sequence.DefaultController;
 import org.drools.base.reteoo.sequencing.Sequence.LoopController;
+import org.drools.base.reteoo.sequencing.Sequence.SequenceController;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 import org.drools.base.reteoo.sequencing.Sequence.TimeoutController;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
@@ -57,6 +58,10 @@ public class PhreakSequencerCompositeControllerTest extends AbstractPhreakSequen
 
     // Two steps: step 0 = AND(B) beside a veto gate on D, step 1 = AND(C); filters B 0, C 1, D 2.
     private void sequenceUnder(DefaultController primary) {
+        installUnder(new CompositeController(primary, new TimeoutController[]{new TimeoutController(new DurationTimer(DEADLINE_MILLIS))}));
+    }
+
+    private void installUnder(SequenceController controller) {
         LogicGate bGate = new LogicGate(LogicGate.AND, 0, new int[]{0}, new int[]{0}, 0);
         bGate.setOutput(TerminatingSignalProcessor.get());
         LogicGate vetoGate = new LogicGate(LogicGate.AND, 1, new int[]{2}, new int[]{1}, 0);
@@ -66,7 +71,7 @@ public class PhreakSequencerCompositeControllerTest extends AbstractPhreakSequen
 
         seq0 = new Sequence(0, Step.of(new LogicCircuit(bGate, vetoGate)), Step.of(new LogicCircuit(cGate)));
         seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern});
-        seq0.setController(new CompositeController(primary, new TimeoutController[]{new TimeoutController(new DurationTimer(DEADLINE_MILLIS))}));
+        seq0.setController(controller);
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
         createSession();
@@ -237,6 +242,33 @@ public class PhreakSequencerCompositeControllerTest extends AbstractPhreakSequen
         TimeoutController[] oneDeadline = {new TimeoutController(new DurationTimer(DEADLINE_MILLIS))};
         assertThatThrownBy(() -> new CompositeController(new TimeoutController(new DurationTimer(DEADLINE_MILLIS)), oneDeadline))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    public void constructorRejectsANullPrimary() {
+        TimeoutController[] oneDeadline = {new TimeoutController(new DurationTimer(DEADLINE_MILLIS))};
+        assertThatThrownBy(() -> new CompositeController(null, oneDeadline))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("CompositeController primary must not be null");
+    }
+
+    @Test
+    public void constructorRejectsANullModifier() {
+        assertThatThrownBy(() -> new CompositeController(new LoopController(THREE_PASSES), new TimeoutController[1]))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("CompositeController modifier 0 is null");
+    }
+
+    @Test
+    public void callerNullingItsModifierArrayAfterConstructionLeavesTheDeadlineArmed() {
+        TimeoutController[] modifiers = {new TimeoutController(new DurationTimer(DEADLINE_MILLIS))};
+        CompositeController composite = new CompositeController(new LoopController(THREE_PASSES), modifiers);
+        modifiers[0] = null;
+
+        installUnder(composite);
+
+        assertThat(scheduledJobs()).as("armed at activation from the constructor's copy").isEqualTo(1);
+        assertThat(timeToDeadline()).isEqualTo(DEADLINE_MILLIS);
     }
 
     private SequenceMemory root() {

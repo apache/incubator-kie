@@ -708,15 +708,25 @@ public class Sequence implements RuleConditionElement {
         private final TimeoutController[] modifiers;
 
         public CompositeController(DefaultController primary, TimeoutController[] modifiers) {
+            if (primary == null) {
+                throw new IllegalArgumentException("CompositeController primary must not be null");
+            }
+            // Copied before it is checked: a caller's later write to its array would get past these checks.
+            TimeoutController[] copy = modifiers.clone();
             // A sequence memory has one deadline handle and arm() cancels it first: a second arm would drop a deadline silently.
-            if (modifiers.length != 1) {
-                throw new IllegalArgumentException("CompositeController takes exactly one TimeoutController modifier, got " + modifiers.length);
+            if (copy.length != 1) {
+                throw new IllegalArgumentException("CompositeController takes exactly one TimeoutController modifier, got " + copy.length);
+            }
+            for (int i = 0; i < copy.length; i++) {
+                if (copy[i] == null) {
+                    throw new IllegalArgumentException("CompositeController modifier " + i + " is null");
+                }
             }
             if (primary instanceof TimeoutController) {
                 throw new IllegalArgumentException("CompositeController primary must not be a TimeoutController: " + primary);
             }
             this.primary   = primary;
-            this.modifiers = modifiers;
+            this.modifiers = copy;
         }
 
         @Override
