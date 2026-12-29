@@ -71,7 +71,8 @@ cd "${REPO_ROOT}"
 
 # ── Assemble Maven flags as a Bash array ──────────────────────────────────────
 
-MVN_FLAGS=("-Dfull")
+# Match the service packaging used by apache-release without signing the local build.
+MVN_FLAGS=("-Dfull" "-Dkie.release.build")
 
 if [[ "${SKIP_TESTS}" == "true" ]]; then
     MVN_FLAGS+=("-DskipTests")

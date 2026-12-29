@@ -252,6 +252,26 @@
         <artifactId>maven-resources-plugin</artifactId>
         <executions>
           <execution>
+            <!-- Keep the module's legal files addressable even when other JARs have META-INF/LICENSE. -->
+            <id>copy-benchmark-report-licenses</id>
+            <phase>process-classes</phase>
+            <goals>
+              <goal>copy-resources</goal>
+            </goals>
+            <configuration>
+              <outputDirectory>${project.build.outputDirectory}/org/optaplanner/benchmark/impl/report/twitterbootstrap</outputDirectory>
+              <resources>
+                <resource>
+                  <directory>${project.build.outputDirectory}/META-INF</directory>
+                  <includes>
+                    <include>LICENSE</include>
+                    <include>NOTICE</include>
+                  </includes>
+                </resource>
+              </resources>
+            </configuration>
+          </execution>
+          <execution>
             <!-- Copy the benchmark.xsd to make sure it's available from the IDE without running maven first.
                  Use the later phase to copy the resulting benchmark.xsd after it has been merged. -->
             <id>copy-benchmark-xsd</id>
