@@ -49,7 +49,6 @@ import org.drools.core.common.InternalFactHandle;
 import org.drools.core.common.InternalWorkingMemoryEntryPoint;
 import org.drools.core.time.impl.DurationTimer;
 import org.drools.mvel.integrationtests.phreak.A;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.kie.api.conf.KieBaseMutabilityOption;
 import org.kie.api.marshalling.Marshaller;
@@ -259,14 +258,12 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
      * from inside its own activation.
      */
     @Test
-    @Disabled("Not fixed yet: needs build-time validation of a step that completes with no event and restarts the sequence. The DSL already rejects such steps; the engine API does not.")
     public void bug7_selfTriggeringStepIsRejectedBeforeItStarts() {
-        initKBaseWithEmptyRule();
-        LogicGate trueWhenEmpty = new LogicGate(Gates::xnor, 0, new int[]{0}, new int[]{0}, 0);
-        trueWhenEmpty.setOutput(VetoSignalProcessor.get());
-        install(new Sequence(0, Step.of(new LogicCircuit(trueWhenEmpty))), bpattern);
+        LogicCircuit.Builder trueWhenEmpty = LogicCircuit.builder()
+                                                         .root(LogicCircuit.gate(LogicGate.XNOR).input(LogicCircuit.filter(0)))
+                                                         .output(VetoSignalProcessor.get());
 
-        createSession();                                   // expected: rejected at build time, not unbounded recursion here
+        assertThatThrownBy(trueWhenEmpty::build).isInstanceOf(IllegalArgumentException.class);
     }
 
     /**

@@ -23,6 +23,7 @@ import org.drools.base.reteoo.sequencing.signalprocessors.ConditionalSignalCount
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
 import org.drools.base.reteoo.sequencing.signalprocessors.SignalProcessor;
+import org.drools.base.reteoo.sequencing.signalprocessors.VetoSignalProcessor;
 import org.drools.base.reteoo.sequencing.steps.LogicCircuitStep;
 import org.drools.base.reteoo.sequencing.steps.SequenceStep;
 import org.drools.base.reteoo.sequencing.steps.Step;
@@ -72,22 +73,24 @@ public class Sequence implements RuleConditionElement {
 
     private final int outputSlot;
 
+    private final boolean completesWithoutEvent;
+
     public Sequence(int sequenceIndex, StepFactory... stepFactories) {
-        this(sequenceIndex, null, null, DefaultController.getInstance(), null, null, false, -1, stepFactories);
+        this(sequenceIndex, null, null, DefaultController.getInstance(), null, null, false, -1, stepFactories, false);
     }
 
     public Sequence(int sequenceIndex, Consumer<SequenceMemory> onStart, Consumer<SequenceMemory> onEnd, StepFactory... stepFactories) {
-        this(sequenceIndex, null, null, DefaultController.getInstance(), onStart, onEnd, false, -1, stepFactories);
+        this(sequenceIndex, null, null, DefaultController.getInstance(), onStart, onEnd, false, -1, stepFactories, false);
     }
 
     public Sequence(int sequenceIndex, Consumer<SequenceMemory> onStart, Consumer<SequenceMemory> onEnd,
                     boolean recordsEvents, int outputSlot, StepFactory... stepFactories) {
-        this(sequenceIndex, null, null, DefaultController.getInstance(), onStart, onEnd, recordsEvents, outputSlot, stepFactories);
+        this(sequenceIndex, null, null, DefaultController.getInstance(), onStart, onEnd, recordsEvents, outputSlot, stepFactories, false);
     }
 
     private Sequence(int sequenceIndex, String label, Pattern[] filters, SequenceController controller,
                      Consumer<SequenceMemory> onStart, Consumer<SequenceMemory> onEnd,
-                     boolean recordsEvents, int outputSlot, StepFactory[] stepFactories) {
+                     boolean recordsEvents, int outputSlot, StepFactory[] stepFactories, boolean completesWithoutEvent) {
         if (stepFactories.length == 0) {
             throw new IllegalArgumentException("Sequence " + sequenceIndex + " has no steps");
         }
@@ -100,6 +103,7 @@ public class Sequence implements RuleConditionElement {
         this.onEnd = onEnd;
         this.recordsEvents = recordsEvents;
         this.outputSlot = outputSlot;
+        this.completesWithoutEvent = completesWithoutEvent;
 
         for ( int i = 0; i < steps.length; i++ ) {
             steps[i] = stepFactories[i].createStep();
@@ -108,7 +112,7 @@ public class Sequence implements RuleConditionElement {
     }
 
     private Sequence(int sequenceIndex, String label, Step[] steps, Consumer<SequenceMemory> onStart, Consumer<SequenceMemory> onEnd,
-                     boolean recordsEvents, int outputSlot) {
+                     boolean recordsEvents, int outputSlot, boolean completesWithoutEvent) {
         this.sequenceIndex = sequenceIndex;
         this.label = label;
         this.steps = steps;
@@ -117,6 +121,7 @@ public class Sequence implements RuleConditionElement {
         this.onEnd = onEnd;
         this.recordsEvents = recordsEvents;
         this.outputSlot = outputSlot;
+        this.completesWithoutEvent = completesWithoutEvent;
     }
 
     public Pattern[] getFilters() {
@@ -199,6 +204,10 @@ public class Sequence implements RuleConditionElement {
         return outputSlot;
     }
 
+    public boolean isCompletesWithoutEvent() {
+        return completesWithoutEvent;
+    }
+
     @Override
     public Map<String, Declaration> getInnerDeclarations() {
         return Map.of();
@@ -216,7 +225,8 @@ public class Sequence implements RuleConditionElement {
 
     @Override
     public RuleConditionElement clone() {
-        Sequence clone = new Sequence(sequenceIndex, this.label, this.steps, this.onStart, this.onEnd, this.recordsEvents, this.outputSlot);
+        Sequence clone = new Sequence(sequenceIndex, this.label, this.steps, this.onStart, this.onEnd, this.recordsEvents, this.outputSlot,
+                                      this.completesWithoutEvent);
         clone.gates      = this.gates;
         clone.ownedSlots = this.ownedSlots;
         clone.filters    = this.filters;
@@ -430,7 +440,131 @@ public class Sequence implements RuleConditionElement {
                 }
                 factories[i] = factory;
             }
-            return new Sequence(sequenceIndex, label, filters, controller(), onStart, onEnd, recordsEvents, outputSlot, factories);
+            checkIndexes(factories, gate, adapter, counter);
+            if (filters != null) {
+                checkSlots(factories);
+            }
+            boolean completesWithoutEvent = nbrOfSteps > 0;
+            for (int i = 0; i < nbrOfSteps; i++) {
+                completesWithoutEvent &= stepCompletesWithoutEvent(factories[i]);
+            }
+            if (completesWithoutEvent && (loop != null || hasVetoGate(factories))) {
+                throw new IllegalArgumentException("Sequence.Builder: a sequence that loops or has a veto gate needs a step that waits for an event");
+            }
+            return new Sequence(sequenceIndex, label, filters, controller(), onStart, onEnd, recordsEvents, outputSlot, factories,
+                                completesWithoutEvent);
+        }
+
+        private static void checkIndexes(StepFactory[] factories, int gates, int adapters, int counters) {
+            boolean[] gateSeen    = new boolean[gates];
+            boolean[] adapterSeen = new boolean[adapters];
+            boolean[] counterSeen = new boolean[counters];
+            for (int i = 0; i < factories.length; i++) {
+                if (factories[i].getType() != Step.StepFactoryType.LOGIC_CIRCUIT) {
+                    continue;
+                }
+                LogicGate[] circuitGates = factories[i].getCircuit().getGates();
+                for (int g = 0; g < circuitGates.length; g++) {
+                    mark(gateSeen, circuitGates[g].getGateIndex(), "gate");
+                    int[] adapterIndexes = circuitGates[g].getSignalAdapterIndexes();
+                    for (int a = 0; a < adapterIndexes.length; a++) {
+                        mark(adapterSeen, adapterIndexes[a], "adapter");
+                    }
+                    ConditionalSignalCounter[] inputCounters = circuitGates[g].getInputCounters();
+                    for (int c = 0; c < inputCounters.length; c++) {
+                        if (inputCounters[c] != null) {
+                            mark(counterSeen, inputCounters[c].getCounterIndex(), "counter");
+                        }
+                    }
+                    if (circuitGates[g].getOutput() instanceof ConditionalSignalCounter) {
+                        mark(counterSeen, ((ConditionalSignalCounter) circuitGates[g].getOutput()).getCounterIndex(), "counter");
+                    }
+                }
+            }
+        }
+
+        private static void mark(boolean[] seen, int index, String kind) {
+            if (index < 0 || index >= seen.length || seen[index]) {
+                throw new IllegalArgumentException("Sequence.Builder: the " + kind + " indexes of a sequence must be 0 to " + (seen.length - 1) +
+                                                   ", none repeated; found " + index);
+            }
+            seen[index] = true;
+        }
+
+        private void checkSlots(StepFactory[] factories) {
+            if (outputSlot >= 0) {
+                throw new IllegalArgumentException("Sequence.Builder: the root sequence has no output slot");
+            }
+            int[] slots = new int[0];
+            for (int i = 0; i < factories.length; i++) {
+                if (factories[i].getType() == Step.StepFactoryType.LOGIC_CIRCUIT) {
+                    checkFilterIndexes(factories[i].getCircuit().getGates());
+                } else if (factories[i].getSequence() != null) {
+                    slots = checkChild(factories[i].getSequence(), slots);
+                }
+            }
+        }
+
+        private int[] checkChild(Sequence child, int[] slots) {
+            checkFilterIndexes(child.getGates());
+            int slot = child.getOutputSlot();
+            if (slot >= 0) {
+                if (slot < filters.length) {
+                    throw new IllegalArgumentException("Sequence.Builder: output slot " + slot + " is one of the " + filters.length + " filter slots");
+                }
+                for (int i = 0; i < slots.length; i++) {
+                    if (slots[i] == slot) {
+                        throw new IllegalArgumentException("Sequence.Builder: two sequences have output slot " + slot);
+                    }
+                }
+                slots = Arrays.copyOf(slots, slots.length + 1);
+                slots[slots.length - 1] = slot;
+            }
+            Step[] childSteps = child.getSteps();
+            for (int i = 0; i < childSteps.length; i++) {
+                if (childSteps[i] instanceof SequenceStep) {
+                    slots = checkChild(((SequenceStep) childSteps[i]).getChildSequence(), slots);
+                }
+            }
+            return slots;
+        }
+
+        private void checkFilterIndexes(LogicGate[] gates) {
+            for (int g = 0; g < gates.length; g++) {
+                int[] filterIndexes = gates[g].getFilterIndexes();
+                for (int f = 0; f < filterIndexes.length; f++) {
+                    if (filterIndexes[f] >= filters.length) {
+                        throw new IllegalArgumentException("Sequence.Builder: filter index " + filterIndexes[f] + " is not below the " +
+                                                           filters.length + " filters");
+                    }
+                }
+            }
+        }
+
+        private static boolean stepCompletesWithoutEvent(StepFactory factory) {
+            switch (factory.getType()) {
+                case ACTION:
+                    return true;
+                case LOGIC_CIRCUIT:
+                    return factory.getCircuit().isCompletesAtActivation();
+                default:
+                    return factory.getSequence().isCompletesWithoutEvent();
+            }
+        }
+
+        private static boolean hasVetoGate(StepFactory[] factories) {
+            for (int i = 0; i < factories.length; i++) {
+                if (factories[i].getType() != Step.StepFactoryType.LOGIC_CIRCUIT) {
+                    continue;
+                }
+                LogicGate[] circuitGates = factories[i].getCircuit().getGates();
+                for (int g = 0; g < circuitGates.length; g++) {
+                    if (circuitGates[g].getOutput() == VetoSignalProcessor.get() || circuitGates[g].getReversionOutput() == VetoSignalProcessor.get()) {
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
 
         private SequenceController controller() {
