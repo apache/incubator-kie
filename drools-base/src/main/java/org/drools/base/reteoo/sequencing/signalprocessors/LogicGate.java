@@ -190,6 +190,13 @@ public class LogicGate extends SignalProcessor {
         return inputGates;
     }
 
+    void wireInputs(LogicGate[] inputGates) {
+        if (this.inputGates != EMPTY_INPUT_GATES) {
+            throw new IllegalStateException("LogicGate " + gateIndex + ": input gates are already wired");
+        }
+        this.inputGates = inputGates;
+    }
+
     @Override
     public boolean isVetoInput() {
         return vetoInput;

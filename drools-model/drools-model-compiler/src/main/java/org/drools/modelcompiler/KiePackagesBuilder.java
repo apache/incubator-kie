@@ -136,11 +136,9 @@ import org.drools.model.patterns.TimedConditionImpl;
 import org.drools.base.reteoo.sequencing.Sequence;
 import org.drools.base.reteoo.sequencing.Sequence.TimeoutController;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
+import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.GateSpec;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate.TimeoutTimer;
-import org.drools.base.reteoo.sequencing.signalprocessors.LogicGateOutputSignalProcessor;
-import org.drools.base.reteoo.sequencing.signalprocessors.SignalIndex;
-import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
 import org.drools.base.reteoo.sequencing.signalprocessors.VetoSignalProcessor;
 import org.drools.base.reteoo.sequencing.steps.Step;
 import org.drools.core.time.impl.DurationTimer;
@@ -171,6 +169,8 @@ import org.kie.internal.builder.conf.PropertySpecificOption;
 
 
 import static java.util.stream.Collectors.toList;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.filter;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.gate;
 import static org.drools.base.rule.EvalCondition.logWarnIfImproperEval;
 import static org.drools.base.rule.GroupElement.AND;
 import static org.drools.base.rule.GroupElement.OR;
@@ -562,12 +562,9 @@ public class KiePackagesBuilder {
         final int n = steps.size();
         final List<Pattern> filters = new ArrayList<>();
         final List<Step.StepFactory> stepFactoryList = new ArrayList<>(n);
-        final int[] gateCounter = new int[]{0};
-        // signalAdapterCounter is a compact index for signal adapter slots.
-        // It increments for every PATTERN in a step — including the absence leaf gate
-        // pattern, which registers a live signal adapter so arriving blockers can fire
-        // the VetoSignalProcessor.
-        final int[] signalAdapterCounter = new int[]{0};
+        int nextGate    = 0;
+        int nextAdapter = 0;
+        int nextCounter = 0;
 
         for (int i = 0; i < n; i++) {
             Condition step = steps.get(i);
@@ -576,14 +573,14 @@ public class KiePackagesBuilder {
             Long stepTimeoutMillis = timeoutOf(step);
             step = unwrapTimed(step);
 
+            LogicCircuit.Builder circuit = LogicCircuit.builder(nextGate, nextAdapter, nextCounter);
+
             if (step.getType() == Condition.Type.NOT || step.getType() == Condition.Type.NOR) {
                 // Continuous absence guard.
                 // Fold all consecutive absent() steps together with the single following positive
                 // step into one LogicCircuit.  Each absence pattern gets its own veto leaf gate
                 // wired to VetoSignalProcessor (live side-channel — independent of the positive tree).
                 // The positive step's gate tree fires into TerminatingSignalProcessor as normal.
-
-                List<LogicGate> allGates = new ArrayList<>();
 
                 // Consume the full run of consecutive absent() steps, accumulating veto gates.
                 while (true) {
@@ -598,8 +595,7 @@ public class KiePackagesBuilder {
                     }
                     // Build one veto gate per absence pattern in this absent() step.
                     for (Condition child : inner) {
-                        int absenceFilterIdx  = filters.size();
-                        int absenceAdapterIdx = signalAdapterCounter[0]++;
+                        int absenceFilterIdx = filters.size();
 
                         PatternImpl absencePattern = (PatternImpl) child;
                         RuleConditionElement builtAbsence = buildPattern(ctx, group, absencePattern);
@@ -608,16 +604,8 @@ public class KiePackagesBuilder {
                         }
                         filters.add((Pattern) builtAbsence);
 
-                        // Absence leaf gate: single filter input, output to VetoSignalProcessor.
                         // Does NOT wire into a parent AND composite — it is an independent side-channel.
-                        LogicGate absenceLeaf = new LogicGate(
-                            LogicGate.AND,
-                            gateCounter[0]++,
-                            new int[]{absenceFilterIdx},
-                            new int[]{absenceAdapterIdx},
-                            0);
-                        absenceLeaf.setOutput(VetoSignalProcessor.get());
-                        allGates.add(absenceLeaf);
+                        circuit.vetoGate(filter(absenceFilterIdx));
                     }
                     // Check the next step: keep consuming if it is another absent() step.
                     if (i + 1 >= n) {
@@ -635,31 +623,28 @@ public class KiePackagesBuilder {
                     break;
                 }
 
-                final List<LogicGate> positiveGates = new ArrayList<>();
                 final Condition rawPositiveStep = steps.get(i + 1);
                 final Long positiveTimeoutMillis = timeoutOf(rawPositiveStep);
                 final Condition positiveStep = unwrapTimed(rawPositiveStep);
-                final LogicGate positiveRoot = buildStepGate(ctx, group, positiveStep, filters,
-                                                               positiveGates, gateCounter, seqIdx, signalAdapterCounter);
-                positiveRoot.setOutput(TerminatingSignalProcessor.get());
+                final GateSpec positiveRoot = buildStepGate(ctx, group, positiveStep, filters, seqIdx);
                 if (positiveTimeoutMillis != null) {
-                    positiveRoot.setPropagationTimer(new TimeoutTimer(new DurationTimer(positiveTimeoutMillis)));
+                    positiveRoot.timer(new TimeoutTimer(new DurationTimer(positiveTimeoutMillis)));
                 }
-
-                // Combine: all veto leaf gates + all positive gates into one LogicCircuit.
-                allGates.addAll(positiveGates);
-                stepFactoryList.add(Step.of(new LogicCircuit(allGates.toArray(new LogicGate[0]))));
+                circuit.root(positiveRoot);
 
                 i++; // skip the consumed positive step
             } else {
-                final List<LogicGate> stepGates = new ArrayList<>();
-                final LogicGate root = buildStepGate(ctx, group, step, filters, stepGates, gateCounter, seqIdx, signalAdapterCounter);
-                root.setOutput(TerminatingSignalProcessor.get());
+                final GateSpec root = buildStepGate(ctx, group, step, filters, seqIdx);
                 if (stepTimeoutMillis != null) {
-                    root.setPropagationTimer(new TimeoutTimer(new DurationTimer(stepTimeoutMillis)));
+                    root.timer(new TimeoutTimer(new DurationTimer(stepTimeoutMillis)));
                 }
-                stepFactoryList.add(Step.of(new LogicCircuit(stepGates.toArray(new LogicGate[0]))));
+                circuit.root(root);
             }
+
+            stepFactoryList.add(Step.of(circuit.build()));
+            nextGate    = circuit.nextGateIndex();
+            nextAdapter = circuit.nextAdapterIndex();
+            nextCounter = circuit.nextCounterIndex();
         }
 
         Sequence seq = new Sequence(0, stepFactoryList.toArray(new Step.StepFactory[0]));
@@ -739,10 +724,8 @@ public class KiePackagesBuilder {
     private static final String DEFERRED_GATE_ERROR =
             "sequence(...) does not yet support condition type %s as a composite step gate.";
 
-    private LogicGate buildStepGate(RuleContext ctx, GroupElement group,
-                                    Condition node, List<Pattern> filters,
-                                    List<LogicGate> stepGates, int[] gateCounter,
-                                    int seqIdx, int[] signalAdapterCounter) {
+    private GateSpec buildStepGate(RuleContext ctx, GroupElement group,
+                                   Condition node, List<Pattern> filters, int seqIdx) {
         // Top-level steps are unwrapped by the caller, so a wrapper here is nested in a gate.
         if (node instanceof TimedConditionImpl) {
             throw new UnsupportedOperationException(
@@ -752,16 +735,7 @@ public class KiePackagesBuilder {
         Condition.Type type = node.getType();
 
         if (type == Condition.Type.PATTERN) {
-            int signalAdapterIdx = signalAdapterCounter[0]++;
-            int filterIdx        = buildStepFilter(ctx, group, (PatternImpl) node, filters, seqIdx);
-            LogicGate leaf = new LogicGate(
-                    LogicGate.AND,
-                    gateCounter[0]++,
-                    new int[]{filterIdx},
-                    new int[]{signalAdapterIdx},
-                    0);
-            stepGates.add(leaf);
-            return leaf;
+            return gate(LogicGate.AND).input(filter(buildStepFilter(ctx, group, (PatternImpl) node, filters, seqIdx)));
         }
 
         int op = predicateFor(type);
@@ -770,46 +744,19 @@ public class KiePackagesBuilder {
             throw new IllegalStateException(
                     "SEQUENCE composite node has no children: " + type);
         }
-        int[] filterIndexes        = new int[children.size()];
-        int[] signalAdapterIndexes = new int[children.size()];
-        LogicGate[] inputs         = new LogicGate[children.size()];
-        int nbrOfFilters    = 0;
-        int nbrOfInputGates = 0;
+        GateSpec parent = gate(op);
         for (Condition child : children) {
             if (child.getType() == Condition.Type.PATTERN && !(child instanceof TimedConditionImpl)) {
-                signalAdapterIndexes[nbrOfFilters] = signalAdapterCounter[0]++;
-                filterIndexes[nbrOfFilters++]      = buildStepFilter(ctx, group, (PatternImpl) child, filters, seqIdx);
+                parent.input(filter(buildStepFilter(ctx, group, (PatternImpl) child, filters, seqIdx)));
             } else {
-                inputs[nbrOfInputGates++] = buildStepGate(ctx, group, child, filters, stepGates, gateCounter, seqIdx, signalAdapterCounter);
+                parent.input(buildStepGate(ctx, group, child, filters, seqIdx));
             }
-        }
-        filterIndexes        = Arrays.copyOf(filterIndexes, nbrOfFilters);
-        signalAdapterIndexes = Arrays.copyOf(signalAdapterIndexes, nbrOfFilters);
-        inputs               = Arrays.copyOf(inputs, nbrOfInputGates);
-        boolean statusCanRevert = (type == Condition.Type.XOR || type == Condition.Type.XNOR);
-        for (LogicGate input : inputs) {
-            if (input.isStatusCanRevert()) {
-                statusCanRevert = true;
-                break;
-            }
-        }
-        LogicGate parent = new LogicGate(
-                op,
-                gateCounter[0]++,
-                filterIndexes,
-                signalAdapterIndexes,
-                nbrOfInputGates,
-                statusCanRevert);
-        parent.setInputGates(inputs);
-        for (int k = 0; k < nbrOfInputGates; k++) {
-            inputs[k].setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(parent, nbrOfFilters + k + 1)));
         }
         // oneOf() reversion (MATCHED → UNMATCHED) resets the enclosing sequence via VetoSignalProcessor.
         // noneOrAll() keeps the default clearParentBit path — its partial-match state is self-resolving.
         if (type == Condition.Type.XOR) {
-            parent.setReversionOutput(VetoSignalProcessor.get());
+            parent.reversionOutput(VetoSignalProcessor.get());
         }
-        stepGates.add(parent);
         return parent;
     }
 
