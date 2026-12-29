@@ -364,10 +364,6 @@ org.kie:kie-drools-exec-model-ruleunit-archetype
 org.kie:kie-drools-yaml-archetype
 org.kie:kie-maven-plugin
 org.kie:kie-pmml-dependencies
-org.kie:kie-pmml-evaluator-core
-org.kie:kie-pmml-evaluator-utils
-org.kie:kie-pmml-models-clustering-evaluator
-org.kie:kie-pmml-models-clustering-tests
 org.kie:kie-pmml-models-drools-common
 org.kie:kie-pmml-models-drools-scorecard-compiler
 org.kie:kie-pmml-models-drools-scorecard-evaluator
@@ -380,13 +376,6 @@ org.kie:kie-pmml-models-drools-tree-tests
 org.kie:kie-pmml-models-mining-compiler
 org.kie:kie-pmml-models-mining-evaluator
 org.kie:kie-pmml-models-mining-tests
-org.kie:kie-pmml-models-regression-evaluator
-org.kie:kie-pmml-models-regression-tests
-org.kie:kie-pmml-models-scorecard-evaluator
-org.kie:kie-pmml-models-scorecard-tests
-org.kie:kie-pmml-models-tests
-org.kie:kie-pmml-models-tree-evaluator
-org.kie:kie-pmml-models-tree-tests
 org.kie:kie-predictions-spring-boot-starter
 org.kie:kie-quarkus-predictions
 org.kie:kie-quarkus-predictions-deployment

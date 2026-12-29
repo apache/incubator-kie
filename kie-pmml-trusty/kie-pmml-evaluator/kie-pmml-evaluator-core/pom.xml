@@ -44,11 +44,6 @@
       <groupId>org.kie</groupId>
       <artifactId>kie-pmml-evaluator-api</artifactId>
     </dependency>
-    <!-- DROOLS -->
-    <dependency>
-      <groupId>org.drools</groupId>
-      <artifactId>drools-core</artifactId>
-    </dependency>
     <dependency>
       <groupId>org.kie</groupId>
       <artifactId>efesto-runtime-manager-core</artifactId>
