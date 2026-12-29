@@ -69,6 +69,18 @@ public interface Step {
             this.failureHandler = failureHandler;
         }
 
+        public StepFactoryType getType() {
+            return type;
+        }
+
+        public LogicCircuit getCircuit() {
+            return circuit;
+        }
+
+        public Sequence getSequence() {
+            return sequence;
+        }
+
         public StepFactory onFail(StepFailureHandler handler) {
             if (handler == null) {
                 throw new IllegalArgumentException("A step's failure handler cannot be null");

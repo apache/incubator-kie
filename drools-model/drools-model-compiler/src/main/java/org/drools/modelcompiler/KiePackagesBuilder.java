@@ -134,13 +134,11 @@ import org.drools.model.patterns.QueryCallPattern;
 import org.drools.model.patterns.SequenceConditionImpl;
 import org.drools.model.patterns.TimedConditionImpl;
 import org.drools.base.reteoo.sequencing.Sequence;
-import org.drools.base.reteoo.sequencing.Sequence.TimeoutController;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.GateSpec;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate.TimeoutTimer;
 import org.drools.base.reteoo.sequencing.signalprocessors.VetoSignalProcessor;
-import org.drools.base.reteoo.sequencing.steps.Step;
 import org.drools.core.time.impl.DurationTimer;
 import org.drools.model.view.SelfPatternBiding;
 import org.drools.modelcompiler.attributes.LambdaEnabled;
@@ -561,10 +559,7 @@ public class KiePackagesBuilder {
         final List<Condition> steps = sc.getSubConditions();
         final int n = steps.size();
         final List<Pattern> filters = new ArrayList<>();
-        final List<Step.StepFactory> stepFactoryList = new ArrayList<>(n);
-        int nextGate    = 0;
-        int nextAdapter = 0;
-        int nextCounter = 0;
+        final Sequence.Builder sequence = Sequence.builder(0);
 
         for (int i = 0; i < n; i++) {
             Condition step = steps.get(i);
@@ -573,7 +568,7 @@ public class KiePackagesBuilder {
             Long stepTimeoutMillis = timeoutOf(step);
             step = unwrapTimed(step);
 
-            LogicCircuit.Builder circuit = LogicCircuit.builder(nextGate, nextAdapter, nextCounter);
+            LogicCircuit.Builder circuit = LogicCircuit.builder();
 
             if (step.getType() == Condition.Type.NOT || step.getType() == Condition.Type.NOR) {
                 // Continuous absence guard.
@@ -641,18 +636,14 @@ public class KiePackagesBuilder {
                 circuit.root(root);
             }
 
-            stepFactoryList.add(Step.of(circuit.build()));
-            nextGate    = circuit.nextGateIndex();
-            nextAdapter = circuit.nextAdapterIndex();
-            nextCounter = circuit.nextCounterIndex();
+            sequence.step(circuit);
         }
 
-        Sequence seq = new Sequence(0, stepFactoryList.toArray(new Step.StepFactory[0]));
-        seq.setFilters(filters.toArray(new Pattern[0]));
         long deadlineMillis = sc.getDeadlineMillis();
         if (deadlineMillis > 0) {
-            seq.setController(new TimeoutController(new DurationTimer(deadlineMillis)));
+            sequence.completeWithin(new DurationTimer(deadlineMillis));
         }
+        Sequence seq = sequence.filters(filters.toArray(new Pattern[0])).build();
         ctx.getRule().addSequence(seq);
         return null;
     }

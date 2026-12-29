@@ -21,8 +21,12 @@ package org.drools.mvel.integrationtests.phreak.sequencing;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.function.LongPredicate;
+import java.util.function.Supplier;
 
 import org.drools.base.reteoo.sequencing.Sequence;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
@@ -38,12 +42,17 @@ import org.drools.base.reteoo.sequencing.signalprocessors.SignalIndex;
 import org.drools.base.reteoo.sequencing.signalprocessors.SignalProcessor;
 import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
 import org.drools.base.reteoo.sequencing.signalprocessors.VetoSignalProcessor;
+import org.drools.base.reteoo.sequencing.steps.ActionStep;
+import org.drools.base.reteoo.sequencing.steps.AggregatorStep;
+import org.drools.base.reteoo.sequencing.steps.LogicCircuitStep;
+import org.drools.base.reteoo.sequencing.steps.SequenceStep;
 import org.drools.base.reteoo.sequencing.steps.Step;
 import org.drools.base.rule.Pattern;
 import org.drools.core.time.impl.DurationTimer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.kie.api.time.SessionPseudoClock;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -678,6 +687,351 @@ public class PhreakSequencerBuilderTest extends AbstractPhreakSequencerSubsequen
 
         assertThat(overXor.getGates()[1].isStatusCanRevert()).isTrue();
         assertThat(overAnd.getGates()[1].isStatusCanRevert()).isFalse();
+    }
+
+    @Test
+    public void sequenceBuilderKeepsStepsInCallOrderWhateverTheirKinds() {
+        // four steps: AND(filter 0), an action, a child sequence, an aggregated child that records into slot 4
+        Sequence child = Sequence.builder(1).step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(1)))).build();
+        Sequence aggregated = Sequence.builder(2)
+                                      .recordsEvents()
+                                      .outputSlot(4)
+                                      .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(2))))
+                                      .build();
+        Pattern[] filters = new Pattern[4];
+
+        Sequence seq = Sequence.builder(0)
+                               .label("four-kinds")
+                               .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0))))
+                               .action(memory -> {})
+                               .step(child)
+                               .aggregate(aggregated)
+                               .filters(filters)
+                               .build();
+
+        assertThat(seq.getSteps()).extracting(Object::getClass)
+                                  .containsExactly(LogicCircuitStep.class, ActionStep.class, SequenceStep.class, AggregatorStep.class);
+        assertThat(((SequenceStep) seq.getSteps()[2]).getChildSequence()).isSameAs(child);
+        assertThat(((SequenceStep) seq.getSteps()[3]).getChildSequence()).isSameAs(aggregated);
+        assertThat(seq.getSequenceIndex()).isZero();
+        assertThat(seq.getLabel()).isEqualTo("four-kinds");
+        assertThat(seq.getFilters()).isSameAs(filters);
+        assertThat(aggregated.isRecordsEvents()).isTrue();
+        assertThat(aggregated.getOutputSlot()).isEqualTo(4);
+        assertThat(child.isRecordsEvents()).isFalse();
+        assertThat(child.getOutputSlot()).as("default").isEqualTo(-1);
+        assertThat(child.getLabel()).as("default").isNull();
+        assertThat(child.getFilters()).as("a child lists no filters").isNull();
+    }
+
+    @Test
+    public void cloneOfABuiltSequenceCarriesItsLabel() {
+        Sequence seq = Sequence.builder(0).label("payment-flow").step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0)))).build();
+
+        assertThat(((Sequence) seq.clone()).getLabel()).isEqualTo("payment-flow");
+    }
+
+    @Test
+    public void sequenceWithNeitherLoopNorDeadlineGetsTheDefaultController() {
+        Sequence seq = oneStepSequence().build();
+
+        assertThat(seq.getController()).isSameAs(Sequence.DefaultController.getInstance());
+    }
+
+    @Test
+    public void sequenceWithALoopOnlyGetsALoopController() {
+        Sequence seq = oneStepSequence().loop(memory -> memory.getCount() < 2).build();
+
+        assertThat(seq.getController()).isExactlyInstanceOf(Sequence.LoopController.class);
+    }
+
+    @Test
+    public void sequenceWithADeadlineOnlyGetsATimeoutController() {
+        Sequence seq = oneStepSequence().completeWithin(new DurationTimer(10_000L)).build();
+
+        assertThat(seq.getController()).isExactlyInstanceOf(Sequence.TimeoutController.class);
+    }
+
+    @Test
+    public void sequenceWithALoopAndADeadlineGetsACompositeOfALoopControllerAndOneTimeoutController() {
+        Sequence seq = oneStepSequence().loop(memory -> memory.getCount() < 2).completeWithin(new DurationTimer(10_000L)).build();
+
+        assertThat(seq.getController()).isExactlyInstanceOf(Sequence.CompositeController.class);
+        assertThat(fieldOf(seq.getController(), "primary")).isExactlyInstanceOf(Sequence.LoopController.class);
+        Object[] modifiers = (Object[]) fieldOf(seq.getController(), "modifiers");
+        assertThat(modifiers).hasSize(1);
+        assertThat(modifiers[0]).isExactlyInstanceOf(Sequence.TimeoutController.class);
+    }
+
+    @Test
+    public void builtSequenceWithADeadlineFailsAtTheDeadlineAsTheOneBuiltWithTheConstructorAndSetters() {
+        // two steps: AND(B), then AND(C); whole-sequence deadline 10 s. Events: C (ignored), B, then 11 s pass.
+        Runnable[] drive = {
+                () -> session.insert(new CEvent(0, "c")),
+                () -> session.insert(new BEvent(1, "b")),
+                () -> advance(11_000L)};
+
+        List<String> built = trace(() -> Sequence.builder(0)
+                                                 .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0))))
+                                                 .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(1))))
+                                                 .completeWithin(new DurationTimer(10_000L))
+                                                 .filters(bpattern, cpattern)
+                                                 .build(), drive);
+        List<String> constructed = trace(() -> {
+            Sequence seq = new Sequence(0, Step.of(new LogicCircuit(andGate(0, 0, 0))), Step.of(new LogicCircuit(andGate(1, 1, 1))));
+            seq.setFilters(new Pattern[] {bpattern, cpattern});
+            seq.setController(new Sequence.TimeoutController(new DurationTimer(10_000L)));
+            return seq;
+        }, drive);
+
+        assertThat(built).containsExactly("step 0, depth 1, jobs 1, fired 0",
+                                          "step 0, depth 1, jobs 1, fired 0",
+                                          "step 1, depth 1, jobs 1, fired 0",
+                                          "step 2, depth 0, jobs 0, fired 0")
+                         .isEqualTo(constructed);
+    }
+
+    @Test
+    public void builtLoopWithADeadlineCompletesAfterTwoPassesAsTheOneBuiltWithTheConstructorAndSetters() {
+        // two steps: AND(B), then AND(C); loops while fewer than one pass has ended; deadline 10 s. Events: B, C, B, C.
+        Runnable[] drive = {
+                () -> session.insert(new BEvent(0, "b")),
+                () -> session.insert(new CEvent(1, "c")),
+                () -> session.insert(new BEvent(2, "b")),
+                () -> session.insert(new CEvent(3, "c"))};
+
+        List<String> built = trace(() -> Sequence.builder(0)
+                                                 .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0))))
+                                                 .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(1))))
+                                                 .loop(memory -> memory.getCount() < 1)
+                                                 .completeWithin(new DurationTimer(10_000L))
+                                                 .filters(bpattern, cpattern)
+                                                 .build(), drive);
+        List<String> constructed = trace(() -> {
+            Sequence seq = new Sequence(0, Step.of(new LogicCircuit(andGate(0, 0, 0))), Step.of(new LogicCircuit(andGate(1, 1, 1))));
+            seq.setFilters(new Pattern[] {bpattern, cpattern});
+            seq.setController(new Sequence.CompositeController(new Sequence.LoopController(memory -> memory.getCount() < 1),
+                                                               new Sequence.TimeoutController[] {new Sequence.TimeoutController(new DurationTimer(10_000L))}));
+            return seq;
+        }, drive);
+
+        assertThat(built).containsExactly("step 0, depth 1, jobs 1, fired 0",
+                                          "step 1, depth 1, jobs 1, fired 0",
+                                          "step 0, depth 1, jobs 1, fired 0",
+                                          "step 1, depth 1, jobs 1, fired 0",
+                                          "step 2, depth 1, jobs 0, fired 1")
+                         .isEqualTo(constructed);
+    }
+
+    @Test
+    public void threeCircuitBuildersGetTheIndexesOfHandThreadedCircuits() {
+        LogicCircuit.Builder hand0 = circuitOfStep(0, LogicCircuit.builder());
+        LogicCircuit handCircuit0 = hand0.build();
+        LogicCircuit.Builder hand1 = circuitOfStep(1, LogicCircuit.builder(hand0.nextGateIndex(), hand0.nextAdapterIndex(), hand0.nextCounterIndex()));
+        LogicCircuit handCircuit1 = hand1.build();
+        LogicCircuit.Builder hand2 = circuitOfStep(2, LogicCircuit.builder(hand1.nextGateIndex(), hand1.nextAdapterIndex(), hand1.nextCounterIndex()));
+        LogicCircuit handCircuit2 = hand2.build();
+        LogicCircuit[] hand = {handCircuit0, handCircuit1, handCircuit2};
+
+        Sequence seq = Sequence.builder(0)
+                               .step(circuitOfStep(0, LogicCircuit.builder()))
+                               .step(circuitOfStep(1, LogicCircuit.builder()))
+                               .step(circuitOfStep(2, LogicCircuit.builder()))
+                               .build();
+
+        for (int i = 0; i < 3; i++) {
+            LogicCircuit built = ((LogicCircuitStep) seq.getSteps()[i]).getCircuit();
+            assertThat(gateIndexes(built)).as("gates of step %d", i).isEqualTo(gateIndexes(hand[i]));
+            assertThat(adapterIndexes(built)).as("adapters of step %d", i).isEqualTo(adapterIndexes(hand[i]));
+            assertThat(counterIndexes(built)).as("counters of step %d", i).isEqualTo(counterIndexes(hand[i]));
+            assertThat(counterMatchedBits(built)).as("counter bits of step %d", i).isEqualTo(counterMatchedBits(hand[i]));
+        }
+        LogicCircuit step1 = ((LogicCircuitStep) seq.getSteps()[1]).getCircuit();
+        LogicCircuit step2 = ((LogicCircuitStep) seq.getSteps()[2]).getCircuit();
+        assertThat(gateIndexes(step1)).containsExactly(3, 4);
+        assertThat(adapterIndexes(step1)).containsExactly(4, 3);
+        assertThat(counterIndexes(step1)).as("the child's input counter, then its output counter").containsExactly(1, 2);
+        assertThat(gateIndexes(step2)).containsExactly(5);
+        assertThat(adapterIndexes(step2)).containsExactly(5, 6);
+        assertThat(counterIndexes(step2)).as("after step 1's two counters").containsExactly(3);
+    }
+
+    @Test
+    public void circuitGivenBuiltIsFollowedByABuilderCircuitNumberedAfterIt() {
+        // step 0 built by the caller from 0: AND(filter 0 counted, OR(filter 1)); step 1 a builder: AND(filter 2)
+        LogicCircuit given = LogicCircuit.builder()
+                                         .root(gate(LogicGate.AND).input(filter(0).counter(atLeast(2))).input(gate(LogicGate.OR).input(filter(1))))
+                                         .build();
+
+        Sequence seq = Sequence.builder(0)
+                               .step(given)
+                               .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(2).counter(atLeast(1)))))
+                               .build();
+
+        LogicCircuit second = ((LogicCircuitStep) seq.getSteps()[1]).getCircuit();
+        assertThat(((LogicCircuitStep) seq.getSteps()[0]).getCircuit()).isSameAs(given);
+        assertThat(gateIndexes(second)).containsExactly(2);
+        assertThat(adapterIndexes(second)).containsExactly(2);
+        assertThat(counterIndexes(second)).containsExactly(1);
+    }
+
+    @Test
+    public void circuitGivenBuiltInAStepFactoryAdvancesTheIndexesAndAChildSequenceAndAnActionDoNot() {
+        // step 0: a built AND(filter 0 counted, filter 1) with its own handler; step 1: a child; step 2: an action;
+        // step 3: a builder AND(filter 2 counted)
+        LogicCircuit given = LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0).counter(atLeast(2))).input(filter(1))).build();
+        Sequence child = Sequence.builder(1).step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(3)))).build();
+
+        Sequence seq = Sequence.builder(0)
+                               .step(Step.of(given).onFail((step, cause, source, memory, valueResolver) -> {}))
+                               .step(child)
+                               .action(memory -> {})
+                               .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(2).counter(atLeast(1)))))
+                               .build();
+
+        LogicCircuit last = ((LogicCircuitStep) seq.getSteps()[3]).getCircuit();
+        assertThat(gateIndexes(last)).containsExactly(1);
+        assertThat(adapterIndexes(last)).containsExactly(2);
+        assertThat(counterIndexes(last)).containsExactly(1);
+        assertThat(gateIndexes(((LogicCircuitStep) child.getSteps()[0]).getCircuit())).as("a child numbers from 0").containsExactly(0);
+    }
+
+    @Test
+    public void sequenceBuilderBuildsOnce() {
+        Sequence.Builder builder = oneStepSequence();
+        builder.build();
+
+        assertThatThrownBy(builder::build).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    public void aggregateOfAChildThatDoesNotRecordEventsIsRejected() {
+        Sequence child = Sequence.builder(1).outputSlot(4).step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(1)))).build();
+        Sequence.Builder parent = oneStepSequence().aggregate(child);
+
+        assertThatThrownBy(parent::build).isInstanceOf(IllegalArgumentException.class)
+                                         .hasMessageContaining("must record events");
+    }
+
+    @Test
+    public void stepWithItsOwnFailureHandlerCallsItWhenItsGateTimesOut() {
+        // two steps: AND(B) with a 1 s TimeoutTimer and its own handler, then AND(C); no B arrives
+        initKBaseWithEmptyRule();
+        List<String> calls = new ArrayList<>();
+        Sequence[] failedSequence = new Sequence[1];
+        LogicCircuit timedCircuit = LogicCircuit.builder()
+                                                .root(gate(LogicGate.AND).input(filter(0)).timer(new TimeoutTimer(new DurationTimer(1_000L))))
+                                                .build();
+        LogicGate timedGate = timedCircuit.getGates()[0];
+        Sequence seq = Sequence.builder(0)
+                               .step(Step.of(timedCircuit).onFail((step, cause, source, memory, valueResolver) -> {
+                                   failedSequence[0] = memory.getSequence();
+                                   calls.add(cause + " from gate " + ((LogicGate) source).getGateIndex() + " at step " + memory.getStep() +
+                                             (step == memory.getSequence().getSteps()[0] ? " (the timed step)" : " (another step)"));
+                               }))
+                               .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(1))))
+                               .filters(bpattern, cpattern)
+                               .build();
+        rule.addSequence(seq);
+        kbase.addPackage(pkg);
+        createSession();
+
+        assertThat(seq.getSteps()[0]).isExactlyInstanceOf(LogicCircuitStep.class);
+        assertThat(((LogicCircuitStep) seq.getSteps()[1]).getCircuit().getGates()[0].getGateIndex()).as("numbered after the timed step").isEqualTo(1);
+        assertThat(jobs()).as("the step's timeout").isEqualTo(1);
+
+        advance(2_000L);
+
+        assertThat(calls).containsExactly("STEP_TIMEOUT from gate " + timedGate.getGateIndex() + " at step 0 (the timed step)");
+        assertThat(failedSequence[0]).isSameAs(seq);
+        SequenceMemory memory = sequencerMemory.getSequenceMemory(seq);
+        assertThat(memory.getStep()).as("the handler did not stop the sequence").isZero();
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(1);
+        assertThat(jobs()).isZero();
+    }
+
+    private Sequence.Builder oneStepSequence() {
+        return Sequence.builder(0).step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0))));
+    }
+
+    // Step 0: veto(filter 2), AND(filter 0 counted, OR(filter 1)); step 1: AND(filter 0, AND(filter 2 counted) with an
+    // output counter); step 2: OR(filter 3 counted, filter 1).
+    private static LogicCircuit.Builder circuitOfStep(int step, LogicCircuit.Builder builder) {
+        switch (step) {
+            case 0:
+                return builder.vetoGate(filter(2))
+                              .root(gate(LogicGate.AND).input(filter(0).counter(atLeast(2))).input(gate(LogicGate.OR).input(filter(1))));
+            case 1:
+                return builder.root(gate(LogicGate.AND).input(filter(0))
+                                                       .input(gate(LogicGate.AND).input(filter(2).counter(atLeast(1))).outputCounter(atLeast(1))));
+            default:
+                return builder.root(gate(LogicGate.OR).input(filter(3).counter(atLeast(1))).input(filter(1)));
+        }
+    }
+
+    private static LogicGate andGate(int gateIndex, int filterIndex, int adapterIndex) {
+        LogicGate gate = new LogicGate(LogicGate.AND, gateIndex, new int[] {filterIndex}, new int[] {adapterIndex}, 0);
+        gate.setOutput(TerminatingSignalProcessor.get());
+        return gate;
+    }
+
+    private List<String> trace(Supplier<Sequence> sequence, Runnable[] actions) {
+        initKBaseWithEmptyRule();
+        snode = null;
+        Sequence seq = sequence.get();
+        rule.addSequence(seq);
+        kbase.addPackage(pkg);
+        createSession();
+        List<String> states = new ArrayList<>();
+        states.add(stateOf(seq, 0));
+        for (Runnable action : actions) {
+            action.run();
+            states.add(stateOf(seq, session.fireAllRules()));
+        }
+        session.dispose();
+        session = null;
+        return states;
+    }
+
+    private String stateOf(Sequence seq, int fired) {
+        return "step " + sequencerMemory.getSequenceMemory(seq).getStep() + ", depth " + sequencerMemory.getStackDepth() +
+               ", jobs " + jobs() + ", fired " + fired;
+    }
+
+    private void advance(long millis) {
+        ((SessionPseudoClock) session.getSessionClock()).advanceTime(millis, TimeUnit.MILLISECONDS);
+        session.fireAllRules();
+    }
+
+    private int jobs() {
+        return session.getTimerService().getTimerJobInstances(0).size();
+    }
+
+    private static long[] counterMatchedBits(LogicCircuit circuit) {
+        long[] bits = new long[0];
+        for (LogicGate gate : circuit.getGates()) {
+            for (ConditionalSignalCounter counter : gate.getInputCounters()) {
+                if (counter != null) {
+                    bits = Arrays.copyOf(bits, bits.length + 1);
+                    bits[bits.length - 1] = counter.getMatchedBit();
+                }
+            }
+            if (gate.getOutput() instanceof ConditionalSignalCounter) {
+                bits = Arrays.copyOf(bits, bits.length + 1);
+                bits[bits.length - 1] = ((ConditionalSignalCounter) gate.getOutput()).getMatchedBit();
+            }
+        }
+        return bits;
+    }
+
+    private static Object fieldOf(Object target, String name) {
+        try {
+            Field field = target.getClass().getDeclaredField(name);
+            field.setAccessible(true);
+            return field.get(target);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static SignalIndex[] targetsOf(SignalProcessor output) {

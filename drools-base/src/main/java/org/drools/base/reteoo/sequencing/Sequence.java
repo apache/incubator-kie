@@ -20,6 +20,7 @@ package org.drools.base.reteoo.sequencing;
 
 import org.drools.base.base.ValueResolver;
 import org.drools.base.reteoo.sequencing.signalprocessors.ConditionalSignalCounter;
+import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
 import org.drools.base.reteoo.sequencing.signalprocessors.SignalProcessor;
 import org.drools.base.reteoo.sequencing.steps.LogicCircuitStep;
@@ -51,6 +52,8 @@ import java.util.function.Predicate;
 public class Sequence implements RuleConditionElement {
     private final int sequenceIndex;
 
+    private final String label;
+
     private Pattern[] filters;
 
     private final Step[] steps;
@@ -70,21 +73,29 @@ public class Sequence implements RuleConditionElement {
     private final int outputSlot;
 
     public Sequence(int sequenceIndex, StepFactory... stepFactories) {
-        this(sequenceIndex, null, null, false, -1, stepFactories);
+        this(sequenceIndex, null, null, DefaultController.getInstance(), null, null, false, -1, stepFactories);
     }
 
     public Sequence(int sequenceIndex, Consumer<SequenceMemory> onStart, Consumer<SequenceMemory> onEnd, StepFactory... stepFactories) {
-        this(sequenceIndex, onStart, onEnd, false, -1, stepFactories);
+        this(sequenceIndex, null, null, DefaultController.getInstance(), onStart, onEnd, false, -1, stepFactories);
     }
 
     public Sequence(int sequenceIndex, Consumer<SequenceMemory> onStart, Consumer<SequenceMemory> onEnd,
                     boolean recordsEvents, int outputSlot, StepFactory... stepFactories) {
+        this(sequenceIndex, null, null, DefaultController.getInstance(), onStart, onEnd, recordsEvents, outputSlot, stepFactories);
+    }
+
+    private Sequence(int sequenceIndex, String label, Pattern[] filters, SequenceController controller,
+                     Consumer<SequenceMemory> onStart, Consumer<SequenceMemory> onEnd,
+                     boolean recordsEvents, int outputSlot, StepFactory[] stepFactories) {
         if (stepFactories.length == 0) {
             throw new IllegalArgumentException("Sequence " + sequenceIndex + " has no steps");
         }
         this.steps = new Step[stepFactories.length];
         this.sequenceIndex = sequenceIndex;
-        this.controller = DefaultController.getInstance();
+        this.label = label;
+        this.filters = filters;
+        this.controller = controller;
         this.onStart = onStart;
         this.onEnd = onEnd;
         this.recordsEvents = recordsEvents;
@@ -96,9 +107,10 @@ public class Sequence implements RuleConditionElement {
         populateLogicGates();
     }
 
-    private Sequence(int sequenceIndex, Step[] steps, Consumer<SequenceMemory> onStart, Consumer<SequenceMemory> onEnd,
+    private Sequence(int sequenceIndex, String label, Step[] steps, Consumer<SequenceMemory> onStart, Consumer<SequenceMemory> onEnd,
                      boolean recordsEvents, int outputSlot) {
         this.sequenceIndex = sequenceIndex;
+        this.label = label;
         this.steps = steps;
         this.controller = DefaultController.getInstance();
         this.onStart = onStart;
@@ -163,6 +175,10 @@ public class Sequence implements RuleConditionElement {
         return sequenceIndex;
     }
 
+    public String getLabel() {
+        return label;
+    }
+
     public Step[] getSteps() {
         return steps;
     }
@@ -200,7 +216,7 @@ public class Sequence implements RuleConditionElement {
 
     @Override
     public RuleConditionElement clone() {
-        Sequence clone = new Sequence(sequenceIndex, this.steps, this.onStart, this.onEnd, this.recordsEvents, this.outputSlot);
+        Sequence clone = new Sequence(sequenceIndex, this.label, this.steps, this.onStart, this.onEnd, this.recordsEvents, this.outputSlot);
         clone.gates      = this.gates;
         clone.ownedSlots = this.ownedSlots;
         clone.filters    = this.filters;
@@ -226,6 +242,10 @@ public class Sequence implements RuleConditionElement {
     @Override
     public void readExternal(ObjectInput in) throws IOException, ClassNotFoundException {
         throw new UnsupportedOperationException("Sequence does not support serialization");
+    }
+
+    public SequenceController getController() {
+        return controller;
     }
 
     public void setController(SequenceController controller) {
@@ -285,6 +305,153 @@ public class Sequence implements RuleConditionElement {
 
     public void restart(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
         controller.restart(sequenceMemory, valueResolver);
+    }
+
+    public static Builder builder(int sequenceIndex) {
+        return new Builder(sequenceIndex);
+    }
+
+    public static final class Builder {
+        private final int sequenceIndex;
+
+        private String                    label;
+        private Object[]                  steps = new Object[4];
+        private int                       nbrOfSteps;
+        private Consumer<SequenceMemory>  onStart;
+        private Consumer<SequenceMemory>  onEnd;
+        private boolean                   recordsEvents;
+        private int                       outputSlot = -1;
+        private Predicate<SequenceMemory> loop;
+        private Timer                     completeWithin;
+        private Pattern[]                 filters;
+
+        private boolean built;
+
+        private Builder(int sequenceIndex) {
+            this.sequenceIndex = sequenceIndex;
+        }
+
+        public Builder label(String label) {
+            this.label = label;
+            return this;
+        }
+
+        public Builder step(LogicCircuit.Builder circuit) {
+            add(circuit);
+            return this;
+        }
+
+        public Builder step(LogicCircuit circuit) {
+            return step(Step.of(circuit));
+        }
+
+        public Builder step(Sequence child) {
+            return step(Step.of(child));
+        }
+
+        public Builder step(StepFactory factory) {
+            add(factory);
+            return this;
+        }
+
+        public Builder action(Consumer<SequenceMemory> action) {
+            return step(Step.of(action));
+        }
+
+        public Builder aggregate(Sequence child) {
+            return step(Step.aggregate(child));
+        }
+
+        public Builder onStart(Consumer<SequenceMemory> onStart) {
+            this.onStart = onStart;
+            return this;
+        }
+
+        public Builder onEnd(Consumer<SequenceMemory> onEnd) {
+            this.onEnd = onEnd;
+            return this;
+        }
+
+        public Builder recordsEvents() {
+            this.recordsEvents = true;
+            return this;
+        }
+
+        public Builder outputSlot(int slot) {
+            this.outputSlot = slot;
+            return this;
+        }
+
+        public Builder loop(Predicate<SequenceMemory> predicate) {
+            this.loop = predicate;
+            return this;
+        }
+
+        public Builder completeWithin(Timer timer) {
+            this.completeWithin = timer;
+            return this;
+        }
+
+        public Builder filters(Pattern... filters) {
+            this.filters = filters;
+            return this;
+        }
+
+        public Sequence build() {
+            if (built) {
+                throw new IllegalStateException("Sequence.Builder: build may be called once");
+            }
+            built = true;
+
+            StepFactory[] factories = new StepFactory[nbrOfSteps];
+            int gate    = 0;
+            int adapter = 0;
+            int counter = 0;
+            for (int i = 0; i < nbrOfSteps; i++) {
+                StepFactory factory = steps[i] instanceof LogicCircuit.Builder ?
+                                      Step.of(((LogicCircuit.Builder) steps[i]).build(gate, adapter, counter)) :
+                                      (StepFactory) steps[i];
+                // A circuit given built occupies indexes of this sequence's memory too: a circuit built after it must number past it.
+                if (factory.getType() == Step.StepFactoryType.LOGIC_CIRCUIT) {
+                    LogicGate[] circuitGates = factory.getCircuit().getGates();
+                    gate += circuitGates.length;
+                    for (int g = 0; g < circuitGates.length; g++) {
+                        adapter += circuitGates[g].getSignalAdapterIndexes().length;
+                        ConditionalSignalCounter[] inputCounters = circuitGates[g].getInputCounters();
+                        for (int c = 0; c < inputCounters.length; c++) {
+                            if (inputCounters[c] != null) {
+                                counter++;
+                            }
+                        }
+                        if (circuitGates[g].getOutput() instanceof ConditionalSignalCounter) {
+                            counter++;
+                        }
+                    }
+                }
+                factories[i] = factory;
+            }
+            return new Sequence(sequenceIndex, label, filters, controller(), onStart, onEnd, recordsEvents, outputSlot, factories);
+        }
+
+        private SequenceController controller() {
+            if (loop == null && completeWithin == null) {
+                return DefaultController.getInstance();
+            }
+            if (completeWithin == null) {
+                return new LoopController(loop);
+            }
+            if (loop == null) {
+                return new TimeoutController(completeWithin);
+            }
+            return new CompositeController(new LoopController(loop), new TimeoutController[] {new TimeoutController(completeWithin)});
+        }
+
+        private void add(Object step) {
+            if (nbrOfSteps == steps.length) {
+                steps = Arrays.copyOf(steps, nbrOfSteps * 2);
+            }
+            steps[nbrOfSteps++] = step;
+        }
     }
 
     public enum FailureCause { DEADLINE, STEP_TIMEOUT, DELAY, COUNTER }
