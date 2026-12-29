@@ -28,18 +28,32 @@
   <includeBaseDirectory>false</includeBaseDirectory>
   <fileSets>
     <fileSet>
+      <directory>${project.basedir}/../../../src/assembly/licenses</directory>
+      <outputDirectory>licenses</outputDirectory>
+      <includes>
+        <include>LICENSE-Quarkus</include>
+        <include>LICENSE-XZ</include>
+        <include>LICENSE-Zstandard</include>
+      </includes>
+    </fileSet>
+    <fileSet>
+      <directory>${project.basedir}/../../../src/assembly/binary</directory>
+      <outputDirectory>/</outputDirectory>
+    </fileSet>
+    <fileSet>
+      <directory>${project.basedir}/../../..</directory>
+      <includes>
+        <include>DISCLAIMER</include>
+      </includes>
+      <outputDirectory>/</outputDirectory>
+    </fileSet>
+    <fileSet>
+      <directory>${project.basedir}/../../../src/assembly/embedded-postgres</directory>
+      <outputDirectory>licenses</outputDirectory>
+    </fileSet>
+    <fileSet>
       <directory>target/quarkus-app</directory>
       <outputDirectory></outputDirectory>
     </fileSet>
   </fileSets>
-  <files>
-    <file>
-      <source>${project.basedir}/../../../LICENSE</source>
-      <outputDirectory>/</outputDirectory>
-    </file>
-    <file>
-      <source>${project.basedir}/../../../NOTICE</source>
-      <outputDirectory>/</outputDirectory>
-    </file>
-  </files>
 </assembly>
