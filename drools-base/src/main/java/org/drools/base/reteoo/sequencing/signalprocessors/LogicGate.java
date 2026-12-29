@@ -711,39 +711,39 @@ public class LogicGate extends SignalProcessor {
 
         private void validate() {
             if (!hasFunction) {
-                throw new IllegalArgumentException("LogicGate " + gateIndex + ": no function given");
+                throw new IllegalArgumentException("LogicGate[" + gateIndex + "]: no function given");
             }
             if (op == CUSTOM ? predicate == null : op < AND || op > NAND) {
-                throw new IllegalArgumentException("LogicGate " + gateIndex + ": the function must be AND, OR, XOR, XNOR, NOR, NAND (0 to 5) or a non-null custom function; got op " + op);
+                throw new IllegalArgumentException("LogicGate[" + gateIndex + "]: the function must be AND, OR, XOR, XNOR, NOR, NAND (0 to 5) or a non-null custom function; got op " + op);
             }
             if (output == null) {
-                throw new IllegalArgumentException("LogicGate " + gateIndex + ": no output given");
+                throw new IllegalArgumentException("LogicGate[" + gateIndex + "]: no output given");
             }
             if (gateIndex < 0) {
-                throw new IllegalArgumentException("LogicGate gate index must be at least 0; got " + gateIndex);
+                throw new IllegalArgumentException("LogicGate[" + gateIndex + "]: the gate index must be at least 0");
             }
             for (int i = 0; i < nbrOfFilterBindings; i++) {
                 if (filterIndexes[i] < 0 || signalAdapterIndexes[i] < 0) {
-                    throw new IllegalArgumentException("LogicGate " + gateIndex + ": filter binding " + i + " has a negative index: filter " +
+                    throw new IllegalArgumentException("LogicGate[" + gateIndex + "]: filter binding " + i + " has a negative index: filter " +
                                                        filterIndexes[i] + ", signal adapter " + signalAdapterIndexes[i]);
                 }
             }
             int inputs = nbrOfFilterBindings + nbrOfInputGates;
             if (inputs < 1 || inputs > Long.SIZE) {
-                throw new IllegalArgumentException("LogicGate " + gateIndex + " must have 1 to " + Long.SIZE + " inputs; got " + inputs);
+                throw new IllegalArgumentException("LogicGate[" + gateIndex + "]: a gate must have 1 to " + Long.SIZE + " inputs; got " + inputs);
             }
             for (int i = 0; i < counterInputs.length; i++) {
                 int input = counterInputs[i];
                 if (input < 0 || input >= nbrOfFilterBindings) {
-                    throw new IllegalArgumentException("LogicGate " + gateIndex + ": counter on input " + input + ", which is not a filter binding (0 to " +
+                    throw new IllegalArgumentException("LogicGate[" + gateIndex + "]: counter on input " + input + ", which is not a filter binding (0 to " +
                                                        (nbrOfFilterBindings - 1) + ")");
                 }
                 if (counterConstraints[i] == null) {
-                    throw new IllegalArgumentException("LogicGate " + gateIndex + ": counter on input " + input + " has no constraint");
+                    throw new IllegalArgumentException("LogicGate[" + gateIndex + "]: counter on input " + input + " has no constraint");
                 }
                 for (int j = 0; j < i; j++) {
                     if (counterInputs[j] == input) {
-                        throw new IllegalArgumentException("LogicGate " + gateIndex + ": two counters on input " + input);
+                        throw new IllegalArgumentException("LogicGate[" + gateIndex + "]: two counters on input " + input);
                     }
                 }
             }

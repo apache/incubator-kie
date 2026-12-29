@@ -87,7 +87,7 @@ public class PhreakSequencerMatchedMaskTest extends AbstractPhreakSequencerSubse
 
         assertThatThrownBy(() -> new LogicCircuit(gates))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("LogicCircuit supports at most 64 gates; got 65");
+                .hasMessage("LogicCircuit: supports at most 64 gates; got 65");
         assertThat(gates[0].getMatchedBit()).isZero();
     }
 

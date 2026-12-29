@@ -210,46 +210,46 @@ public class PhreakSequencerBuilderTest extends AbstractPhreakSequencerSubsequen
 
     @Test
     public void buildWithoutAFunctionIsRejected() {
-        LogicGate.Builder builder = LogicGate.builder(0).filterBinding(0, 0).output(TerminatingSignalProcessor.get());
+        LogicGate.Builder builder = LogicGate.builder(5).filterBinding(0, 0).output(TerminatingSignalProcessor.get());
 
-        assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("function");
+        assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class).hasMessageStartingWith("LogicGate[5]: ").hasMessageContaining("function");
     }
 
     @Test
     public void nullCustomFunctionIsRejected() {
-        LogicGate.Builder builder = LogicGate.builder(0).function((LongBiPredicate) null)
+        LogicGate.Builder builder = LogicGate.builder(5).function((LongBiPredicate) null)
                                              .filterBinding(0, 0).output(TerminatingSignalProcessor.get());
 
-        assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("function");
+        assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class).hasMessageStartingWith("LogicGate[5]: ").hasMessageContaining("function");
     }
 
     @ParameterizedTest
     @ValueSource(ints = {-1, LogicGate.CUSTOM, 7})
     public void opOutsideAndToNandIsRejected(int op) {
-        LogicGate.Builder builder = LogicGate.builder(0).function(op).filterBinding(0, 0).output(TerminatingSignalProcessor.get());
+        LogicGate.Builder builder = LogicGate.builder(5).function(op).filterBinding(0, 0).output(TerminatingSignalProcessor.get());
 
-        assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("op " + op);
+        assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class).hasMessageStartingWith("LogicGate[5]: ").hasMessageContaining("op " + op);
     }
 
     @Test
     public void buildWithoutAnOutputIsRejected() {
-        LogicGate.Builder builder = LogicGate.builder(0).function(LogicGate.AND).filterBinding(0, 0);
+        LogicGate.Builder builder = LogicGate.builder(5).function(LogicGate.AND).filterBinding(0, 0);
 
-        assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("output");
+        assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class).hasMessageStartingWith("LogicGate[5]: ").hasMessageContaining("output");
     }
 
     @Test
     public void gateWithNoInputIsRejected() {
-        LogicGate.Builder builder = LogicGate.builder(0).function(LogicGate.NOR).output(TerminatingSignalProcessor.get());
+        LogicGate.Builder builder = LogicGate.builder(5).function(LogicGate.NOR).output(TerminatingSignalProcessor.get());
 
-        assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("got 0");
+        assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class).hasMessageStartingWith("LogicGate[5]: ").hasMessageContaining("got 0");
     }
 
     @Test
     public void gateWith65InputsIsRejected() {
         LogicGate.Builder builder = gateWithFilterBindings(64).inputGates(1);
 
-        assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("got 65");
+        assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class).hasMessageStartingWith("LogicGate[0]: ").hasMessageContaining("got 65");
     }
 
     @Test
@@ -262,46 +262,47 @@ public class PhreakSequencerBuilderTest extends AbstractPhreakSequencerSubsequen
     @ParameterizedTest
     @ValueSource(strings = {"gate", "filter", "adapter"})
     public void negativeIndexIsRejected(String index) {
-        LogicGate.Builder builder = LogicGate.builder("gate".equals(index) ? -1 : 0)
+        LogicGate.Builder builder = LogicGate.builder("gate".equals(index) ? -1 : 5)
                                              .function(LogicGate.AND)
                                              .filterBinding(0, 0)
                                              .filterBinding("filter".equals(index) ? -1 : 1, "adapter".equals(index) ? -1 : 1)
                                              .output(TerminatingSignalProcessor.get());
 
-        assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("-1");
+        assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class).hasMessageStartingWith("gate".equals(index) ? "LogicGate[-1]: " : "LogicGate[5]: ")
+                                                                                   .hasMessageContaining("-1");
     }
 
     @ParameterizedTest
     @ValueSource(ints = {-1, 2})
     public void counterOnAnInputThatIsNotAFilterBindingIsRejected(int input) {
         // two filter bindings (inputs 0 and 1) and one child gate: input 2 is the child gate's bit, which a counter cannot take
-        LogicGate.Builder builder = LogicGate.builder(0).function(LogicGate.AND)
+        LogicGate.Builder builder = LogicGate.builder(5).function(LogicGate.AND)
                                              .filterBinding(0, 0).filterBinding(1, 1).inputGates(1)
                                              .counter(input, 0, 1L, exactly(2))
                                              .output(TerminatingSignalProcessor.get());
 
-        assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("counter on input " + input);
+        assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class).hasMessageStartingWith("LogicGate[5]: ").hasMessageContaining("counter on input " + input);
     }
 
     @Test
     public void twoCountersOnOneInputAreRejected() {
-        LogicGate.Builder builder = LogicGate.builder(0).function(LogicGate.AND)
+        LogicGate.Builder builder = LogicGate.builder(5).function(LogicGate.AND)
                                              .filterBinding(0, 0).filterBinding(1, 1)
                                              .counter(1, 0, 1L, exactly(2))
                                              .counter(1, 1, 2L, exactly(3))
                                              .output(TerminatingSignalProcessor.get());
 
-        assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("two counters on input 1");
+        assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class).hasMessageStartingWith("LogicGate[5]: ").hasMessageContaining("two counters on input 1");
     }
 
     @Test
     public void counterWithoutAConstraintIsRejected() {
-        LogicGate.Builder builder = LogicGate.builder(0).function(LogicGate.AND)
+        LogicGate.Builder builder = LogicGate.builder(5).function(LogicGate.AND)
                                              .filterBinding(0, 0)
                                              .counter(0, 0, 1L, null)
                                              .output(TerminatingSignalProcessor.get());
 
-        assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("no constraint");
+        assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class).hasMessageStartingWith("LogicGate[5]: ").hasMessageContaining("no constraint");
     }
 
     // ---- statusCanRevert ----
@@ -509,7 +510,8 @@ public class PhreakSequencerBuilderTest extends AbstractPhreakSequencerSubsequen
     public void customGateRejectsAFilterInputAfterAChildGate() {
         LogicCircuit.GateSpec custom = gate((LongBiPredicate) Gates::and).input(gate(LogicGate.AND).input(filter(1)));
 
-        assertThatThrownBy(() -> custom.input(filter(0))).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> custom.input(filter(0))).isInstanceOf(IllegalStateException.class)
+                                                          .hasMessage("LogicCircuit: a custom gate takes its filter inputs before its child gates");
     }
 
     @Test
@@ -532,8 +534,8 @@ public class PhreakSequencerBuilderTest extends AbstractPhreakSequencerSubsequen
         LogicCircuit.Builder builder = LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0)));
         builder.build();
 
-        assertThatThrownBy(builder::build).isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> builder.build(0, 0, 0)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(builder::build).isInstanceOf(IllegalStateException.class).hasMessage("LogicCircuit: build may be called once");
+        assertThatThrownBy(() -> builder.build(0, 0, 0)).isInstanceOf(IllegalStateException.class).hasMessage("LogicCircuit: build may be called once");
     }
 
     @Test
@@ -1003,7 +1005,7 @@ public class PhreakSequencerBuilderTest extends AbstractPhreakSequencerSubsequen
         Sequence.Builder builder = oneStepSequence();
         builder.build();
 
-        assertThatThrownBy(builder::build).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(builder::build).isInstanceOf(IllegalStateException.class).hasMessage("Sequence 0: build may be called once");
     }
 
     @Test

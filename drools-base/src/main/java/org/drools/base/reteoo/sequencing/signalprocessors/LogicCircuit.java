@@ -35,7 +35,7 @@ public class LogicCircuit {
 
         private LogicCircuit(boolean completesAtActivation, LogicGate[] gates) {
             if (gates.length > Long.SIZE) {
-                throw new IllegalArgumentException("LogicCircuit supports at most 64 gates; got " + gates.length);
+                throw new IllegalArgumentException("LogicCircuit: supports at most 64 gates; got " + gates.length);
             }
             int counters = 0;
             for (LogicGate gate : gates) {
@@ -49,7 +49,7 @@ public class LogicCircuit {
                 }
             }
             if (counters > Long.SIZE) {
-                throw new IllegalArgumentException("LogicCircuit supports at most 64 counters; got " + counters);
+                throw new IllegalArgumentException("LogicCircuit: supports at most 64 counters; got " + counters);
             }
             for (int i = 0; i < gates.length; i++) {
                 gates[i].assignMatchedBit(1L << i);
@@ -177,7 +177,7 @@ public class LogicCircuit {
         public GateSpec input(InputSpec filter) {
             // A custom function reads the bits, and filter inputs take the bits before child gates: never reorder them.
             if (op == LogicGate.CUSTOM && nbrOfChildren > 0) {
-                throw new IllegalStateException("LogicCircuit.GateSpec: a custom gate takes its filter inputs before its child gates");
+                throw new IllegalStateException("LogicCircuit: a custom gate takes its filter inputs before its child gates");
             }
             add(filter);
             nbrOfFilters++;
@@ -308,7 +308,7 @@ public class LogicCircuit {
 
         public LogicCircuit build(int firstGateIndex, int firstAdapterIndex, int firstCounterIndex) {
             if (built) {
-                throw new IllegalStateException("LogicCircuit.Builder: build may be called once");
+                throw new IllegalStateException("LogicCircuit: build may be called once");
             }
             built = true;
 
@@ -357,7 +357,7 @@ public class LogicCircuit {
 
         private void checkTrees() {
             if (nbrOfRootCalls != 1 || root == null) {
-                throw new IllegalArgumentException("LogicCircuit.Builder: root must be called exactly once, with a gate");
+                throw new IllegalArgumentException("LogicCircuit: root must be called exactly once, with a gate; called " + nbrOfRootCalls + " times");
             }
             markRoot(root);
             for (int i = 0; i < vetoRoots.length; i++) {
@@ -371,14 +371,14 @@ public class LogicCircuit {
 
         private void markRoot(GateSpec spec) {
             if (spec.rootOf == this) {
-                throw new IllegalArgumentException("LogicCircuit.Builder: a gate is the root of two trees");
+                throw new IllegalArgumentException("LogicCircuit: a gate is the root of two trees");
             }
             spec.rootOf = this;
         }
 
         private void checkTree(GateSpec spec) {
             if (spec.built) {
-                throw new IllegalArgumentException("LogicCircuit.Builder: a gate was built by an earlier build");
+                throw new IllegalArgumentException("LogicCircuit: a gate was built by an earlier build, as gate[" + spec.gateIndex + "]");
             }
             spec.checkedBy = this;
             spec.onPath    = true;
@@ -387,18 +387,18 @@ public class LogicCircuit {
                 if (input instanceof InputSpec) {
                     InputSpec filter = (InputSpec) input;
                     if (filter.built || filter.usedBy == this) {
-                        throw new IllegalArgumentException("LogicCircuit.Builder: a filter input is used twice, or was built by an earlier build");
+                        throw new IllegalArgumentException("LogicCircuit: the input of filter " + filter.filterIndex + " is used twice, or was built by an earlier build");
                     }
                     filter.usedBy = this;
                 } else {
                     GateSpec child = (GateSpec) input;
                     if (child.rootOf == this) {
-                        throw new IllegalArgumentException("LogicCircuit.Builder: the root of a tree is an input of a gate");
+                        throw new IllegalArgumentException("LogicCircuit: the root of a tree is an input of a gate");
                     }
                     if (child.checkedBy != this) {
                         checkTree(child);
                     } else if (child.onPath) {
-                        throw new IllegalArgumentException("LogicCircuit.Builder: a gate is an input of itself");
+                        throw new IllegalArgumentException("LogicCircuit: a gate is an input of itself");
                     }
                 }
             }
@@ -414,22 +414,22 @@ public class LogicCircuit {
             for (int g = 0; g < nbrOfGates; g++) {
                 GateSpec spec = gateOrder[g];
                 if ((spec.op == LogicGate.NOR || spec.op == LogicGate.NAND) && !holdsMatch(spec.timer) && !hasAParentWithAPositiveSibling(spec)) {
-                    throw new IllegalArgumentException("LogicCircuit.Builder: a NOR or NAND gate needs a timer that holds its match, or an AND parent with an input that is false at activation");
+                    throw new IllegalArgumentException("LogicCircuit: gate[" + spec.gateIndex + "] is a NOR or NAND gate and needs a timer that holds its match, or an AND parent with an input that is false at activation");
                 }
                 if (spec.timer != null && (spec.outputCounterConstraint != null || (spec == root && output instanceof ConditionalSignalCounter))) {
-                    throw new IllegalArgumentException("LogicCircuit.Builder: a gate has a timer or an output counter, not both");
+                    throw new IllegalArgumentException("LogicCircuit: gate[" + spec.gateIndex + "] has both a timer and an output counter");
                 }
                 if (spec.statusCanRevert && spec.outputCounterConstraint != null && spec.rootOf != this) {
-                    throw new IllegalArgumentException("LogicCircuit.Builder: an output counter on a revertable gate is allowed only on the root of a tree");
+                    throw new IllegalArgumentException("LogicCircuit: gate[" + spec.gateIndex + "] is revertable and not the root of a tree, so it cannot have an output counter");
                 }
             }
             for (int i = 0; i < vetoRoots.length; i++) {
                 if (vetoRoots[i].propagatesAtActivation) {
-                    throw new IllegalArgumentException("LogicCircuit.Builder: the root of a veto tree propagates at activation");
+                    throw new IllegalArgumentException("LogicCircuit: gate[" + vetoRoots[i].gateIndex + "] is the root of a veto tree and propagates at activation");
                 }
             }
             if (output == VetoSignalProcessor.get() && root.propagatesAtActivation) {
-                throw new IllegalArgumentException("LogicCircuit.Builder: a root whose output is a veto propagates at activation");
+                throw new IllegalArgumentException("LogicCircuit: gate[" + root.gateIndex + "] is the root, its output is a veto, and it propagates at activation");
             }
         }
 

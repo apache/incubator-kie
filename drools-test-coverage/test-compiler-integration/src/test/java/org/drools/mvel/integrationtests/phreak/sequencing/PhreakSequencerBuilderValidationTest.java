@@ -54,18 +54,20 @@ public class PhreakSequencerBuilderValidationTest extends AbstractPhreakSequence
 
     @Test
     public void circuitWithoutRootIsRejected() {
-        assertRejected(LogicCircuit.builder().vetoGate(filter(0)));
+        assertRejected(LogicCircuit.builder().vetoGate(filter(0)), "LogicCircuit: root must be called exactly once, with a gate; called 0 times");
     }
 
     @Test
     public void circuitWithRootCalledTwiceIsRejected() {
-        assertRejected(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0))).root(gate(LogicGate.AND).input(filter(1))));
+        assertRejected(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0))).root(gate(LogicGate.AND).input(filter(1))),
+                       "LogicCircuit: root must be called exactly once, with a gate; called 2 times");
     }
 
     @Test
     public void filterInputUsedByTwoGatesIsRejected() {
         InputSpec shared = filter(0);
-        assertRejected(LogicCircuit.builder().root(gate(LogicGate.AND).input(shared).input(gate(LogicGate.OR).input(shared))));
+        assertRejected(LogicCircuit.builder().root(gate(LogicGate.AND).input(shared).input(gate(LogicGate.OR).input(shared))),
+                       "LogicCircuit: the input of filter 0 is used twice, or was built by an earlier build");
     }
 
     @Test
@@ -74,19 +76,20 @@ public class PhreakSequencerBuilderValidationTest extends AbstractPhreakSequence
         GateSpec second = gate(LogicGate.OR).input(filter(1));
         first.input(second);
         second.input(first);
-        assertRejected(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(2)).input(first)));
+        assertRejected(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(2)).input(first)), "LogicCircuit: a gate is an input of itself");
     }
 
     @Test
     public void vetoRootThatIsAlsoAnInputOfAGateIsRejected() {
         GateSpec veto = gate(LogicGate.AND).input(filter(1));
-        assertRejected(LogicCircuit.builder().vetoGate(veto).root(gate(LogicGate.AND).input(filter(0)).input(veto)));
+        assertRejected(LogicCircuit.builder().vetoGate(veto).root(gate(LogicGate.AND).input(filter(0)).input(veto)),
+                       "LogicCircuit: the root of a tree is an input of a gate");
     }
 
     @Test
     public void specThatIsTheRootOfAVetoTreeAndOfTheMainTreeIsRejected() {
         GateSpec both = gate(LogicGate.AND).input(filter(0));
-        assertRejected(LogicCircuit.builder().vetoGate(both).root(both));
+        assertRejected(LogicCircuit.builder().vetoGate(both).root(both), "LogicCircuit: a gate is the root of two trees");
     }
 
     @Test
@@ -94,7 +97,7 @@ public class PhreakSequencerBuilderValidationTest extends AbstractPhreakSequence
         GateSpec child = gate(LogicGate.AND).input(filter(0));
         LogicCircuit.builder().root(gate(LogicGate.OR).input(child)).build();
 
-        assertRejected(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(1)).input(child)));
+        assertRejected(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(1)).input(child)), "LogicCircuit: a gate was built by an earlier build, as gate[0]");
     }
 
     // ---- 64 gates and 64 counters, enforced by LogicCircuit's constructor ----
@@ -105,7 +108,7 @@ public class PhreakSequencerBuilderValidationTest extends AbstractPhreakSequence
         for (int i = 0; i < 64; i++) {
             builder.vetoGate(filter(i + 1));
         }
-        assertRejected(builder.root(gate(LogicGate.AND).input(filter(0))));
+        assertRejected(builder.root(gate(LogicGate.AND).input(filter(0))), "LogicCircuit: supports at most 64 gates; got 65");
     }
 
     @Test
@@ -114,7 +117,7 @@ public class PhreakSequencerBuilderValidationTest extends AbstractPhreakSequence
         for (int i = 0; i < 64; i++) {
             root.input(filter(i).counter(atLeast(1)));
         }
-        assertRejected(LogicCircuit.builder().root(root.outputCounter(atLeast(1))));
+        assertRejected(LogicCircuit.builder().root(root.outputCounter(atLeast(1))), "LogicCircuit: supports at most 64 counters; got 65");
     }
 
     // ---- a TimeoutTimer may be on any gate ----
@@ -146,7 +149,7 @@ public class PhreakSequencerBuilderValidationTest extends AbstractPhreakSequence
     @ParameterizedTest
     @ValueSource(ints = {LogicGate.NOR, LogicGate.NAND})
     public void norOrNandRootWithoutATimerIsRejected(int op) {
-        assertRejected(LogicCircuit.builder().root(gate(op).input(filter(0)).input(filter(1))));
+        assertRejected(LogicCircuit.builder().root(gate(op).input(filter(0)).input(filter(1))), "LogicCircuit: gate[0]" + " is a NOR or NAND gate and needs a timer that holds its match, or an AND parent with an input that is false at activation");
     }
 
     @Test
@@ -163,12 +166,14 @@ public class PhreakSequencerBuilderValidationTest extends AbstractPhreakSequence
 
     @Test
     public void xnorRootOverOneFilterWithAVetoOutputIsRejected() {
-        assertRejected(LogicCircuit.builder().root(gate(LogicGate.XNOR).input(filter(0))).output(VetoSignalProcessor.get()));
+        assertRejected(LogicCircuit.builder().root(gate(LogicGate.XNOR).input(filter(0))).output(VetoSignalProcessor.get()),
+                       "LogicCircuit: gate[0] is the root, its output is a veto, and it propagates at activation");
     }
 
     @Test
     public void vetoTreeWhoseRootIsAnXnorOverOneFilterIsRejected() {
-        assertRejected(LogicCircuit.builder().vetoGate(gate(LogicGate.XNOR).input(filter(1))).root(gate(LogicGate.AND).input(filter(0))));
+        assertRejected(LogicCircuit.builder().vetoGate(gate(LogicGate.XNOR).input(filter(1))).root(gate(LogicGate.AND).input(filter(0))),
+                       "LogicCircuit: gate[0] is the root of a veto tree and propagates at activation");
     }
 
     @Test
@@ -184,14 +189,16 @@ public class PhreakSequencerBuilderValidationTest extends AbstractPhreakSequence
     @ValueSource(strings = {"timeout", "delayFromActivated", "delayFromMatch"})
     public void gateWithAnOutputCounterAndATimerIsRejected(String timer) {
         assertRejected(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0)).input(gate(LogicGate.OR).input(filter(1))
-                                                                                                    .outputCounter(atLeast(2)).timer(timer(timer)))));
+                                                                                                    .outputCounter(atLeast(2)).timer(timer(timer)))),
+                       "LogicCircuit: gate[0] has both a timer and an output counter");
     }
 
     @Test
     public void timedRootWhoseBuilderOutputIsACounterIsRejected() {
         ConditionalSignalCounter counted = new ConditionalSignalCounter(0, 1L, atLeast(2));
         counted.setOutput(TerminatingSignalProcessor.get());
-        assertRejected(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0)).timer(timer("timeout"))).output(counted));
+        assertRejected(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0)).timer(timer("timeout"))).output(counted),
+                       "LogicCircuit: gate[0] has both a timer and an output counter");
     }
 
     @Test
@@ -204,13 +211,15 @@ public class PhreakSequencerBuilderValidationTest extends AbstractPhreakSequence
     @Test
     public void countedRevertableXnorUnderAnAndIsRejected() {
         assertRejected(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(2))
-                                                                      .input(gate(LogicGate.XNOR).input(filter(0)).input(filter(1)).outputCounter(atLeast(1)))));
+                                                                      .input(gate(LogicGate.XNOR).input(filter(0)).input(filter(1)).outputCounter(atLeast(1)))),
+                       "LogicCircuit: gate[0] is revertable and not the root of a tree, so it cannot have an output counter");
     }
 
     @Test
     public void countedAndOverAnXorChildUnderAnOrIsRejected() {
         GateSpec countedAnd = gate(LogicGate.AND).input(filter(0)).input(gate(LogicGate.XOR).input(filter(1)).input(filter(3))).outputCounter(atLeast(1));
-        assertRejected(LogicCircuit.builder().root(gate(LogicGate.OR).input(filter(2)).input(countedAnd)));
+        assertRejected(LogicCircuit.builder().root(gate(LogicGate.OR).input(filter(2)).input(countedAnd)),
+                       "LogicCircuit: gate[1] is revertable and not the root of a tree, so it cannot have an output counter");
     }
 
     @Test
@@ -303,7 +312,8 @@ public class PhreakSequencerBuilderValidationTest extends AbstractPhreakSequence
 
     @Test
     public void sequenceWithoutStepsIsRejected() {
-        assertThatThrownBy(() -> Sequence.builder(0).build()).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Sequence.builder(0).build()).isInstanceOf(IllegalArgumentException.class)
+                                                         .hasMessage("Sequence 0: a sequence needs at least one step");
     }
 
     // ---- the root checks the slots of its whole tree ----
@@ -312,7 +322,8 @@ public class PhreakSequencerBuilderValidationTest extends AbstractPhreakSequence
     public void gateThatReadsAFilterIndexEqualToTheNumberOfFiltersIsRejected() {
         initKBaseWithEmptyRule();
         Sequence.Builder builder = Sequence.builder(0).step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(2)))).filters(bpattern, cpattern);
-        assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class)
+                                          .hasMessage("Sequence 0, step 0: gate[0] reads filter 2 but the node has 2 filters");
     }
 
     @Test
@@ -321,7 +332,8 @@ public class PhreakSequencerBuilderValidationTest extends AbstractPhreakSequence
         Sequence child = Sequence.builder(1).outputSlot(1).step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(1)))).build();
         Sequence.Builder root = Sequence.builder(0).step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0))))
                                         .step(child).filters(bpattern, cpattern);
-        assertThatThrownBy(root::build).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(root::build).isInstanceOf(IllegalArgumentException.class)
+                                       .hasMessage("Sequence 0, step 1: sequence 1 has output slot 1, one of the 2 filter slots");
     }
 
     @Test
@@ -330,7 +342,8 @@ public class PhreakSequencerBuilderValidationTest extends AbstractPhreakSequence
         Sequence first  = Sequence.builder(1).outputSlot(2).step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0)))).build();
         Sequence second = Sequence.builder(2).outputSlot(2).step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(1)))).build();
         Sequence.Builder root = Sequence.builder(0).step(first).step(second).filters(bpattern, cpattern);
-        assertThatThrownBy(root::build).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(root::build).isInstanceOf(IllegalArgumentException.class)
+                                       .hasMessage("Sequence 0, step 1: sequence 2 has output slot 2, which another sequence of the tree has");
     }
 
     @Test
@@ -338,7 +351,8 @@ public class PhreakSequencerBuilderValidationTest extends AbstractPhreakSequence
         initKBaseWithEmptyRule();
         Sequence.Builder root = Sequence.builder(0).outputSlot(2).step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0))))
                                         .filters(bpattern, cpattern);
-        assertThatThrownBy(root::build).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(root::build).isInstanceOf(IllegalArgumentException.class)
+                                       .hasMessage("Sequence 0: the root sequence has no output slot; got 2");
     }
 
     // ---- gate, adapter and counter indexes are 0 to n-1 over the sequence's circuits ----
@@ -347,14 +361,18 @@ public class PhreakSequencerBuilderValidationTest extends AbstractPhreakSequence
     public void twoCircuitsEachNumberedFromZeroAreRejected() {
         LogicCircuit first  = LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0).counter(atLeast(1)))).build();
         LogicCircuit second = LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(1).counter(atLeast(1)))).build();
-        assertThatThrownBy(() -> Sequence.builder(0).step(first).step(second).build()).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Sequence.builder(0).step(first).step(second).build())
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Sequence 0, step 1: the gate indexes of a sequence must be 0 to 1, none repeated; found gate index 0");
     }
 
     @Test
     public void twoCircuitsNumberedByHandWithAGapAreRejected() {
         LogicCircuit first  = LogicCircuit.builder(0, 0, 0).root(gate(LogicGate.AND).input(filter(0))).build();
         LogicCircuit second = LogicCircuit.builder(2, 2, 0).root(gate(LogicGate.AND).input(filter(1))).build();
-        assertThatThrownBy(() -> Sequence.builder(0).step(first).step(second).build()).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Sequence.builder(0).step(first).step(second).build())
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Sequence 0, step 1: the gate indexes of a sequence must be 0 to 1, none repeated; found gate index 2");
     }
 
     @Test
@@ -375,7 +393,8 @@ public class PhreakSequencerBuilderValidationTest extends AbstractPhreakSequence
     @Test
     public void loopingSequenceOfTwoActionStepsIsRejected() {
         Sequence.Builder builder = Sequence.builder(0).action(memory -> { }).action(memory -> { }).loop(memory -> memory.getCount() < 2);
-        assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class)
+                                          .hasMessage("Sequence 0: a sequence that loops or has a veto gate needs a step that waits for an event");
     }
 
     @Test
@@ -383,7 +402,8 @@ public class PhreakSequencerBuilderValidationTest extends AbstractPhreakSequence
         Sequence child = Sequence.builder(1).action(memory -> { }).build();
         assertThat(child.isCompletesWithoutEvent()).isTrue();
         Sequence.Builder builder = Sequence.builder(0).action(memory -> { }).step(child).loop(memory -> memory.getCount() < 2);
-        assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class)
+                                          .hasMessage("Sequence 0: a sequence that loops or has a veto gate needs a step that waits for an event");
     }
 
     @Test
@@ -411,6 +431,63 @@ public class PhreakSequencerBuilderValidationTest extends AbstractPhreakSequence
         assertThat(actions[0]).isEqualTo(3);
     }
 
+    @Test
+    public void labelledStepOfALabelledSequenceThatReadsAFilterBeyondTheNodeNamesBothLabels() {
+        initKBaseWithEmptyRule();
+        Sequence.Builder builder = Sequence.builder(0).label("payment-flow")
+                                           .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0))))
+                                           .step("validate", LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(9))))
+                                           .filters(bpattern, cpattern);
+
+        assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class)
+                                          .hasMessage("Sequence 'payment-flow', step 1 ('validate'): gate[1] reads filter 9 but the node has 2 filters");
+    }
+
+    @Test
+    public void childGateThatReadsAFilterBeyondTheNodeIsNamedWithItsChildAndTheRootStepThatHoldsIt() {
+        initKBaseWithEmptyRule();
+        Sequence child = Sequence.builder(1).label("refund").step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(5)))).build();
+        Sequence.Builder root = Sequence.builder(0)
+                                        .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0))))
+                                        .step("on-refund", child)
+                                        .filters(bpattern, cpattern);
+
+        assertThatThrownBy(root::build).isInstanceOf(IllegalArgumentException.class)
+                                       .hasMessage("Sequence 0, step 1 ('on-refund'): sequence 'refund' gate[0] reads filter 5 but the node has 2 filters");
+    }
+
+    @Test
+    public void labelledSequenceBuilderBuiltTwiceNamesItsLabel() {
+        Sequence.Builder builder = Sequence.builder(0).label("payment-flow").step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0))));
+        builder.build();
+
+        assertThatThrownBy(builder::build).isInstanceOf(IllegalStateException.class)
+                                          .hasMessage("Sequence 'payment-flow': build may be called once");
+    }
+
+    @Test
+    public void circuitRuleBrokenInALabelledStepKeepsTheCircuitBuildersMessageWithTheSequencesGateIndex() {
+        // step 0: AND(filter 0), gate 0; step 1: NOR(filter 1) alone, gate 1
+        Sequence.Builder builder = Sequence.builder(0).label("payment-flow")
+                                           .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0))))
+                                           .step("validate", LogicCircuit.builder().root(gate(LogicGate.NOR).input(filter(1))));
+
+        assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class)
+                                          .hasMessage("LogicCircuit: gate[1]" + " is a NOR or NAND gate and needs a timer that holds its match, " +
+                                                      "or an AND parent with an input that is false at activation");
+    }
+
+    @Test
+    public void gateRuleBrokenInsideACircuitOfASequenceKeepsTheGateBuildersMessage() {
+        // step 0: AND(filter 0), gate 0; step 1: AND(filter 1, OR()), the OR without inputs is gate 1
+        Sequence.Builder builder = Sequence.builder(0).label("payment-flow")
+                                           .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0))))
+                                           .step("validate", LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(1)).input(gate(LogicGate.OR))));
+
+        assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class)
+                                          .hasMessage("LogicGate[1]: a gate must have 1 to 64 inputs; got 0");
+    }
+
     private SequenceMemory install(Sequence seq) {
         rule.addSequence(seq);
         kbase.addPackage(pkg);
@@ -418,8 +495,8 @@ public class PhreakSequencerBuilderValidationTest extends AbstractPhreakSequence
         return sequencerMemory.getSequenceMemory(seq);
     }
 
-    private static void assertRejected(LogicCircuit.Builder builder) {
-        assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class);
+    private static void assertRejected(LogicCircuit.Builder builder, String message) {
+        assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class).hasMessage(message);
     }
 
     private static void assertAccepted(LogicCircuit.Builder builder) {

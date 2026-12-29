@@ -504,7 +504,7 @@ public class PhreakSequencerSignalProcessorCounterTest extends AbstractPhreakSeq
 
         assertThatThrownBy(() -> new LogicCircuit(gate))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("LogicCircuit supports at most 64 counters; got 65");
+                .hasMessage("LogicCircuit: supports at most 64 counters; got 65");
         assertThat(gate.getMatchedBit()).as("rejected before any bit is assigned").isZero();
     }
 

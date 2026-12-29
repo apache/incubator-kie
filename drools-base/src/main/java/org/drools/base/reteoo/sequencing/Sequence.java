@@ -98,7 +98,7 @@ public class Sequence implements RuleConditionElement {
                      boolean recordsEvents, int outputSlot, StepFactory[] stepFactories, boolean completesWithoutEvent,
                      String[] stepLabels) {
         if (stepFactories.length == 0) {
-            throw new IllegalArgumentException("Sequence " + sequenceIndex + " has no steps");
+            throw new IllegalArgumentException("Sequence " + name(sequenceIndex, label) + ": a sequence needs at least one step");
         }
         this.steps = new Step[stepFactories.length];
         this.sequenceIndex = sequenceIndex;
@@ -130,6 +130,10 @@ public class Sequence implements RuleConditionElement {
         this.outputSlot = outputSlot;
         this.completesWithoutEvent = completesWithoutEvent;
         this.stepLabels = stepLabels;
+    }
+
+    private static String name(int sequenceIndex, String label) {
+        return label == null ? Integer.toString(sequenceIndex) : "'" + label + "'";
     }
 
     public Pattern[] getFilters() {
@@ -438,7 +442,7 @@ public class Sequence implements RuleConditionElement {
 
         public Sequence build() {
             if (built) {
-                throw new IllegalStateException("Sequence.Builder: build may be called once");
+                throw new IllegalStateException(prefix() + "build may be called once");
             }
             built = true;
 
@@ -478,13 +482,13 @@ public class Sequence implements RuleConditionElement {
                 completesWithoutEvent &= stepCompletesWithoutEvent(factories[i]);
             }
             if (completesWithoutEvent && (loop != null || hasVetoGate(factories))) {
-                throw new IllegalArgumentException("Sequence.Builder: a sequence that loops or has a veto gate needs a step that waits for an event");
+                throw new IllegalArgumentException(prefix() + "a sequence that loops or has a veto gate needs a step that waits for an event");
             }
             return new Sequence(sequenceIndex, label, filters, controller(), onStart, onEnd, recordsEvents, outputSlot, factories,
                                 completesWithoutEvent, Arrays.copyOf(stepLabels, nbrOfSteps));
         }
 
-        private static void checkIndexes(StepFactory[] factories, int gates, int adapters, int counters) {
+        private void checkIndexes(StepFactory[] factories, int gates, int adapters, int counters) {
             boolean[] gateSeen    = new boolean[gates];
             boolean[] adapterSeen = new boolean[adapters];
             boolean[] counterSeen = new boolean[counters];
@@ -494,56 +498,58 @@ public class Sequence implements RuleConditionElement {
                 }
                 LogicGate[] circuitGates = factories[i].getCircuit().getGates();
                 for (int g = 0; g < circuitGates.length; g++) {
-                    mark(gateSeen, circuitGates[g].getGateIndex(), "gate");
+                    mark(gateSeen, circuitGates[g].getGateIndex(), "gate", i);
                     int[] adapterIndexes = circuitGates[g].getSignalAdapterIndexes();
                     for (int a = 0; a < adapterIndexes.length; a++) {
-                        mark(adapterSeen, adapterIndexes[a], "adapter");
+                        mark(adapterSeen, adapterIndexes[a], "adapter", i);
                     }
                     ConditionalSignalCounter[] inputCounters = circuitGates[g].getInputCounters();
                     for (int c = 0; c < inputCounters.length; c++) {
                         if (inputCounters[c] != null) {
-                            mark(counterSeen, inputCounters[c].getCounterIndex(), "counter");
+                            mark(counterSeen, inputCounters[c].getCounterIndex(), "counter", i);
                         }
                     }
                     if (circuitGates[g].getOutput() instanceof ConditionalSignalCounter) {
-                        mark(counterSeen, ((ConditionalSignalCounter) circuitGates[g].getOutput()).getCounterIndex(), "counter");
+                        mark(counterSeen, ((ConditionalSignalCounter) circuitGates[g].getOutput()).getCounterIndex(), "counter", i);
                     }
                 }
             }
         }
 
-        private static void mark(boolean[] seen, int index, String kind) {
+        private void mark(boolean[] seen, int index, String kind, int step) {
             if (index < 0 || index >= seen.length || seen[index]) {
-                throw new IllegalArgumentException("Sequence.Builder: the " + kind + " indexes of a sequence must be 0 to " + (seen.length - 1) +
-                                                   ", none repeated; found " + index);
+                throw new IllegalArgumentException(prefix(step) + "the " + kind + " indexes of a sequence must be 0 to " + (seen.length - 1) +
+                                                   ", none repeated; found " + kind + " index " + index);
             }
             seen[index] = true;
         }
 
         private void checkSlots(StepFactory[] factories) {
             if (outputSlot >= 0) {
-                throw new IllegalArgumentException("Sequence.Builder: the root sequence has no output slot");
+                throw new IllegalArgumentException(prefix() + "the root sequence has no output slot; got " + outputSlot);
             }
             int[] slots = new int[0];
             for (int i = 0; i < factories.length; i++) {
                 if (factories[i].getType() == Step.StepFactoryType.LOGIC_CIRCUIT) {
-                    checkFilterIndexes(factories[i].getCircuit().getGates());
+                    checkFilterIndexes(factories[i].getCircuit().getGates(), i, null);
                 } else if (factories[i].getSequence() != null) {
-                    slots = checkChild(factories[i].getSequence(), slots);
+                    slots = checkChild(factories[i].getSequence(), slots, i);
                 }
             }
         }
 
-        private int[] checkChild(Sequence child, int[] slots) {
-            checkFilterIndexes(child.getGates());
+        private int[] checkChild(Sequence child, int[] slots, int step) {
+            checkFilterIndexes(child.getGates(), step, child);
             int slot = child.getOutputSlot();
             if (slot >= 0) {
                 if (slot < filters.length) {
-                    throw new IllegalArgumentException("Sequence.Builder: output slot " + slot + " is one of the " + filters.length + " filter slots");
+                    throw new IllegalArgumentException(prefix(step) + "sequence " + name(child.sequenceIndex, child.label) + " has output slot " + slot +
+                                                       ", one of the " + filters.length + " filter slots");
                 }
                 for (int i = 0; i < slots.length; i++) {
                     if (slots[i] == slot) {
-                        throw new IllegalArgumentException("Sequence.Builder: two sequences have output slot " + slot);
+                        throw new IllegalArgumentException(prefix(step) + "sequence " + name(child.sequenceIndex, child.label) + " has output slot " + slot +
+                                                           ", which another sequence of the tree has");
                     }
                 }
                 slots = Arrays.copyOf(slots, slots.length + 1);
@@ -552,22 +558,31 @@ public class Sequence implements RuleConditionElement {
             Step[] childSteps = child.getSteps();
             for (int i = 0; i < childSteps.length; i++) {
                 if (childSteps[i] instanceof SequenceStep) {
-                    slots = checkChild(((SequenceStep) childSteps[i]).getChildSequence(), slots);
+                    slots = checkChild(((SequenceStep) childSteps[i]).getChildSequence(), slots, step);
                 }
             }
             return slots;
         }
 
-        private void checkFilterIndexes(LogicGate[] gates) {
+        private void checkFilterIndexes(LogicGate[] gates, int step, Sequence child) {
             for (int g = 0; g < gates.length; g++) {
                 int[] filterIndexes = gates[g].getFilterIndexes();
                 for (int f = 0; f < filterIndexes.length; f++) {
                     if (filterIndexes[f] >= filters.length) {
-                        throw new IllegalArgumentException("Sequence.Builder: filter index " + filterIndexes[f] + " is not below the " +
-                                                           filters.length + " filters");
+                        throw new IllegalArgumentException(prefix(step) + (child == null ? "" : "sequence " + name(child.sequenceIndex, child.label) + " ") +
+                                                           "gate[" + gates[g].getGateIndex() + "] reads filter " + filterIndexes[f] +
+                                                           " but the node has " + filters.length + " filters");
                     }
                 }
             }
+        }
+
+        private String prefix() {
+            return "Sequence " + name(sequenceIndex, label) + ": ";
+        }
+
+        private String prefix(int step) {
+            return "Sequence " + name(sequenceIndex, label) + ", step " + step + (stepLabels[step] == null ? "" : " ('" + stepLabels[step] + "')") + ": ";
         }
 
         private static boolean stepCompletesWithoutEvent(StepFactory factory) {
