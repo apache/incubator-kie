@@ -28,6 +28,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.LongPredicate;
 import java.util.function.Supplier;
 
+import org.drools.base.reteoo.DynamicFilter;
+import org.drools.base.reteoo.DynamicFilterProto;
 import org.drools.base.reteoo.sequencing.Sequence;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 import org.drools.base.reteoo.sequencing.signalprocessors.ConditionalSignalCounter;
@@ -48,6 +50,7 @@ import org.drools.base.reteoo.sequencing.steps.LogicCircuitStep;
 import org.drools.base.reteoo.sequencing.steps.SequenceStep;
 import org.drools.base.reteoo.sequencing.steps.Step;
 import org.drools.base.rule.Pattern;
+import org.drools.base.rule.constraint.TrueConstraint;
 import org.drools.core.time.impl.DurationTimer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -729,6 +732,105 @@ public class PhreakSequencerBuilderTest extends AbstractPhreakSequencerSubsequen
         Sequence seq = Sequence.builder(0).label("payment-flow").step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0)))).build();
 
         assertThat(((Sequence) seq.clone()).getLabel()).isEqualTo("payment-flow");
+    }
+
+    @Test
+    public void stepLabelsAreInStepOrderWithNullForEachStepAddedWithoutALabel() {
+        // six steps, more than the builder's first array of four holds: a labelled and an unlabelled circuit builder,
+        // a labelled built circuit, an unlabelled action, a labelled child, a labelled factory with its own handler
+        Sequence child = Sequence.builder(1).step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(1)))).build();
+        LogicCircuit givenBuilt = LogicCircuit.builder(2, 2, 0).root(gate(LogicGate.AND).input(filter(2))).build();
+        LogicCircuit givenInFactory = LogicCircuit.builder(3, 3, 0).root(gate(LogicGate.AND).input(filter(3))).build();
+
+        Sequence seq = Sequence.builder(0)
+                               .label("payment-flow")
+                               .step("await-payment", LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0))))
+                               .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(1))))
+                               .step("validate", givenBuilt)
+                               .action(memory -> {})
+                               .step("refund", child)
+                               .step("confirm", Step.of(givenInFactory).onFail((step, cause, source, memory, valueResolver) -> {}))
+                               .build();
+
+        assertThat(seq.getStepLabels()).containsExactly("await-payment", null, "validate", null, "refund", "confirm");
+        assertThat(seq.getSteps()).extracting(Object::getClass)
+                                  .containsExactly(LogicCircuitStep.class, LogicCircuitStep.class, LogicCircuitStep.class,
+                                                   ActionStep.class, SequenceStep.class, LogicCircuitStep.class);
+        assertThat(((LogicCircuitStep) seq.getSteps()[2]).getCircuit()).isSameAs(givenBuilt);
+        assertThat(((SequenceStep) seq.getSteps()[4]).getChildSequence()).isSameAs(child);
+        assertThat(((LogicCircuitStep) seq.getSteps()[5]).getCircuit()).isSameAs(givenInFactory);
+        assertThat(child.getStepLabels()).as("a child built without step labels").containsExactly((String) null);
+    }
+
+    @Test
+    public void labelledCircuitBuilderIsNumberedAsAnUnlabelledOne() {
+        // step 0: AND(filter 0, filter 1), unlabelled; step 1: AND(filter 2), labelled
+        Sequence seq = Sequence.builder(0)
+                               .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0)).input(filter(1))))
+                               .step("second", LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(2))))
+                               .build();
+
+        LogicGate secondGate = ((LogicCircuitStep) seq.getSteps()[1]).getCircuit().getGates()[0];
+        assertThat(secondGate.getGateIndex()).as("after the one gate of step 0").isEqualTo(1);
+        assertThat(secondGate.getSignalAdapterIndexes()).as("after the two adapters of step 0").containsExactly(2);
+        assertThat(seq.getStepLabels()).containsExactly(null, "second");
+    }
+
+    @Test
+    public void sequenceConstructedWithoutTheBuilderHasANullLabelForEveryStep() {
+        Sequence seq = new Sequence(0,
+                                    Step.of(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0))).build()),
+                                    Step.of(memory -> {}));
+
+        assertThat(seq.getStepLabels()).containsExactly(null, null);
+    }
+
+    @Test
+    public void cloneOfABuiltSequenceCarriesItsStepLabels() {
+        Sequence seq = Sequence.builder(0).step("await-payment", LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0)))).build();
+
+        assertThat(((Sequence) seq.clone()).getStepLabels()).containsExactly("await-payment");
+    }
+
+    @Test
+    public void sequenceToStringNamesItsLabelAndItsStepLabels() {
+        Sequence seq = Sequence.builder(0)
+                               .label("payment-flow")
+                               .step("await-payment", LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0))))
+                               .action(memory -> {})
+                               .build();
+
+        assertThat(seq.toString()).contains("label=payment-flow").contains("stepLabels=[await-payment, null]");
+    }
+
+    @Test
+    public void dynamicFilterToStringNamesTheLabelOfItsProto() {
+        DynamicFilterProto labelled = new DynamicFilterProto(TrueConstraint.INSTANCE, 0, "org.example.Payment");
+        DynamicFilterProto unlabelled = new DynamicFilterProto(TrueConstraint.INSTANCE, 0);
+
+        assertThat(labelled.getLabel()).isEqualTo("org.example.Payment");
+        assertThat(new DynamicFilter(labelled, new long[1], 1L).toString()).isEqualTo("DynamicFilter{org.example.Payment}");
+        assertThat(unlabelled.getLabel()).isNull();
+        assertThat(new DynamicFilter(unlabelled, new long[1], 1L).toString()).isEqualTo("DynamicFilter{null}");
+    }
+
+    @Test
+    public void eachFilterOfASequenceNodeIsLabelledWithTheClassNameOfItsPatternsType() {
+        // step 0: AND(filter 0 = B); step 1: AND(filter 1 = C)
+        initKBaseWithEmptyRule();
+        Sequence seq = Sequence.builder(0)
+                               .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0))))
+                               .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(1))))
+                               .filters(bpattern, cpattern)
+                               .build();
+        rule.addSequence(seq);
+        kbase.addPackage(pkg);
+        createSession();
+
+        assertThat(snode.getDynamicFilters()).extracting(DynamicFilterProto::getLabel)
+                                             .containsExactly(BEvent.class.getName(), CEvent.class.getName());
+        assertThat(nodeMemory.getActiveDynamicFilter(0).toString()).as("the filter step 0 waits on")
+                                                                   .isEqualTo("DynamicFilter{" + BEvent.class.getName() + "}");
     }
 
     @Test

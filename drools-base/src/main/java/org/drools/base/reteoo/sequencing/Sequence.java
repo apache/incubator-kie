@@ -75,22 +75,28 @@ public class Sequence implements RuleConditionElement {
 
     private final boolean completesWithoutEvent;
 
+    private final String[] stepLabels;
+
     public Sequence(int sequenceIndex, StepFactory... stepFactories) {
-        this(sequenceIndex, null, null, DefaultController.getInstance(), null, null, false, -1, stepFactories, false);
+        this(sequenceIndex, null, null, DefaultController.getInstance(), null, null, false, -1, stepFactories, false,
+             new String[stepFactories.length]);
     }
 
     public Sequence(int sequenceIndex, Consumer<SequenceMemory> onStart, Consumer<SequenceMemory> onEnd, StepFactory... stepFactories) {
-        this(sequenceIndex, null, null, DefaultController.getInstance(), onStart, onEnd, false, -1, stepFactories, false);
+        this(sequenceIndex, null, null, DefaultController.getInstance(), onStart, onEnd, false, -1, stepFactories, false,
+             new String[stepFactories.length]);
     }
 
     public Sequence(int sequenceIndex, Consumer<SequenceMemory> onStart, Consumer<SequenceMemory> onEnd,
                     boolean recordsEvents, int outputSlot, StepFactory... stepFactories) {
-        this(sequenceIndex, null, null, DefaultController.getInstance(), onStart, onEnd, recordsEvents, outputSlot, stepFactories, false);
+        this(sequenceIndex, null, null, DefaultController.getInstance(), onStart, onEnd, recordsEvents, outputSlot, stepFactories, false,
+             new String[stepFactories.length]);
     }
 
     private Sequence(int sequenceIndex, String label, Pattern[] filters, SequenceController controller,
                      Consumer<SequenceMemory> onStart, Consumer<SequenceMemory> onEnd,
-                     boolean recordsEvents, int outputSlot, StepFactory[] stepFactories, boolean completesWithoutEvent) {
+                     boolean recordsEvents, int outputSlot, StepFactory[] stepFactories, boolean completesWithoutEvent,
+                     String[] stepLabels) {
         if (stepFactories.length == 0) {
             throw new IllegalArgumentException("Sequence " + sequenceIndex + " has no steps");
         }
@@ -104,6 +110,7 @@ public class Sequence implements RuleConditionElement {
         this.recordsEvents = recordsEvents;
         this.outputSlot = outputSlot;
         this.completesWithoutEvent = completesWithoutEvent;
+        this.stepLabels = stepLabels;
 
         for ( int i = 0; i < steps.length; i++ ) {
             steps[i] = stepFactories[i].createStep();
@@ -112,7 +119,7 @@ public class Sequence implements RuleConditionElement {
     }
 
     private Sequence(int sequenceIndex, String label, Step[] steps, Consumer<SequenceMemory> onStart, Consumer<SequenceMemory> onEnd,
-                     boolean recordsEvents, int outputSlot, boolean completesWithoutEvent) {
+                     boolean recordsEvents, int outputSlot, boolean completesWithoutEvent, String[] stepLabels) {
         this.sequenceIndex = sequenceIndex;
         this.label = label;
         this.steps = steps;
@@ -122,6 +129,7 @@ public class Sequence implements RuleConditionElement {
         this.recordsEvents = recordsEvents;
         this.outputSlot = outputSlot;
         this.completesWithoutEvent = completesWithoutEvent;
+        this.stepLabels = stepLabels;
     }
 
     public Pattern[] getFilters() {
@@ -184,6 +192,10 @@ public class Sequence implements RuleConditionElement {
         return label;
     }
 
+    public String[] getStepLabels() {
+        return stepLabels;
+    }
+
     public Step[] getSteps() {
         return steps;
     }
@@ -226,7 +238,7 @@ public class Sequence implements RuleConditionElement {
     @Override
     public RuleConditionElement clone() {
         Sequence clone = new Sequence(sequenceIndex, this.label, this.steps, this.onStart, this.onEnd, this.recordsEvents, this.outputSlot,
-                                      this.completesWithoutEvent);
+                                      this.completesWithoutEvent, this.stepLabels);
         clone.gates      = this.gates;
         clone.ownedSlots = this.ownedSlots;
         clone.filters    = this.filters;
@@ -326,6 +338,7 @@ public class Sequence implements RuleConditionElement {
 
         private String                    label;
         private Object[]                  steps = new Object[4];
+        private String[]                  stepLabels = new String[4];
         private int                       nbrOfSteps;
         private Consumer<SequenceMemory>  onStart;
         private Consumer<SequenceMemory>  onEnd;
@@ -347,20 +360,36 @@ public class Sequence implements RuleConditionElement {
         }
 
         public Builder step(LogicCircuit.Builder circuit) {
-            add(circuit);
-            return this;
+            return step(null, circuit);
         }
 
         public Builder step(LogicCircuit circuit) {
-            return step(Step.of(circuit));
+            return step(null, circuit);
         }
 
         public Builder step(Sequence child) {
-            return step(Step.of(child));
+            return step(null, child);
         }
 
         public Builder step(StepFactory factory) {
-            add(factory);
+            return step(null, factory);
+        }
+
+        public Builder step(String label, LogicCircuit.Builder circuit) {
+            add(label, circuit);
+            return this;
+        }
+
+        public Builder step(String label, LogicCircuit circuit) {
+            return step(label, Step.of(circuit));
+        }
+
+        public Builder step(String label, Sequence child) {
+            return step(label, Step.of(child));
+        }
+
+        public Builder step(String label, StepFactory factory) {
+            add(label, factory);
             return this;
         }
 
@@ -452,7 +481,7 @@ public class Sequence implements RuleConditionElement {
                 throw new IllegalArgumentException("Sequence.Builder: a sequence that loops or has a veto gate needs a step that waits for an event");
             }
             return new Sequence(sequenceIndex, label, filters, controller(), onStart, onEnd, recordsEvents, outputSlot, factories,
-                                completesWithoutEvent);
+                                completesWithoutEvent, Arrays.copyOf(stepLabels, nbrOfSteps));
         }
 
         private static void checkIndexes(StepFactory[] factories, int gates, int adapters, int counters) {
@@ -580,10 +609,12 @@ public class Sequence implements RuleConditionElement {
             return new CompositeController(new LoopController(loop), new TimeoutController[] {new TimeoutController(completeWithin)});
         }
 
-        private void add(Object step) {
+        private void add(String label, Object step) {
             if (nbrOfSteps == steps.length) {
                 steps = Arrays.copyOf(steps, nbrOfSteps * 2);
+                stepLabels = Arrays.copyOf(stepLabels, nbrOfSteps * 2);
             }
+            stepLabels[nbrOfSteps] = label;
             steps[nbrOfSteps++] = step;
         }
     }
@@ -1156,6 +1187,8 @@ public class Sequence implements RuleConditionElement {
     public String toString() {
         return "Sequence{" +
                "sequenceIndex=" + sequenceIndex +
+               ", label=" + label +
+               ", stepLabels=" + Arrays.toString(stepLabels) +
                ", steps=" + Arrays.toString(steps) +
                ", controller=" + controller +
                '}';

@@ -47,6 +47,8 @@ public class DynamicFilter {
     private int                       registered;
     private int                       lowestFreed = -1;
 
+    private final String              label;
+
     public DynamicFilter(DynamicFilterProto proto, long[] activeMask, long activeBit) {
         this(proto, null, null, activeMask, activeBit);
     }
@@ -58,6 +60,7 @@ public class DynamicFilter {
         this.pendingRemoval = pendingRemoval;
         this.activeMask     = activeMask;
         this.activeBit      = activeBit;
+        this.label          = proto.getLabel();
         this.hasDeclarations = constraint.getRequiredDeclarations().length > 0;
         if (!hasDeclarations) {
             this.betaConstraint   = null;
@@ -190,5 +193,10 @@ public class DynamicFilter {
         }
         // The filter outlives every left tuple: a context that was filled must not keep the last one reachable.
         betaContextEntry.resetTuple();
+    }
+
+    @Override
+    public String toString() {
+        return "DynamicFilter{" + label + "}";
     }
 }

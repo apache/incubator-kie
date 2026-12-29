@@ -206,7 +206,7 @@ public class PhreakNodeFactory implements NodeFactory, Serializable {
                 combined = new CombinedConstraint(all);
             }
             int adapterIndex = objectTypeIndex.get(patterns[i].getObjectType());
-            filters[i] = new DynamicFilterProto(combined, adapterIndex);
+            filters[i] = new DynamicFilterProto(combined, adapterIndex, patterns[i].getObjectType().getClassName());
         }
 
         node.setDynamicFilters( filters);
