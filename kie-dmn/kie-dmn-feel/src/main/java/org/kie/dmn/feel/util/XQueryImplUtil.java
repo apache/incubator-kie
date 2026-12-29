@@ -18,13 +18,16 @@
  */
 package org.kie.dmn.feel.util;
 
+import net.sf.saxon.lib.ErrorReporter;
+import net.sf.saxon.lib.StandardErrorReporter;
 import net.sf.saxon.s9api.Processor;
-import net.sf.saxon.s9api.XdmAtomicValue;
-import net.sf.saxon.s9api.XdmItem;
+import net.sf.saxon.s9api.SaxonApiException;
 import net.sf.saxon.s9api.XQueryCompiler;
 import net.sf.saxon.s9api.XQueryEvaluator;
 import net.sf.saxon.s9api.XQueryExecutable;
-import net.sf.saxon.s9api.SaxonApiException;
+import net.sf.saxon.s9api.XdmAtomicValue;
+import net.sf.saxon.s9api.XdmItem;
+import net.sf.saxon.s9api.XmlProcessingError;
 
 public class XQueryImplUtil {
 
@@ -38,6 +41,23 @@ public class XQueryImplUtil {
      * See Saxon s9api {@link net.sf.saxon.s9api.XQueryCompiler} Javadoc.
      */
     private static final XQueryCompiler COMPILER = PROCESSOR.newXQueryCompiler();
+
+    static {
+        // Keep the compiler's existing reporter. Saxon also requests reporters for each evaluation,
+        // but only diagnostics need the standard reporter's logger buffers and per-reporter state.
+        PROCESSOR.getUnderlyingConfiguration().setErrorReporterFactory(config -> new ErrorReporter() {
+            private StandardErrorReporter delegate;
+
+            @Override
+            public void report(XmlProcessingError error) {
+                if (delegate == null) {
+                    delegate = new StandardErrorReporter();
+                    delegate.setLogger(config.getLogger());
+                }
+                delegate.report(error);
+            }
+        });
+    }
 
     private XQueryImplUtil() {
         // Util class with static methods only.

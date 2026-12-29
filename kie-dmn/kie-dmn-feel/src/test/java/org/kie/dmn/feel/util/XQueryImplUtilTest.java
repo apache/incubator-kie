@@ -102,6 +102,8 @@ class XQueryImplUtilTest {
     private static Object[][] executeReplaceFunctionInvokingExceptionTestData() {
         return new Object[][] {
                 { "fo\nbar", "o.b", "ttt", "g", IllegalArgumentException.class, "Unrecognized flag" },
+                { "test", "t*", "X", "", IllegalArgumentException.class, "zero-length string" },
+                { "test", "t", "$", "", IllegalArgumentException.class, "Invalid replacement string" },
                 { "test", "(?=\\s)", "ttt", null, IllegalArgumentException.class, "No expression before quantifier" },
                 { "test", "(.)\\2", "ttt", null, IllegalArgumentException.class, "invalid backreference \\2" },
         };
