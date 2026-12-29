@@ -18,6 +18,9 @@
  */
 package org.drools.base.reteoo.sequencing.signalprocessors;
 
+import java.util.Arrays;
+import java.util.function.LongPredicate;
+
 import org.drools.base.base.ValueResolver;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.LongBiPredicate;
 import org.drools.base.reteoo.sequencing.Sequence.FailureCause;
@@ -52,7 +55,7 @@ public class LogicGate extends SignalProcessor {
 
     private LogicGate[] inputGates = EMPTY_INPUT_GATES;
 
-    private ConditionalSignalCounter[] inputCounters = EMPTY_INPUT_COUNTERS;
+    private ConditionalSignalCounter[] inputCounters;
 
     private PropagationTimer propagationTimer;
 
@@ -75,9 +78,15 @@ public class LogicGate extends SignalProcessor {
     }
 
     private LogicGate(int op, LongBiPredicate predicate, int gateIndex, int[] filterIndexes, int[] signalAdapterIndexes,
-                      int nbrOfInputGates, boolean statusCanRevert) {
+                      int nbrOfInputGates, boolean statusCanRevert, SignalProcessor output, SignalProcessor reversionOutput,
+                      PropagationTimer propagationTimer, ConditionalSignalCounter[] inputCounters) {
         this.op        = op;
         this.predicate = predicate;
+
+        this.output           = output;
+        this.reversionOutput  = reversionOutput;
+        this.propagationTimer = propagationTimer;
+        this.inputCounters    = inputCounters;
 
         this.filterIndexes        = filterIndexes;
         this.signalAdapterIndexes = signalAdapterIndexes;
@@ -99,15 +108,21 @@ public class LogicGate extends SignalProcessor {
 
     public LogicGate(LongBiPredicate predicate, int gateIndex, int[] filterIndexes,
                      int[] signalAdapterIndexes, int nbrOfInputGates, boolean statusCanRevert) {
-        this(CUSTOM, predicate, gateIndex, filterIndexes, signalAdapterIndexes, nbrOfInputGates, statusCanRevert);
+        this(CUSTOM, predicate, gateIndex, filterIndexes, signalAdapterIndexes, nbrOfInputGates, statusCanRevert,
+             null, null, null, EMPTY_INPUT_COUNTERS);
     }
 
     public LogicGate(int op, int gateIndex, int[] filterIndexes,
                      int[] signalAdapterIndexes, int nbrOfInputGates, boolean statusCanRevert) {
-        this(op, null, gateIndex, filterIndexes, signalAdapterIndexes, nbrOfInputGates, statusCanRevert);
+        this(op, null, gateIndex, filterIndexes, signalAdapterIndexes, nbrOfInputGates, statusCanRevert,
+             null, null, null, EMPTY_INPUT_COUNTERS);
         if (op < AND || op >= CUSTOM) {
             throw new IllegalArgumentException("LogicGate op must be AND, OR, XOR, XNOR, NOR or NAND (0 to 5); got " + op);
         }
+    }
+
+    public static Builder builder(int gateIndex) {
+        return new Builder(gateIndex);
     }
 
     // current is always a subset of allMatched, so the "& b" of the Gates functions is not needed
@@ -127,6 +142,18 @@ public class LogicGate extends SignalProcessor {
         return gateIndex;
     }
 
+    public int getOp() {
+        return op;
+    }
+
+    public LongBiPredicate getPredicate() {
+        return predicate;
+    }
+
+    public long getAllMatched() {
+        return allMatched;
+    }
+
     public final long getMatchedBit() {
         return matchedBit;
     }
@@ -137,6 +164,10 @@ public class LogicGate extends SignalProcessor {
 
     public boolean isStatusCanRevert() {
         return statusCanRevert;
+    }
+
+    public PropagationTimer getPropagationTimer() {
+        return propagationTimer;
     }
 
     public void setPropagationTimer(PropagationTimer propagationTimer) {
@@ -186,6 +217,10 @@ public class LogicGate extends SignalProcessor {
 
     public void setOutput(SignalProcessor output) {
         this.output = output;
+    }
+
+    public SignalProcessor getReversionOutput() {
+        return reversionOutput;
     }
 
     public void setReversionOutput(SignalProcessor reversionOutput) {
@@ -550,6 +585,161 @@ public class LogicGate extends SignalProcessor {
                 sequenceMemory.getSequence().fail(sequenceMemory, FailureCause.DELAY, gate, valueResolver);
             }
             // DELAY_FROM_MATCH, not matched: the match it was scheduled for reverted or was reset; a later match schedules a new delay.
+        }
+    }
+
+    public static final class Builder {
+        private final int gateIndex;
+
+        private boolean         hasFunction;
+        private int             op;
+        private LongBiPredicate predicate;
+
+        private int[] filterIndexes        = new int[2];
+        private int[] signalAdapterIndexes = new int[2];
+        private int   nbrOfFilterBindings;
+        private int   nbrOfInputGates;
+
+        private SignalProcessor  output;
+        private SignalProcessor  reversionOutput;
+        private PropagationTimer propagationTimer;
+        private boolean          revertable;
+
+        private int[]           counterInputs      = new int[0];
+        private int[]           counterIndexes     = new int[0];
+        private long[]          counterMatchedBits = new long[0];
+        private LongPredicate[] counterConstraints = new LongPredicate[0];
+
+        private Builder(int gateIndex) {
+            this.gateIndex = gateIndex;
+        }
+
+        public Builder function(int op) {
+            this.hasFunction = true;
+            this.op          = op;
+            this.predicate   = null;
+            return this;
+        }
+
+        public Builder function(LongBiPredicate custom) {
+            this.hasFunction = true;
+            this.op          = CUSTOM;
+            this.predicate   = custom;
+            return this;
+        }
+
+        public Builder filterBinding(int filterIndex, int signalAdapterIndex) {
+            if (nbrOfFilterBindings == filterIndexes.length) {
+                filterIndexes        = Arrays.copyOf(filterIndexes, nbrOfFilterBindings * 2);
+                signalAdapterIndexes = Arrays.copyOf(signalAdapterIndexes, nbrOfFilterBindings * 2);
+            }
+            filterIndexes[nbrOfFilterBindings]        = filterIndex;
+            signalAdapterIndexes[nbrOfFilterBindings] = signalAdapterIndex;
+            nbrOfFilterBindings++;
+            return this;
+        }
+
+        public Builder inputGates(int count) {
+            this.nbrOfInputGates = count;
+            return this;
+        }
+
+        public Builder output(SignalProcessor output) {
+            this.output = output;
+            return this;
+        }
+
+        public Builder reversionOutput(SignalProcessor reversionOutput) {
+            this.reversionOutput = reversionOutput;
+            return this;
+        }
+
+        public Builder timer(PropagationTimer timer) {
+            this.propagationTimer = timer;
+            return this;
+        }
+
+        public Builder counter(int input, int counterIndex, long matchedBit, LongPredicate constraint) {
+            int n = counterInputs.length;
+            counterInputs      = Arrays.copyOf(counterInputs, n + 1);
+            counterIndexes     = Arrays.copyOf(counterIndexes, n + 1);
+            counterMatchedBits = Arrays.copyOf(counterMatchedBits, n + 1);
+            counterConstraints = Arrays.copyOf(counterConstraints, n + 1);
+            counterInputs[n]      = input;
+            counterIndexes[n]     = counterIndex;
+            counterMatchedBits[n] = matchedBit;
+            counterConstraints[n] = constraint;
+            return this;
+        }
+
+        public Builder revertable() {
+            this.revertable = true;
+            return this;
+        }
+
+        public LogicGate build() {
+            validate();
+
+            ConditionalSignalCounter[] counters = EMPTY_INPUT_COUNTERS;
+            if (counterInputs.length > 0) {
+                counters = new ConditionalSignalCounter[nbrOfFilterBindings];
+                for (int i = 0; i < counterInputs.length; i++) {
+                    counters[counterInputs[i]] = new ConditionalSignalCounter(counterIndexes[i], counterMatchedBits[i], counterConstraints[i]);
+                }
+            }
+
+            boolean statusCanRevert = revertable || op == XOR || op == XNOR || op == NOR || op == NAND;
+            LogicGate gate = new LogicGate(op, predicate, gateIndex,
+                                           Arrays.copyOf(filterIndexes, nbrOfFilterBindings),
+                                           Arrays.copyOf(signalAdapterIndexes, nbrOfFilterBindings),
+                                           nbrOfInputGates, statusCanRevert, output, reversionOutput, propagationTimer, counters);
+
+            for (ConditionalSignalCounter counter : counters) {
+                if (counter != null) {
+                    counter.setOutput(gate);
+                }
+            }
+            return gate;
+        }
+
+        private void validate() {
+            if (!hasFunction) {
+                throw new IllegalArgumentException("LogicGate " + gateIndex + ": no function given");
+            }
+            if (op == CUSTOM ? predicate == null : op < AND || op > NAND) {
+                throw new IllegalArgumentException("LogicGate " + gateIndex + ": the function must be AND, OR, XOR, XNOR, NOR, NAND (0 to 5) or a non-null custom function; got op " + op);
+            }
+            if (output == null) {
+                throw new IllegalArgumentException("LogicGate " + gateIndex + ": no output given");
+            }
+            if (gateIndex < 0) {
+                throw new IllegalArgumentException("LogicGate gate index must be at least 0; got " + gateIndex);
+            }
+            for (int i = 0; i < nbrOfFilterBindings; i++) {
+                if (filterIndexes[i] < 0 || signalAdapterIndexes[i] < 0) {
+                    throw new IllegalArgumentException("LogicGate " + gateIndex + ": filter binding " + i + " has a negative index: filter " +
+                                                       filterIndexes[i] + ", signal adapter " + signalAdapterIndexes[i]);
+                }
+            }
+            int inputs = nbrOfFilterBindings + nbrOfInputGates;
+            if (inputs < 1 || inputs > Long.SIZE) {
+                throw new IllegalArgumentException("LogicGate " + gateIndex + " must have 1 to " + Long.SIZE + " inputs; got " + inputs);
+            }
+            for (int i = 0; i < counterInputs.length; i++) {
+                int input = counterInputs[i];
+                if (input < 0 || input >= nbrOfFilterBindings) {
+                    throw new IllegalArgumentException("LogicGate " + gateIndex + ": counter on input " + input + ", which is not a filter binding (0 to " +
+                                                       (nbrOfFilterBindings - 1) + ")");
+                }
+                if (counterConstraints[i] == null) {
+                    throw new IllegalArgumentException("LogicGate " + gateIndex + ": counter on input " + input + " has no constraint");
+                }
+                for (int j = 0; j < i; j++) {
+                    if (counterInputs[j] == input) {
+                        throw new IllegalArgumentException("LogicGate " + gateIndex + ": two counters on input " + input);
+                    }
+                }
+            }
         }
     }
 
