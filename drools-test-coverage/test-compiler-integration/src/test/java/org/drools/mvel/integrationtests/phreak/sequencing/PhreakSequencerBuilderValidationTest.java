@@ -31,6 +31,7 @@ import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate.DelayFromAct
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate.DelayFromMatchTimer;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate.PropagationTimer;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate.TimeoutTimer;
+import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
 import org.drools.base.reteoo.sequencing.signalprocessors.VetoSignalProcessor;
 import org.drools.core.time.impl.DurationTimer;
 import org.junit.jupiter.api.Test;
@@ -484,6 +485,25 @@ public class PhreakSequencerBuilderValidationTest extends AbstractPhreakSequence
 
         assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class)
                                           .hasMessage("LogicGate[1]: a gate must have 1 to 64 inputs; got 0");
+    }
+
+    @Test
+    public void negativeNumberOfInputGatesIsRejected() {
+        // the two filter bindings leave a sum of 1 input, which is a valid number
+        assertThatThrownBy(twoFilterAnd().inputGates(-1)::build).isInstanceOf(IllegalArgumentException.class)
+                                                                .hasMessage("LogicGate[5]: the number of input gates must be at least 0; got -1");
+    }
+
+    @Test
+    public void zeroInputGatesBuildsAGateOfItsFilterInputsOnly() {
+        LogicGate gate = twoFilterAnd().inputGates(0).build();
+
+        assertThat(gate.getAllMatched()).isEqualTo(0b11L);
+        assertThat(gate.getInputGates()).isEmpty();
+    }
+
+    private static LogicGate.Builder twoFilterAnd() {
+        return LogicGate.builder(5).function(LogicGate.AND).filterBinding(0, 0).filterBinding(1, 1).output(TerminatingSignalProcessor.get());
     }
 
     private SequenceMemory install(Sequence seq) {

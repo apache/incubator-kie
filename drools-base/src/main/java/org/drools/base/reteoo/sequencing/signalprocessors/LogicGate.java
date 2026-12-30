@@ -677,6 +677,9 @@ public class LogicGate extends SignalProcessor {
                                                        filterIndexes[i] + ", signal adapter " + signalAdapterIndexes[i]);
                 }
             }
+            if (nbrOfInputGates < 0) {
+                throw new IllegalArgumentException("LogicGate[" + gateIndex + "]: the number of input gates must be at least 0; got " + nbrOfInputGates);
+            }
             int inputs = nbrOfFilterBindings + nbrOfInputGates;
             if (inputs < 1 || inputs > Long.SIZE) {
                 throw new IllegalArgumentException("LogicGate[" + gateIndex + "]: a gate must have 1 to " + Long.SIZE + " inputs; got " + inputs);
