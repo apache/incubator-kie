@@ -18,10 +18,12 @@
  */
 package org.kie.dmn.feel.util;
 
+import java.math.BigDecimal;
 import java.time.ZoneId;
 import java.time.temporal.ChronoField;
 import java.time.temporal.TemporalAccessor;
 import java.time.temporal.TemporalQueries;
+import java.util.Collection;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Optional;
@@ -137,6 +139,9 @@ public class BooleanEvalHelper {
         for (Map.Entry le : left.entrySet()) {
             Object l = le.getValue();
             Object r = right.get(le.getKey());
+            if (r == null && !right.containsKey(le.getKey())) {
+                return false;
+            }
             if (!isEqualObject(l, r))
                 return false;
         }
@@ -144,16 +149,20 @@ public class BooleanEvalHelper {
     }
 
     static Boolean isEqualObject(Object l, Object r) {
-        if (l instanceof Iterable && r instanceof Iterable && !isEqual((Iterable) l, (Iterable) r)) {
-            return false;
-        } else if (l instanceof Map && r instanceof Map && !isEqual((Map) l, (Map) r)) {
-            return false;
-        } else if (l != null && r != null && !NumberEvalHelper.normalizeNumbers(l).equals(NumberEvalHelper.normalizeNumbers(r))) {
-            return false;
-        } else if ((l == null || r == null) && l != r) {
-            return false;
+        if (l == null || r == null) {
+            return l == r;
+        } else if (l instanceof Collection && r instanceof Collection) {
+            return isEqual((Collection) l, (Collection) r);
+        } else if (l instanceof Map && r instanceof Map) {
+            return isEqual((Map) l, (Map) r);
+        } else if (l instanceof Number && r instanceof Number) {
+            BigDecimal leftNumber = NumberEvalHelper.getBigDecimalOrNull(l);
+            BigDecimal rightNumber = NumberEvalHelper.getBigDecimalOrNull(r);
+            if (leftNumber != null && rightNumber != null) {
+                return leftNumber.compareTo(rightNumber) == 0;
+            }
         }
-        return true;
+        return l.equals(r);
     }
 
 }

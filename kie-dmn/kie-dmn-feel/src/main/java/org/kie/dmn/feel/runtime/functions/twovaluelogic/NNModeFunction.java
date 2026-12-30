@@ -19,7 +19,6 @@
 package org.kie.dmn.feel.runtime.functions.twovaluelogic;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -46,7 +45,8 @@ public class NNModeFunction
             return FEELFnResult.ofResult( null );
         }
 
-        Map<Object, List<BigDecimal>> equalNumbers = new HashMap<>();
+        Map<Object, Integer> frequencies = new HashMap<>();
+        Map<Object, BigDecimal> firstNumbers = new HashMap<>();
         int maxFreq = 0;
         for( int i = 0; i < list.size(); i++ ) {
             Object original = list.get( i );
@@ -55,20 +55,20 @@ public class NNModeFunction
                 // conversion error
                 return FEELFnResult.ofError(new InvalidParametersEvent(FEELEvent.Severity.ERROR, "list", "contains items that are not numbers"));
             } else if( value != null ) {
-                List<BigDecimal> numbers = equalNumbers.computeIfAbsent( NumberEvalHelper.normalizeNumbers( value ), k -> new ArrayList<>() );
-                numbers.add( value );
-                maxFreq = Math.max( maxFreq, numbers.size() );
+                Object key = NumberEvalHelper.normalizeNumbers( value );
+                firstNumbers.putIfAbsent( key, value );
+                maxFreq = Math.max( maxFreq, frequencies.merge( key, 1, Integer::sum ) );
             }
         }
 
-        if( equalNumbers.isEmpty() ) {
+        if( frequencies.isEmpty() ) {
             return FEELFnResult.ofResult( null );
         }
 
         final int maxF = maxFreq;
-        List<BigDecimal> mostFrequents = equalNumbers.values().stream()
-                                       .filter(numbers -> numbers.size() == maxF)
-                                       .map(numbers -> numbers.get(0))
+        List<BigDecimal> mostFrequents = frequencies.entrySet().stream()
+                                       .filter(kv -> kv.getValue() == maxF)
+                                       .map(kv -> firstNumbers.get(kv.getKey()))
                                        .collect(Collectors.toList());
 
         return FEELFnResult.ofResult(mostFrequents.stream().sorted().collect(Collectors.toList()));

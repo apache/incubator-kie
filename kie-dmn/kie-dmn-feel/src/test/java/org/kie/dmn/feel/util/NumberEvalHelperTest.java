@@ -18,7 +18,6 @@
  */
 package org.kie.dmn.feel.util;
 
-
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.Arrays;
@@ -109,6 +108,8 @@ class NumberEvalHelperTest {
         }
         assertThat(NumberEvalHelper.normalizeNumbers(new BigDecimal("0.00"))).isEqualTo(NumberEvalHelper.normalizeNumbers(0));
         assertThat(NumberEvalHelper.normalizeNumbers(new BigDecimal("100.01"))).isNotEqualTo(expected);
+        assertThat(NumberEvalHelper.normalizeNumbers(0.1d)).isEqualTo(NumberEvalHelper.normalizeNumbers(new BigDecimal("0.10")));
+        assertThat(NumberEvalHelper.normalizeNumbers(1.0E10d)).isEqualTo(NumberEvalHelper.normalizeNumbers(BigDecimal.valueOf(10000000000L)));
         assertThat(NumberEvalHelper.normalizeNumbers(Arrays.asList(null, Map.of("a", 100), "100")))
                 .isEqualTo(NumberEvalHelper.normalizeNumbers(Arrays.asList(null, Map.of("a", new BigDecimal("100.0")), "100")));
     }
