@@ -18,13 +18,17 @@
  */
 package org.kie.dmn.feel.util;
 
+import net.sf.saxon.Configuration;
+import net.sf.saxon.lib.ErrorReporter;
+import net.sf.saxon.lib.StandardErrorReporter;
 import net.sf.saxon.s9api.Processor;
-import net.sf.saxon.s9api.XdmAtomicValue;
-import net.sf.saxon.s9api.XdmItem;
+import net.sf.saxon.s9api.SaxonApiException;
 import net.sf.saxon.s9api.XQueryCompiler;
 import net.sf.saxon.s9api.XQueryEvaluator;
 import net.sf.saxon.s9api.XQueryExecutable;
-import net.sf.saxon.s9api.SaxonApiException;
+import net.sf.saxon.s9api.XdmAtomicValue;
+import net.sf.saxon.s9api.XdmItem;
+import net.sf.saxon.s9api.XmlProcessingError;
 
 public class XQueryImplUtil {
 
@@ -38,6 +42,29 @@ public class XQueryImplUtil {
      * See Saxon s9api {@link net.sf.saxon.s9api.XQueryCompiler} Javadoc.
      */
     private static final XQueryCompiler COMPILER = PROCESSOR.newXQueryCompiler();
+
+    // Install the factory after creating COMPILER so it retains its original reporter.
+    // Recheck Configuration.setErrorReporterFactory and the net.sf.saxon.lib extension types
+    // ErrorReporter and StandardErrorReporter on Saxon upgrades. They are outside s9api.
+    static {
+        installErrorReporterFactory(PROCESSOR.getUnderlyingConfiguration());
+    }
+
+    static void installErrorReporterFactory(Configuration configuration) {
+        // Only diagnostics need the standard reporter's logger buffers and per-reporter state.
+        configuration.setErrorReporterFactory(config -> new ErrorReporter() {
+            private StandardErrorReporter delegate;
+
+            @Override
+            public void report(XmlProcessingError error) {
+                if (delegate == null) {
+                    delegate = new StandardErrorReporter();
+                    delegate.setLogger(config.getLogger());
+                }
+                delegate.report(error);
+            }
+        });
+    }
 
     private XQueryImplUtil() {
         // Util class with static methods only.
