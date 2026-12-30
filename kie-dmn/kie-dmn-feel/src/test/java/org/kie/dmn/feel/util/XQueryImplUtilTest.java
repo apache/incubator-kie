@@ -18,6 +18,15 @@
  */
 package org.kie.dmn.feel.util;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import net.sf.saxon.Configuration;
+import net.sf.saxon.lib.ErrorReporter;
+import net.sf.saxon.lib.StandardLogger;
+import net.sf.saxon.s9api.Processor;
+import net.sf.saxon.trans.XmlProcessingIncident;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -25,6 +34,30 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class XQueryImplUtilTest {
+
+    @Test
+    void suppressesDuplicateWarningsPerReporter() {
+        Configuration config = new Processor(false).getUnderlyingConfiguration();
+        XQueryImplUtil.installErrorReporterFactory(config);
+        ErrorReporter first = config.makeErrorReporter();
+        ErrorReporter second = config.makeErrorReporter();
+
+        // Each reporter should pick up the configured logger on its first diagnostic.
+        List<String> warnings = new ArrayList<>();
+        config.setLogger(new StandardLogger() {
+            @Override
+            public void println(String message, int severity) {
+                warnings.add(message);
+            }
+        });
+
+        first.report(new XmlProcessingIncident("sample warning").asWarning());
+        first.report(new XmlProcessingIncident("sample warning").asWarning());
+        assertThat(warnings).singleElement().asString().contains("sample warning");
+
+        second.report(new XmlProcessingIncident("sample warning").asWarning());
+        assertThat(warnings).containsExactly(warnings.get(0), warnings.get(0));
+    }
 
     @ParameterizedTest
     @MethodSource("executeMatchesFunctionTestData")

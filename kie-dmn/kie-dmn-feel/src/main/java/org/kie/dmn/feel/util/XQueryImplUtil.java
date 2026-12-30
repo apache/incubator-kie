@@ -18,6 +18,7 @@
  */
 package org.kie.dmn.feel.util;
 
+import net.sf.saxon.Configuration;
 import net.sf.saxon.lib.ErrorReporter;
 import net.sf.saxon.lib.StandardErrorReporter;
 import net.sf.saxon.s9api.Processor;
@@ -42,10 +43,16 @@ public class XQueryImplUtil {
      */
     private static final XQueryCompiler COMPILER = PROCESSOR.newXQueryCompiler();
 
+    // Install the factory after creating COMPILER so it retains its original reporter.
+    // Recheck Configuration.setErrorReporterFactory and the net.sf.saxon.lib extension types
+    // ErrorReporter and StandardErrorReporter on Saxon upgrades. They are outside s9api.
     static {
-        // Keep the compiler's existing reporter. Saxon also requests reporters for each evaluation,
-        // but only diagnostics need the standard reporter's logger buffers and per-reporter state.
-        PROCESSOR.getUnderlyingConfiguration().setErrorReporterFactory(config -> new ErrorReporter() {
+        installErrorReporterFactory(PROCESSOR.getUnderlyingConfiguration());
+    }
+
+    static void installErrorReporterFactory(Configuration configuration) {
+        // Only diagnostics need the standard reporter's logger buffers and per-reporter state.
+        configuration.setErrorReporterFactory(config -> new ErrorReporter() {
             private StandardErrorReporter delegate;
 
             @Override
