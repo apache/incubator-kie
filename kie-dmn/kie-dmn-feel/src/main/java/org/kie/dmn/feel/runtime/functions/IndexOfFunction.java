@@ -21,12 +21,11 @@ package org.kie.dmn.feel.runtime.functions;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 import org.kie.dmn.api.feel.runtime.events.FEELEvent.Severity;
 import org.kie.dmn.feel.runtime.FEELCollectionFunction;
 import org.kie.dmn.feel.runtime.events.InvalidParametersEvent;
-import org.kie.dmn.feel.util.NumberEvalHelper;
+import org.kie.dmn.feel.util.BooleanEvalHelper;
 
 public class IndexOfFunction
         extends BaseFEELFunction implements FEELCollectionFunction {
@@ -43,9 +42,8 @@ public class IndexOfFunction
         }
 
         final List<BigDecimal> result = new ArrayList<>();
-        final Object normalizedMatch = NumberEvalHelper.normalizeNumbers( match );
         for( int i = 0; i < list.size(); i++ ) {
-            if ( Objects.equals( NumberEvalHelper.normalizeNumbers( list.get( i ) ), normalizedMatch ) ) {
+            if ( BooleanEvalHelper.isEqualObject( list.get( i ), match ) ) {
                 result.add( BigDecimal.valueOf( i+1L ) );
             }
         }

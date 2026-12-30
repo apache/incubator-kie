@@ -148,8 +148,10 @@ public class BooleanEvalHelper {
         return true;
     }
 
-    static Boolean isEqualObject(Object l, Object r) {
-        if (l == null || r == null) {
+    public static Boolean isEqualObject(Object l, Object r) {
+        if (l instanceof BigDecimal leftNumber && r instanceof BigDecimal rightNumber) {
+            return leftNumber.compareTo(rightNumber) == 0;
+        } else if (l == null || r == null) {
             return l == r;
         } else if (l instanceof Collection && r instanceof Collection) {
             return isEqual((Collection) l, (Collection) r);

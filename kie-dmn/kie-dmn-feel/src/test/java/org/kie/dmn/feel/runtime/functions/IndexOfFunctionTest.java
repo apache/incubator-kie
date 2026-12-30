@@ -86,4 +86,18 @@ class IndexOfFunctionTest {
                 indexOfFunction.invoke(Arrays.asList("test", null, "test"), "test"),
                 Arrays.asList(BigDecimal.valueOf(1), BigDecimal.valueOf(3)));
     }
+
+    @Test
+    void invokeNestedNumbers() {
+        FunctionTestUtil.assertResult(
+                indexOfFunction.invoke(
+                        Arrays.asList(Arrays.asList(1, null), Arrays.asList(new BigDecimal("1.0"), null), Arrays.asList(1, 2)),
+                        Arrays.asList(BigDecimal.ONE, null)),
+                Arrays.asList(BigDecimal.valueOf(1), BigDecimal.valueOf(2)));
+        FunctionTestUtil.assertResult(
+                indexOfFunction.invoke(
+                        Arrays.asList(Collections.singletonMap("a", 1), Collections.singletonMap("a", null), Collections.singletonMap("b", 1)),
+                        Collections.singletonMap("a", new BigDecimal("1.00"))),
+                Collections.singletonList(BigDecimal.valueOf(1)));
+    }
 }
