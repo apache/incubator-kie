@@ -86,6 +86,161 @@ public class MigrationPlanProviderTest {
     }
 
     @Test
+    public void testReadingVariableMigrationPlanWithScope() throws Exception {
+        MigrationPlan plan = readVariableMigrationRule("""
+                { "action": "default", "name": "reviewNote", "value": "N/A", "scope": "_REVIEW_V2" }
+                """);
+        VariableMigrationPlan rule = new VariableMigrationPlan(VariableMigrationAction.DEFAULT, "reviewNote", null, null, "N/A");
+        rule.setScope("_REVIEW_V2");
+
+        assertThat(plan.getProcessMigrationPlan().getVariableMigrationPlan()).containsExactly(rule);
+    }
+
+    @Test
+    public void testReadingVariableMigrationPlanWithBlankScope() {
+        assertThatThrownBy(() -> readVariableMigrationRule("""
+                { "action": "remove", "name": "reviewNote", "scope": " " }
+                """))
+                .isInstanceOf(MigrationPlanFileFormatException.class)
+                .hasMessageContaining("requires field scope");
+    }
+
+    @Test
+    public void testReadingVariableMigrationPlanWithEmptyOrPaddedScope() {
+        for (String scope : List.of("", " _REVIEW_V2", "_REVIEW_V2 ", "_REVIEW_V2\\n")) {
+            assertThatThrownBy(() -> readVariableMigrationRule("{ \"action\": \"remove\", \"name\": \"reviewNote\", \"scope\": \"" + scope + "\" }"))
+                    .isInstanceOf(MigrationPlanFileFormatException.class)
+                    .hasMessageContaining("requires field scope");
+        }
+    }
+
+    @Test
+    public void testScopedRuleRejectsNonStringScope() {
+        for (String scope : List.of("true", "42", "5.5", "[]", "{}")) {
+            assertThatThrownBy(() -> readVariableMigrationRule("{ \"action\": \"remove\", \"name\": \"reviewNote\", \"scope\": " + scope + " }"))
+                    .isInstanceOf(MigrationPlanFileFormatException.class)
+                    .hasRootCauseMessage("Variable migration plan scope must be a string");
+        }
+    }
+
+    @Test
+    public void testReadingVariableMigrationPlanWithNullScopeIsProcessLevel() throws Exception {
+        MigrationPlan plan = readVariableMigrationRule("""
+                { "action": "remove", "name": "reviewNote", "scope": null }
+                """);
+
+        assertThat(plan.getProcessMigrationPlan().getVariableMigrationPlan())
+                .containsExactly(new VariableMigrationPlan(VariableMigrationAction.REMOVE, "reviewNote", null, null, null));
+    }
+
+    @Test
+    public void testReadingVariableMigrationPlanWithReservedTaskParameter() {
+        for (String rule : List.of(
+                "{ \"action\": \"rename\", \"from\": \"reviewNote\", \"to\": \"ActorId\", \"scope\": \"_REVIEW_V2\" }",
+                "{ \"action\": \"rename\", \"from\": \"ActorId\", \"to\": \"reviewNote\", \"scope\": \"_REVIEW_V2\" }",
+                "{ \"action\": \"remove\", \"name\": \"ActorId\", \"scope\": \"_REVIEW_V2\" }",
+                "{ \"action\": \"default\", \"name\": \"ActorId\", \"value\": \"john\", \"scope\": \"_REVIEW_V2\" }",
+                "{ \"action\": \"remove\", \"name\": \"SwimlaneActorId\", \"scope\": \"_REVIEW_V2\" }",
+                "{ \"action\": \"remove\", \"name\": \"ErrorHandlingStrategy\", \"scope\": \"_REVIEW_V2\" }",
+                "{ \"action\": \"convert\", \"name\": \"Priority\", \"toType\": \"integer\", \"scope\": \"_REVIEW_V2\" }")) {
+            assertThatThrownBy(() -> readVariableMigrationRule(rule))
+                    .isInstanceOf(MigrationPlanFileFormatException.class)
+                    .hasMessageContaining("reserved task parameter");
+        }
+    }
+
+    @Test
+    public void testReadingVariableMigrationPlanWithReservedNameWithoutScope() throws Exception {
+        MigrationPlan plan = readVariableMigrationRule("""
+                { "action": "remove", "name": "ActorId" }
+                """);
+
+        assertThat(plan.getProcessMigrationPlan().getVariableMigrationPlan()).hasSize(1);
+    }
+
+    @Test
+    public void testReadingVariableMigrationPlanWithNullRule() {
+        assertThatThrownBy(() -> readVariableMigrationRule("null"))
+                .isInstanceOf(MigrationPlanFileFormatException.class)
+                .hasMessageContaining("null variable migration rule");
+    }
+
+    @Test
+    public void testReadingVariableMigrationPlanWithUnknownProperty() {
+        assertThatThrownBy(() -> readVariableMigrationRule("""
+                { "action": "remove", "name": "reviewNote", "scoope": "_REVIEW_V2" }
+                """))
+                .isInstanceOf(MigrationPlanFileFormatException.class);
+    }
+
+    @Test
+    public void testReadingTopLevelVariableMigrationPlan() throws Exception {
+        MigrationPlan plan = readTopLevel("""
+                { "action": "rename", "from": "custNo", "to": "customerNo" },
+                { "action": "default", "name": "reviewNote", "value": "N/A", "scope": "_REVIEW_V2" }
+                """, "");
+
+        VariableMigrationPlan scoped = new VariableMigrationPlan(VariableMigrationAction.DEFAULT, "reviewNote", null, null, "N/A");
+        scoped.setScope("_REVIEW_V2");
+        assertThat(plan.variableRules()).containsExactly(
+                new VariableMigrationPlan(VariableMigrationAction.RENAME, null, "custNo", "customerNo", null),
+                scoped);
+    }
+
+    @Test
+    public void testReadingNestedVariableMigrationPlanStillWorks() throws Exception {
+        MigrationPlan plan = readTopLevel("", """
+                { "action": "remove", "name": "tempNote" }
+                """);
+
+        assertThat(plan.variableRules()).containsExactly(new VariableMigrationPlan(VariableMigrationAction.REMOVE, "tempNote", null, null, null));
+    }
+
+    @Test
+    public void testReadingVariableMigrationPlanInBothPlacesFails() {
+        assertThatThrownBy(() -> readTopLevel("""
+                { "action": "remove", "name": "tempNote" }
+                """, """
+                { "action": "remove", "name": "oldNote" }
+                """))
+                .isInstanceOf(MigrationPlanFileFormatException.class)
+                .hasMessageContaining("top level");
+    }
+
+    @Test
+    public void testReadingTopLevelVariableMigrationPlanIsValidated() {
+        assertThatThrownBy(() -> readTopLevel("""
+                { "action": "convert", "name": "loanAmount" }
+                """, ""))
+                .isInstanceOf(MigrationPlanFileFormatException.class)
+                .hasMessageContaining("toType");
+    }
+
+    @Test
+    public void testReadingPlanWithoutProcessMigrationPlanFails() {
+        for (String json : List.of("{ \"variableMigrationPlan\": [ { \"action\": \"remove\", \"name\": \"tempNote\" } ] }", "{}", "null")) {
+            assertThatThrownBy(() -> new JsonMigrationPlanFileReader().read(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8))))
+                    .as(json)
+                    .isInstanceOf(MigrationPlanFileFormatException.class)
+                    .hasMessageContaining("processMigrationPlan is required");
+        }
+    }
+
+    private static MigrationPlan readTopLevel(String topLevelRules, String nestedRules) throws Exception {
+        String json = """
+                { "variableMigrationPlan": [ %s ], "processMigrationPlan": { "variableMigrationPlan": [ %s ] } }
+                """.formatted(topLevelRules, nestedRules);
+        return new JsonMigrationPlanFileReader().read(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private static MigrationPlan readVariableMigrationRule(String rule) throws Exception {
+        String json = """
+                { "processMigrationPlan": { "variableMigrationPlan": [ %s ] } }
+                """.formatted(rule);
+        return new JsonMigrationPlanFileReader().read(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
     public void testReadingVariableMigrationPlanConvertWithoutType() {
         String json = "{ \"processMigrationPlan\" : { \"variableMigrationPlan\" : [ { \"action\" : \"convert\", \"name\" : \"loanAmount\" } ] } }";
 

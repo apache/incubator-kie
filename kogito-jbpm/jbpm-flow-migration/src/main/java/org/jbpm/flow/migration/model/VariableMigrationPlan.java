@@ -19,9 +19,16 @@
 package org.jbpm.flow.migration.model;
 
 import java.util.Objects;
+import java.util.Set;
+
+import org.jbpm.workflow.core.node.HumanTaskNode;
+
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.databind.JsonNode;
 
 /**
- * A rule that changes a process instance variable while the instance is migrated.
+ * A rule that changes a process instance variable or an open user task input during migration.
+ * The optional {@code scope} identifies a user task node in the target process by its BPMN ID.
  * Which fields are used depends on the {@link VariableMigrationAction}:
  * <ul>
  * <li>{@code rename}: {@code from} and {@code to}. An existing value in {@code to} is overwritten (a warning is logged).</li>
@@ -29,9 +36,8 @@ import java.util.Objects;
  * <li>{@code remove}: {@code name}</li>
  * <li>{@code convert}: {@code name} and {@code toType}. A value that cannot be converted fails the migration.</li>
  * </ul>
- * {@code rename} and {@code remove} set the old variable to {@code null}; the variable name itself stays in the
- * process instance variables. Values written to a variable declared in the target process must match its type,
- * otherwise the migration fails.
+ * {@code rename} and {@code remove} set old process variables to {@code null} and delete old task inputs.
+ * Values written to a variable declared in the target process must match its type.
  */
 public class VariableMigrationPlan {
 
@@ -41,6 +47,7 @@ public class VariableMigrationPlan {
     private String to;
     private Object value;
     private VariableMigrationType toType;
+    private String scope;
 
     public VariableMigrationPlan() {
         // do nothing
@@ -107,6 +114,25 @@ public class VariableMigrationPlan {
         this.toType = toType;
     }
 
+    public String getScope() {
+        return scope;
+    }
+
+    public void setScope(String scope) {
+        this.scope = scope;
+    }
+
+    @JsonSetter("scope")
+    private void readScope(JsonNode scope) {
+        if (scope == null || scope.isNull()) {
+            setScope(null);
+        } else if (scope.isTextual()) {
+            setScope(scope.textValue());
+        } else {
+            throw new IllegalArgumentException("Variable migration plan scope must be a string");
+        }
+    }
+
     /**
      * Checks that the fields required by the action are present.
      *
@@ -141,6 +167,27 @@ public class VariableMigrationPlan {
                 }
                 break;
         }
+        if (scope != null) {
+            requireField("scope", scope);
+            if (!scope.equals(scope.strip())) {
+                throw new IllegalArgumentException("Variable migration plan " + this + " requires field scope without surrounding whitespace");
+            }
+            if (action == VariableMigrationAction.RENAME) {
+                requireTaskInput(from);
+                requireTaskInput(to);
+            } else {
+                requireTaskInput(name);
+            }
+        }
+    }
+
+    // engine parameters that are copied into task inputs but are not user data
+    private static final Set<String> ENGINE_INPUTS = Set.of("SwimlaneActorId", "ErrorHandlerProcessId", "ErrorHandlingStrategy", "ErrorHandlingRetries");
+
+    private void requireTaskInput(String input) {
+        if (HumanTaskNode.TASK_PARAMETERS.contains(input) || ENGINE_INPUTS.contains(input)) {
+            throw new IllegalArgumentException("Variable migration plan " + this + " cannot change reserved task parameter " + input);
+        }
     }
 
     private void requireField(String field, String fieldValue) {
@@ -151,12 +198,12 @@ public class VariableMigrationPlan {
 
     @Override
     public String toString() {
-        return "VariableMigrationPlan [action=" + action + ", name=" + name + ", from=" + from + ", to=" + to + ", value=" + value + ", toType=" + toType + "]";
+        return "VariableMigrationPlan [action=" + action + ", name=" + name + ", from=" + from + ", to=" + to + ", value=" + value + ", toType=" + toType + ", scope=" + scope + "]";
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(action, name, from, to, value, toType);
+        return Objects.hash(action, name, from, to, value, toType, scope);
     }
 
     @Override
@@ -169,7 +216,7 @@ public class VariableMigrationPlan {
             return false;
         VariableMigrationPlan other = (VariableMigrationPlan) obj;
         return action == other.action && Objects.equals(name, other.name) && Objects.equals(from, other.from) && Objects.equals(to, other.to)
-                && Objects.equals(value, other.value) && toType == other.toType;
+                && Objects.equals(value, other.value) && toType == other.toType && Objects.equals(scope, other.scope);
     }
 
 }

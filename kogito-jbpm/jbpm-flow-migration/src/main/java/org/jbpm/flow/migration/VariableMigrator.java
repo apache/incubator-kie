@@ -41,7 +41,7 @@ import org.slf4j.LoggerFactory;
  * <p>
  * All rules must pass before anything is saved.
  * <p>
- * Each change fires the before / after variable changed events (when a runtime is given) so that listeners
+ * Each process variable change fires before and after events (when a runtime is given) so that listeners
  * such as data-index and data-audit see the migrated values.
  * <p>
  * The variable scope has no way to remove an entry, so {@code rename} and {@code remove} set the old variable to
@@ -51,53 +51,57 @@ final class VariableMigrator {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(VariableMigrator.class);
 
-    private final KogitoProcessRuntime runtime;
     private final RuleFlowProcessInstance processInstance;
-    private final VariableScopeInstance variables;
+    private final Map<String, Object> values;
     private final VariableScope targetDefinition;
+    private final String description;
     private final Map<String, Object> staged = new LinkedHashMap<>();
 
-    private VariableMigrator(KogitoProcessRuntime runtime, RuleFlowProcessInstance processInstance, VariableScopeInstance variables) {
-        this.runtime = runtime;
+    private VariableMigrator(RuleFlowProcessInstance processInstance, Map<String, Object> values, VariableScope targetDefinition, String description) {
         this.processInstance = processInstance;
-        this.variables = variables;
-        this.targetDefinition = processInstance.getProcess() instanceof ContextContainer
-                ? (VariableScope) ((ContextContainer) processInstance.getProcess()).getDefaultContext(VariableScope.VARIABLE_SCOPE)
-                : null;
+        this.values = values;
+        this.targetDefinition = targetDefinition;
+        this.description = description;
     }
 
     /**
-     * Checks the rules, switches the version, then saves the values.
+     * Checks the rules and saves task inputs before switching the version, then saves process variables.
      *
      * @param runtime used for change events, can be {@code null}
      * @param switchVersion sets the new process version
      * @throws IllegalArgumentException if a rule fails
      */
     static void migrate(KogitoProcessRuntime runtime, RuleFlowProcessInstance processInstance, List<VariableMigrationPlan> plans, Runnable switchVersion) {
-        VariableMigrator migrator = prepare(runtime, processInstance, plans);
+        List<VariableMigrationPlan> processPlans = plans.stream().filter(plan -> plan.getScope() == null).toList();
+        VariableScopeInstance variables = processPlans.isEmpty() ? null : (VariableScopeInstance) processInstance.getContextInstance(VariableScope.VARIABLE_SCOPE);
+        VariableMigrator migrator = prepareProcessVariables(processInstance, processPlans, variables);
+        TaskInputMigrator.migrate(runtime, processInstance, plans);
         switchVersion.run();
-        migrator.commit();
+        migrator.commitProcessVariables(runtime, variables);
     }
 
-    /**
-     * Runs the rules without saving.
-     */
-    private static VariableMigrator prepare(KogitoProcessRuntime runtime, RuleFlowProcessInstance processInstance, List<VariableMigrationPlan> plans) {
-        if (plans.isEmpty()) {
-            return new VariableMigrator(runtime, processInstance, null);
-        }
-        VariableScopeInstance variables = (VariableScopeInstance) processInstance.getContextInstance(VariableScope.VARIABLE_SCOPE);
-        VariableMigrator migrator = new VariableMigrator(runtime, processInstance, variables);
-        if (variables == null) {
-            LOGGER.warn("Process instance {} has no variable scope, {} variable migration rule(s) not applied", processInstance.getStringId(), plans.size());
-        } else {
+    private static VariableMigrator prepareProcessVariables(RuleFlowProcessInstance processInstance, List<VariableMigrationPlan> plans, VariableScopeInstance variables) {
+        VariableScope targetDefinition = processInstance.getProcess() instanceof ContextContainer context
+                ? (VariableScope) context.getDefaultContext(VariableScope.VARIABLE_SCOPE)
+                : null;
+        VariableMigrator migrator = new VariableMigrator(processInstance, variables == null ? Collections.emptyMap() : variables.getVariables(), targetDefinition,
+                "process instance " + processInstance.getStringId());
+        if (variables != null) {
             plans.forEach(migrator::apply);
+        } else if (!plans.isEmpty()) {
+            LOGGER.warn("Process instance {} has no variable scope, {} variable migration rule(s) not applied", processInstance.getStringId(), plans.size());
         }
         return migrator;
     }
 
+    static Map<String, Object> prepareTaskInputs(RuleFlowProcessInstance processInstance, String scope, List<VariableMigrationPlan> plans, Map<String, Object> inputs) {
+        VariableMigrator migrator = new VariableMigrator(processInstance, inputs, null, "task inputs on node '" + scope + "' in process instance " + processInstance.getStringId());
+        plans.forEach(migrator::apply);
+        return migrator.staged;
+    }
+
     private void apply(VariableMigrationPlan plan) {
-        LOGGER.debug("Applying {} to process instance {}", plan, processInstance.getStringId());
+        LOGGER.debug("Applying {} to {}", plan, description);
         switch (plan.getAction()) {
             case RENAME:
                 rename(plan.getFrom(), plan.getTo());
@@ -123,7 +127,7 @@ final class VariableMigrator {
             return;
         }
         if (valueOf(to) != null) {
-            LOGGER.warn("Process instance {}: renaming variable '{}' overwrites the existing value of variable '{}'", processInstance.getStringId(), from, to);
+            LOGGER.warn("Renaming variable '{}' in {} overwrites the existing value of variable '{}'", from, description, to);
         }
         verifyTargetType(to, value);
         change(to, value);
@@ -148,8 +152,8 @@ final class VariableMigrator {
         Object converted = convertValue(value, type);
         if (converted == null) {
             throw new IllegalArgumentException(String.format(
-                    "Cannot migrate process instance %s: variable '%s' with value '%s' of type %s cannot be converted to %s",
-                    processInstance.getStringId(), name, value, value.getClass().getName(), type.getJavaType().getName()));
+                    "Cannot migrate %s: variable '%s' with value '%s' of type %s cannot be converted to %s",
+                    description, name, value, value.getClass().getName(), type.getJavaType().getName()));
         }
         verifyTargetType(name, converted);
         change(name, converted);
@@ -251,7 +255,7 @@ final class VariableMigrator {
     /**
      * Saves the changes and fires events.
      */
-    private void commit() {
+    private void commitProcessVariables(KogitoProcessRuntime runtime, VariableScopeInstance variables) {
         staged.forEach((name, newValue) -> {
             Object oldValue = variables.getVariables().get(name);
             if (Objects.equals(oldValue, newValue)) {
@@ -269,7 +273,7 @@ final class VariableMigrator {
     }
 
     private Object valueOf(String name) {
-        return staged.containsKey(name) ? staged.get(name) : variables.getVariables().get(name);
+        return staged.containsKey(name) ? staged.get(name) : values.get(name);
     }
 
     /**

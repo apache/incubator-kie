@@ -18,6 +18,9 @@
  */
 package org.kie.kogito.usertask.impl;
 
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -27,7 +30,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 import org.kie.kogito.auth.IdentityProvider;
 import org.kie.kogito.usertask.UserTaskFilter;
@@ -37,6 +42,7 @@ import org.kie.kogito.usertask.model.ProcessInfo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
@@ -44,14 +50,14 @@ public class InMemoryUserTaskInstances implements UserTaskInstances {
 
     private static Logger LOG = LoggerFactory.getLogger(InMemoryUserTaskInstances.class);
 
-    private Map<String, byte[]> userTaskInstances;
+    private final Map<String, StoredTask> userTaskInstances;
     private Function<UserTaskInstance, UserTaskInstance> reconnectUserTaskInstance;
     private Function<UserTaskInstance, UserTaskInstance> disconnectUserTaskInstance;
     private ObjectMapper mapper;
 
     public InMemoryUserTaskInstances() {
         LOG.info("Initializing InMemoryUsertaskInstances");
-        this.userTaskInstances = new HashMap<>();
+        this.userTaskInstances = new ConcurrentHashMap<>();
         this.reconnectUserTaskInstance = null;
         this.disconnectUserTaskInstance = null;
         this.mapper = new ObjectMapper();
@@ -71,11 +77,8 @@ public class InMemoryUserTaskInstances implements UserTaskInstances {
     @Override
     public Optional<UserTaskInstance> findById(String userTaskInstanceId) {
         try {
-            if (!userTaskInstances.containsKey(userTaskInstanceId)) {
-                return Optional.empty();
-            }
-            UserTaskInstance userTaskInstance = mapper.readValue(userTaskInstances.get(userTaskInstanceId), DefaultUserTaskInstance.class);
-            return Optional.ofNullable(reconnectUserTaskInstance.apply(userTaskInstance));
+            StoredTask stored = userTaskInstances.get(userTaskInstanceId);
+            return stored == null ? Optional.empty() : Optional.ofNullable(reconnectUserTaskInstance.apply(read(stored)));
         } catch (Exception e) {
             // The replace calls are sanitization of the user input. The userTaskInstanceId has a way to reach here from the user.
             LOG.error("during find by Id {}", userTaskInstanceId.replace('\n', '_').replace('\r', '_'), e);
@@ -89,8 +92,8 @@ public class InMemoryUserTaskInstances implements UserTaskInstances {
             String user = identity.getName();
             Collection<String> roles = identity.getRoles();
             List<UserTaskInstance> users = new ArrayList<>();
-            for (String id : userTaskInstances.keySet()) {
-                UserTaskInstance userTaskInstance = mapper.readValue(userTaskInstances.get(id), DefaultUserTaskInstance.class);
+            for (StoredTask stored : userTaskInstances.values()) {
+                UserTaskInstance userTaskInstance = read(stored);
                 if (checkVisibility(userTaskInstance, user, roles)) {
                     users.add(reconnectUserTaskInstance.apply(userTaskInstance));
                 }
@@ -202,11 +205,10 @@ public class InMemoryUserTaskInstances implements UserTaskInstances {
     }
 
     @Override
-    public UserTaskInstance create(UserTaskInstance userTaskInstance) {
+    public synchronized UserTaskInstance create(UserTaskInstance userTaskInstance) {
         try {
             LOG.trace("create {}", userTaskInstance);
-            byte[] data = mapper.writeValueAsBytes(userTaskInstance);
-            userTaskInstances.put(userTaskInstance.getId(), data);
+            userTaskInstances.put(userTaskInstance.getId(), store(userTaskInstance));
             return reconnectUserTaskInstance.apply(userTaskInstance);
         } catch (Exception e) {
             LOG.error("during create {}", userTaskInstance.getId(), e);
@@ -215,12 +217,10 @@ public class InMemoryUserTaskInstances implements UserTaskInstances {
     }
 
     @Override
-    public UserTaskInstance update(UserTaskInstance userTaskInstance) {
+    public synchronized UserTaskInstance update(UserTaskInstance userTaskInstance) {
         try {
             LOG.trace("update {}", userTaskInstance);
-            byte[] data = mapper.writeValueAsBytes(userTaskInstance);
-            userTaskInstances.put(userTaskInstance.getId(), data);
-            return userTaskInstance;
+            return userTaskInstances.replace(userTaskInstance.getId(), store(userTaskInstance)) == null ? null : userTaskInstance;
         } catch (Exception e) {
             LOG.error("during udpate {}", userTaskInstance.getId(), e);
             return null;
@@ -228,7 +228,12 @@ public class InMemoryUserTaskInstances implements UserTaskInstances {
     }
 
     @Override
-    public UserTaskInstance remove(UserTaskInstance userTaskInstance) {
+    public synchronized Optional<UserTaskInstance> updateIfPresent(String id, Predicate<UserTaskInstance> change) {
+        return UserTaskInstances.super.updateIfPresent(id, change);
+    }
+
+    @Override
+    public synchronized UserTaskInstance remove(UserTaskInstance userTaskInstance) {
         try {
             if (!userTaskInstances.containsKey(userTaskInstance.getId())) {
                 return null;
@@ -240,6 +245,25 @@ public class InMemoryUserTaskInstances implements UserTaskInstances {
             LOG.error("during remove {}", userTaskInstance, e);
             return null;
         }
+    }
+
+    private StoredTask store(UserTaskInstance task) throws JsonProcessingException {
+        Map<String, Object> numbers = new HashMap<>();
+        task.getInputs().forEach((name, value) -> {
+            if (value instanceof Long || value instanceof Float || value instanceof BigDecimal || value instanceof BigInteger) {
+                numbers.put(name, value);
+            }
+        });
+        return new StoredTask(mapper.writeValueAsBytes(task), numbers);
+    }
+
+    private DefaultUserTaskInstance read(StoredTask stored) throws IOException {
+        DefaultUserTaskInstance task = mapper.readValue(stored.data(), DefaultUserTaskInstance.class);
+        task.getInputs().putAll(stored.numbers());
+        return task;
+    }
+
+    private record StoredTask(byte[] data, Map<String, Object> numbers) {
     }
 
 }

@@ -21,6 +21,7 @@ package org.kie.kogito.usertask;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 import org.kie.kogito.auth.IdentityProvider;
 
@@ -41,6 +42,16 @@ public interface UserTaskInstances {
     UserTaskInstance create(UserTaskInstance userTaskInstance);
 
     UserTaskInstance update(UserTaskInstance userTaskInstance);
+
+    /** Loads an existing task for update. The callback returns true to save its changes. */
+    default Optional<UserTaskInstance> updateIfPresent(String id, Predicate<UserTaskInstance> change) {
+        return findById(id).map(task -> {
+            if (change.test(task) && update(task) == null) {
+                throw new IllegalStateException("Could not update user task " + id);
+            }
+            return task;
+        });
+    }
 
     UserTaskInstance remove(UserTaskInstance userTaskInstanceId);
 
