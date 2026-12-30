@@ -19,10 +19,11 @@
 package org.kie.dmn.feel.runtime.functions.twovaluelogic;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 import org.kie.dmn.api.feel.runtime.events.FEELEvent;
@@ -45,9 +46,8 @@ public class NNModeFunction
             return FEELFnResult.ofResult( null );
         }
 
-        // TreeMap compares keys with compareTo, so that numbers differing only in scale (1 and 1.0) are counted together
-        Map<BigDecimal, Long> collect = new TreeMap<>();
-        long maxFreq = 0;
+        Map<Object, List<BigDecimal>> equalNumbers = new HashMap<>();
+        int maxFreq = 0;
         for( int i = 0; i < list.size(); i++ ) {
             Object original = list.get( i );
             BigDecimal value = NumberEvalHelper.getBigDecimalOrNull(original );
@@ -55,24 +55,20 @@ public class NNModeFunction
                 // conversion error
                 return FEELFnResult.ofError(new InvalidParametersEvent(FEELEvent.Severity.ERROR, "list", "contains items that are not numbers"));
             } else if( value != null ) {
-                Long previous = collect.get( value );
-                long newCount = previous != null ? previous + 1 : 1;
-
-                collect.put( value, newCount );
-                if( maxFreq < newCount ) {
-                    maxFreq = newCount;
-                }
+                List<BigDecimal> numbers = equalNumbers.computeIfAbsent( NumberEvalHelper.normalizeNumbers( value ), k -> new ArrayList<>() );
+                numbers.add( value );
+                maxFreq = Math.max( maxFreq, numbers.size() );
             }
         }
 
-        if( collect.isEmpty() ) {
+        if( equalNumbers.isEmpty() ) {
             return FEELFnResult.ofResult( null );
         }
 
-        final long maxF = maxFreq;
-        List<BigDecimal> mostFrequents = collect.entrySet().stream()
-                                       .filter(kv -> kv.getValue() == maxF)
-                                       .map(Map.Entry::getKey)
+        final int maxF = maxFreq;
+        List<BigDecimal> mostFrequents = equalNumbers.values().stream()
+                                       .filter(numbers -> numbers.size() == maxF)
+                                       .map(numbers -> numbers.get(0))
                                        .collect(Collectors.toList());
 
         return FEELFnResult.ofResult(mostFrequents.stream().sorted().collect(Collectors.toList()));

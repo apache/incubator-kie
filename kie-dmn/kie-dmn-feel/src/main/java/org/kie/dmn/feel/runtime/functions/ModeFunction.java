@@ -23,8 +23,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.kie.dmn.api.feel.runtime.events.FEELEvent;
@@ -49,14 +47,13 @@ public class ModeFunction
             return FEELFnResult.ofResult( Collections.emptyList() );
         }
 
-        // TreeMap compares keys with compareTo, so that numbers differing only in scale (1 and 1.0) are counted together
-        Map<BigDecimal, Long> collect = list.stream().map(NumberEvalHelper::getBigDecimalOrNull).collect(Collectors.groupingBy(Function.identity(), TreeMap::new, Collectors.counting()));
+        Map<Object, List<BigDecimal>> equalNumbers = list.stream().map(NumberEvalHelper::getBigDecimalOrNull).collect(Collectors.groupingBy(NumberEvalHelper::normalizeNumbers));
 
-        long maxFreq = collect.values().stream().mapToLong(Long::longValue).max().orElse(-1);
+        int maxFreq = equalNumbers.values().stream().mapToInt(List::size).max().orElse(-1);
 
-        List<BigDecimal> mostFrequents = collect.entrySet().stream()
-                                       .filter(kv -> kv.getValue() == maxFreq)
-                                       .map(Map.Entry::getKey)
+        List<BigDecimal> mostFrequents = equalNumbers.values().stream()
+                                       .filter(numbers -> numbers.size() == maxFreq)
+                                       .map(numbers -> numbers.get(0))
                                        .collect(Collectors.toList());
 
         return FEELFnResult.ofResult(mostFrequents.stream().sorted().collect(Collectors.toList()));

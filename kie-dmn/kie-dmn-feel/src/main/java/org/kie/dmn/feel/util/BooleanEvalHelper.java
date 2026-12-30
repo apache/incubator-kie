@@ -148,7 +148,7 @@ public class BooleanEvalHelper {
             return false;
         } else if (l instanceof Map && r instanceof Map && !isEqual((Map) l, (Map) r)) {
             return false;
-        } else if (l != null && r != null && !l.equals(r)) {
+        } else if (l != null && r != null && !NumberEvalHelper.normalizeNumbers(l).equals(NumberEvalHelper.normalizeNumbers(r))) {
             return false;
         } else if ((l == null || r == null) && l != r) {
             return false;

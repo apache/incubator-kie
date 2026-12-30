@@ -149,6 +149,11 @@ public class FEELListsTest extends BaseFEELTest {
                 // List equality comparisons
                 {"[1,2,3] = [1,2,3]", Boolean.TRUE, null },
                 {"[1,2,3] = [1,2,3,4]", Boolean.FALSE, null },
+                {"[1,20,3] = [1.0,20.00,3]", Boolean.TRUE, null },
+                {"[1,[20,{a: 3}]] = [1,[20.0,{a: 3.0}]]", Boolean.TRUE, null },
+                {"[1,[20,{a: 3}]] = [1,[20.0,{a: 3.1}]]", Boolean.FALSE, null },
+                {"{a: 1, b: [20]} = {a: 1.0, b: [20.0]}", Boolean.TRUE, null },
+                {"[1] = [\"1\"]", Boolean.FALSE, null },
                 {"[1,2,3] = [3,2,1]", Boolean.FALSE, null },
                 {"[] = []", Boolean.TRUE, null },
                 {"[1,null,3] = [1,null,3]", Boolean.TRUE, null },

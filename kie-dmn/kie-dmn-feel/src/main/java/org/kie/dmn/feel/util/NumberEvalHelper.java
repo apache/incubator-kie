@@ -21,6 +21,10 @@ package org.kie.dmn.feel.util;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.MathContext;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.slf4j.Logger;
@@ -73,6 +77,33 @@ public class NumberEvalHelper {
         }  else {
             return value;
         }
+    }
+
+    /**
+     * Returns the representation to use when values are compared with <code>equals</code> or used as keys.
+     * <code>BigDecimal.equals</code> also looks at the scale, while in FEEL 100 = 100.00, whatever the Java types are:
+     * numbers that are equal in FEEL have the same representation. This applies to the numbers inside lists
+     * and contexts, too. Any other value is returned unchanged.
+     * The representation is not meant to be returned to the user, since 100 becomes 1E+2.
+     * @param value : the value to compare
+     * @return : the representation of the value, <code>null</code> for a <code>null</code> value
+     */
+    public static Object normalizeNumbers(Object value) {
+        if ( value instanceof Number ) {
+            BigDecimal number = getBigDecimalOrNull( value );
+            return number != null ? number.stripTrailingZeros() : value;
+        }
+        if ( value instanceof List<?> list ) {
+            List<Object> toReturn = new ArrayList<>( list.size() );
+            list.forEach( item -> toReturn.add( normalizeNumbers( item ) ) );
+            return toReturn;
+        }
+        if ( value instanceof Map<?, ?> map ) {
+            Map<Object, Object> toReturn = new HashMap<>();
+            map.forEach( (key, item) -> toReturn.put( key, normalizeNumbers( item ) ) );
+            return toReturn;
+        }
+        return value;
     }
 
     /**

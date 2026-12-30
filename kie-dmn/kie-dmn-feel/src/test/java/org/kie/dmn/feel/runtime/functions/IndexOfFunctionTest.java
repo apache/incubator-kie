@@ -58,8 +58,8 @@ class IndexOfFunctionTest {
 
     @Test
     void invokeBigDecimal() {
-        FunctionTestUtil.assertResult(indexOfFunction.invoke(Arrays.asList("test", null, 12), BigDecimal.valueOf(12))
-                , Collections.emptyList());
+        FunctionTestUtil.assertResult(indexOfFunction.invoke(Arrays.asList("test", null, 12), BigDecimal.valueOf(12)),
+                                      Collections.singletonList(BigDecimal.valueOf(3)));
         FunctionTestUtil.assertResult(
                 indexOfFunction.invoke(Arrays.asList("test", null, BigDecimal.valueOf(12)), BigDecimal.valueOf(12)),
                 Collections.singletonList(BigDecimal.valueOf(3)));

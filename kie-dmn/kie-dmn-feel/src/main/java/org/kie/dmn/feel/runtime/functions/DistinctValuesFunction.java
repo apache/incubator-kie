@@ -18,7 +18,6 @@
  */
 package org.kie.dmn.feel.runtime.functions;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -48,7 +47,7 @@ public class DistinctValuesFunction
         if ( list instanceof Collection ) {
             final Set<Object> seen = new HashSet<>();
             for (Object o : (Collection) list) {
-                if ( seen.add( comparisonKey( o ) ) ) {
+                if ( seen.add( NumberEvalHelper.normalizeNumbers( o ) ) ) {
                     result.add(o);
                 }
             }
@@ -56,13 +55,5 @@ public class DistinctValuesFunction
             result.add( list );
         }
         return FEELFnResult.ofResult( result );
-    }
-
-    /**
-     * Numbers that are equal in FEEL, such as 100 and 100.00, share the same key.
-     */
-    private static Object comparisonKey(Object value) {
-        BigDecimal number = value instanceof Number ? NumberEvalHelper.getBigDecimalOrNull( value ) : null;
-        return number != null ? number.stripTrailingZeros() : value;
     }
 }
