@@ -28,6 +28,29 @@
   <includeBaseDirectory>false</includeBaseDirectory>
   <fileSets>
     <fileSet>
+      <directory>${project.basedir}/../../../src/assembly/licenses</directory>
+      <outputDirectory>licenses</outputDirectory>
+      <includes>
+        <include>LICENSE-ANTLR4</include>
+        <include>LICENSE-GraphQL</include>
+        <include>LICENSE-Istack</include>
+        <include>LICENSE-Protobuf</include>
+        <include>LICENSE-Quarkus</include>
+        <include>LICENSE-Zstandard</include>
+      </includes>
+    </fileSet>
+    <fileSet>
+      <directory>${project.basedir}/../../../src/assembly/binary</directory>
+      <outputDirectory>/</outputDirectory>
+    </fileSet>
+    <fileSet>
+      <directory>${project.basedir}/../../..</directory>
+      <includes>
+        <include>DISCLAIMER</include>
+      </includes>
+      <outputDirectory>/</outputDirectory>
+    </fileSet>
+    <fileSet>
       <directory>target/quarkus-app</directory>
       <outputDirectory></outputDirectory>
     </fileSet>

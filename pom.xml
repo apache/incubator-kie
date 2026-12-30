@@ -113,6 +113,7 @@
   </mailingLists>
 
   <properties>
+    <kie.image-build.phase>package</kie.image-build.phase>
     <project.build.outputTimestamp>2026-11-14T09:22:53Z</project.build.outputTimestamp>
     <version.maven-remote-resources-plugin>3.3.0</version.maven-remote-resources-plugin>
     <version.maven.artifact.plugin>3.6.1</version.maven.artifact.plugin>
@@ -259,6 +260,39 @@
   </modules>
 
   <profiles>
+    <!-- The voted source archive combines KIE and KIE Tools. The parent assembly
+         would attach a second, Java-only checkout including generated test JARs. -->
+    <profile>
+      <id>apache-release</id>
+      <properties>
+        <!-- The release parent runs the assembly plugin before Quarkus in package.
+             Assemble the image ZIPs after Quarkus and before GPG signs them. -->
+        <kie.image-build.phase>verify</kie.image-build.phase>
+      </properties>
+      <build>
+        <plugins>
+          <plugin>
+            <artifactId>maven-assembly-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>source-release-assembly</id>
+                <phase>none</phase>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>net.nicoulaj.maven.plugins</groupId>
+            <artifactId>checksum-maven-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>source-release-checksum</id>
+                <phase>none</phase>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
     <profile>
       <id>fullProfile</id>
       <activation>

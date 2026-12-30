@@ -1,0 +1,9 @@
+
+Portions derived from JavaParser (https://github.com/javaparser/javaparser).
+Copyright (C) 2007-2010 Júlio Vilmar Gesser.
+Copyright (C) 2011, 2013-2016 The JavaParser Team.
+Copyright (C) 2011, 2013-2021 The JavaParser Team (GeneratedMvelParserBase,
+GeneratedMvelParserTokenManagerBase and TokenBase).
+Copyright 2019 Red Hat, Inc. and/or its affiliates.
+JavaParser is dual licensed under the LGPL and Apache License, Version 2.0.
+This distribution uses the Apache License, Version 2.0.
