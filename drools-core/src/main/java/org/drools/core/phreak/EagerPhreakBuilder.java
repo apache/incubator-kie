@@ -998,7 +998,7 @@ public class EagerPhreakBuilder implements PhreakBuilder {
                 if (isAssociatedWith(SuperCacheFixer.getLeftTupleSource(lt), tn)) {
                     visitChild(wm, tn, lt, insert);
 
-                    if (lt.getHandlePrevious() != null) {
+                    if (!insert && lt.getHandlePrevious() != null) {
                         lt.getHandlePrevious().setHandleNext(nextLt);
                         if (nextLt != null) {
                             nextLt.setHandlePrevious(lt.getHandlePrevious());
