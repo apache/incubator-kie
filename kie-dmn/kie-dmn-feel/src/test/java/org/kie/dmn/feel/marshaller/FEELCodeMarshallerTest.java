@@ -30,7 +30,9 @@ import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.Map;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.kie.dmn.feel.lang.types.impl.ComparablePeriod;
@@ -127,6 +129,24 @@ public class FEELCodeMarshallerTest {
             assertThat(FEELCodeMarshaller.INSTANCE.marshall( value )).as("Marshalling: '" + value + "'").isNull();
         } else {
             assertThat(FEELCodeMarshaller.INSTANCE.marshall( value )).as("Marshalling: '" + value + "'").isEqualTo(result);
+        }
+    }
+
+    @Test
+    void stringWithSpecialCharactersRoundTrips() {
+        for (final String value : new String[]{"a\"b", "a\\", "say \"hi\" + \"bye\"", "line1\nline2\ttab", "\u0001\u007f", "\u0085\u2028\u2029"}) {
+            assertThat(FEELCodeMarshaller.INSTANCE.unmarshall(null, FEELCodeMarshaller.INSTANCE.marshall(value)))
+                    .as("Round trip of: '" + value + "'").isEqualTo(value);
+        }
+    }
+
+    @Test
+    void contextKeyWithSpecialCharactersRoundTrips() {
+        for (final String key : new String[]{"x: 1, y", "a\"b", "a-b", "1st", "first/last", ""}) {
+            final Map<String, Object> map = new LinkedHashMap<>();
+            map.put(key, BigDecimal.valueOf(2));
+            assertThat(FEELCodeMarshaller.INSTANCE.unmarshall(null, FEELCodeMarshaller.INSTANCE.marshall(map)))
+                    .as("Round trip of key: '" + key + "'").isEqualTo(map);
         }
     }
 
