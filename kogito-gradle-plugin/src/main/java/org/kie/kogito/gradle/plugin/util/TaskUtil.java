@@ -37,6 +37,8 @@ import org.drools.compiler.kproject.models.KieModuleModelImpl;
 import org.gradle.api.Project;
 import org.gradle.api.artifacts.ModuleVersionIdentifier;
 import org.gradle.api.artifacts.ResolvedArtifact;
+import org.gradle.api.plugins.JavaPluginExtension;
+import org.gradle.api.tasks.SourceSet;
 import org.kie.api.builder.ReleaseId;
 import org.kie.api.builder.model.KieModuleModel;
 import org.kie.kogito.codegen.manager.util.CodeGenManagerUtil;
@@ -53,13 +55,7 @@ public final class TaskUtil {
             final List<InternalKieModule> kmoduleDeps)
             throws IOException {
         final Set<URI> toReturn = getScaffoldFiles(gradleProject, kmoduleDeps);
-        File classesDirectory = gradleProject.getProjectDir().toPath()
-                .resolve("build")
-                .resolve("classes")
-                .resolve("java")
-                .resolve("main")
-                .toFile();
-        toReturn.add(classesDirectory.toURI());
+        getClassesDirs(gradleProject).forEach(classesDirectory -> toReturn.add(classesDirectory.toURI()));
         return toReturn;
     }
 
@@ -80,14 +76,17 @@ public final class TaskUtil {
 
     public static List<String> getRuntimeClasspathElements(final Project gradleProject) {
         List<String> toReturn = getRuntimeClasspathArtifactsPaths(gradleProject);
-        File classesDirectory = gradleProject.getProjectDir().toPath()
-                .resolve("build")
-                .resolve("classes")
-                .resolve("java")
-                .resolve("main")
-                .toFile();
-        toReturn.add(classesDirectory.getAbsolutePath());
+        getClassesDirs(gradleProject).forEach(classesDirectory -> toReturn.add(classesDirectory.getAbsolutePath()));
         return toReturn;
+    }
+
+    static Set<File> getClassesDirs(final Project gradleProject) {
+        return gradleProject.getExtensions().getByType(JavaPluginExtension.class)
+                .getSourceSets()
+                .getByName(SourceSet.MAIN_SOURCE_SET_NAME)
+                .getOutput()
+                .getClassesDirs()
+                .getFiles();
     }
 
     public static List<String> getRuntimeClasspathArtifactsPaths(final Project gradleProject) {
