@@ -27,18 +27,17 @@ import org.drools.base.reteoo.sequencing.Sequence;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceTimerAction;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceTimerJobContext;
-import org.drools.base.reteoo.sequencing.Sequence.TimeoutController;
 import org.drools.base.reteoo.sequencing.SequencerMemory;
+import org.drools.base.reteoo.sequencing.signalprocessors.ConditionalSignalCounter;
 import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
+import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.GateSpec;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate.LogicGateTimerAction;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate.LogicGateTimerJobContext;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate.TimeoutTimer;
 import org.drools.base.reteoo.sequencing.signalprocessors.SignalProcessor;
-import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
 import org.drools.base.reteoo.sequencing.signalprocessors.VetoSignalProcessor;
-import org.drools.base.reteoo.sequencing.steps.Step;
 import org.drools.base.rule.ContextEntry;
 import org.drools.base.rule.Declaration;
 import org.drools.base.rule.MutableTypeConstraint;
@@ -70,6 +69,8 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.filter;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.gate;
 
 /**
  * Regression tests for defects found in review of the sequencing engine. Each bug test failed before its fix, or
@@ -83,17 +84,36 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
         return pattern;
     }
 
-    private static LogicGate terminatingGate(LogicCircuit.LongBiPredicate predicate, int gateIndex, int[] filters, int[] adapters) {
-        LogicGate gate = new LogicGate(predicate, gateIndex, filters, adapters, 0);
-        gate.setOutput(TerminatingSignalProcessor.get());
-        return gate;
+    /** One AND gate over the given filters, which completes its step. */
+    private static LogicCircuit.Builder on(int... filterIndexes) {
+        GateSpec and = gate(Gates::and);
+        for (int filterIndex : filterIndexes) {
+            and.input(filter(filterIndex));
+        }
+        return LogicCircuit.builder().root(and);
     }
 
-    private void install(Sequence sequence, Pattern... filters) {
-        seq0 = sequence;
-        seq0.setFilters(filters);
+    private static LogicCircuit.Builder onWithTimeout(int filterIndex) {
+        return LogicCircuit.builder().root(gate(Gates::and).input(filter(filterIndex)).timer(new TimeoutTimer(new DurationTimer(5_000L))));
+    }
+
+    private static LogicCircuit.Builder eitherOfTwoGatesOn(int filterIndex) {
+        return LogicCircuit.builder().root(gate(Gates::or).input(gate(Gates::and).input(filter(filterIndex)))
+                                                          .input(gate(Gates::and).input(filter(filterIndex))));
+    }
+
+    private void install(Sequence.Builder sequence, Pattern... filters) {
+        seq0 = sequence.filters(filters).build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
+    }
+
+    private static LogicCircuit.Builder andCountingF0() {
+        return LogicCircuit.builder().root(gate(Gates::and).input(filter(0).counter(ConditionalSignalCounter.ANY)).input(filter(1)));
+    }
+
+    private static long receivedOnF0(SequenceMemory memory) {
+        return memory.getCounterMemories()[0];
     }
 
     private SequenceMemory memoryOf(InternalFactHandle anchor) {
@@ -109,10 +129,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     @Test
     public void bug1_eventReachesFilterListedAfterAnEmptiedFilter() {
         initKBaseWithEmptyRule();
-        LogicGate step0 = terminatingGate(Gates::or, 0, new int[]{0, 1}, new int[]{0, 1});
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{2}, new int[]{2});
-        LogicGate step2 = terminatingGate(Gates::and, 2, new int[]{3}, new int[]{3});
-        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1)), Step.of(new LogicCircuit(step2))),
+        install(Sequence.builder(0).step(LogicCircuit.builder().root(gate(Gates::or).input(filter(0)).input(filter(1)))).step(on(2)).step(on(3)),
                 bEventPattern(b -> b.getText().equals("go") || b.getText().equals("last")),
                 bEventPattern(b -> b.getText().equals("never")),
                 bEventPattern(b -> b.getText().equals("fin")),
@@ -150,14 +167,11 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     @Test
     public void bug2_staleStepTimeoutActionDoesNotFailAnAdvancedSequence() {
         initKBaseWithEmptyRule();
-        LogicGate step0 = terminatingGate(Gates::and, 0, new int[]{0}, new int[]{0});
-        step0.setPropagationTimer(new TimeoutTimer(new DurationTimer(5_000L)));
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
-        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1))), bpattern, cpattern);
+        install(Sequence.builder(0).step(onWithTimeout(0)).step(on(1)), bpattern, cpattern);
 
         createSession();
         SequenceMemory memory = memoryOf(fhA0);
-        LogicGateTimerAction queuedBeforeTheMatch = new LogicGateTimerAction(new LogicGateTimerJobContext(session, step0, memory, LogicGate.TIMEOUT));
+        LogicGateTimerAction queuedBeforeTheMatch = new LogicGateTimerAction(new LogicGateTimerJobContext(session, seq0.getGates()[0], memory, LogicGate.TIMEOUT));
 
         session.insert(new BEvent(0, "b"));                // step 0 matches within its deadline
         session.fireAllRules();
@@ -176,11 +190,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     @Test
     public void bug2_staleDeadlineActionDoesNotFailARestartedSequence() {
         initKBaseWithEmptyRule();
-        LogicGate step0 = terminatingGate(Gates::and, 0, new int[]{0}, new int[]{0});
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
-        Sequence sequence = new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1)));
-        sequence.setController(new TimeoutController(new DurationTimer(10_000L)));
-        install(sequence, bpattern, cpattern);
+        install(Sequence.builder(0).step(on(0)).step(on(1)).completeWithin(new DurationTimer(10_000L)), bpattern, cpattern);
 
         createSession();
         SequenceMemory memory = memoryOf(fhA0);
@@ -206,10 +216,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     @Test
     public void bug3_deletingTheLeftTupleCancelsTheDeadline() {
         initKBaseWithEmptyRule();
-        LogicGate step0 = terminatingGate(Gates::and, 0, new int[]{0}, new int[]{0});
-        Sequence sequence = new Sequence(0, Step.of(new LogicCircuit(step0)));
-        sequence.setController(new TimeoutController(new DurationTimer(10_000L)));
-        install(sequence, bpattern);
+        install(Sequence.builder(0).step(on(0)).completeWithin(new DurationTimer(10_000L)), bpattern);
 
         createSession();
         assertThat(session.getTimerService().getTimeToNextJob()).isEqualTo(10_000L);
@@ -226,9 +233,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     @Test
     public void bug4_leftTupleUpdateClearsMatchedFacts() {
         initKBaseWithEmptyRule();
-        LogicGate step0 = terminatingGate(Gates::and, 0, new int[]{0}, new int[]{0});
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
-        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1))), bpattern, cpattern);
+        install(Sequence.builder(0).step(on(0)).step(on(1)), bpattern, cpattern);
 
         createSession();
         SequenceMemory memory = memoryOf(fhA0);
@@ -250,7 +255,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
      */
     @Test
     public void bug7_emptySequenceIsRejectedBeforeItStarts() {
-        assertThatThrownBy(() -> new Sequence(0)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Sequence.builder(0).build()).isInstanceOf(IllegalArgumentException.class);
     }
 
     /**
@@ -260,7 +265,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     @Test
     public void bug7_selfTriggeringStepIsRejectedBeforeItStarts() {
         LogicCircuit.Builder trueWhenEmpty = LogicCircuit.builder()
-                                                         .root(LogicCircuit.gate(LogicGate.XNOR).input(LogicCircuit.filter(0)))
+                                                         .root(gate(LogicGate.XNOR).input(filter(0)))
                                                          .output(VetoSignalProcessor.get());
 
         assertThatThrownBy(trueWhenEmpty::build).isInstanceOf(IllegalArgumentException.class);
@@ -274,10 +279,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     @Test
     public void bug10_oneEventAdvancesATupleByOneStepOnly() {
         initKBaseWithEmptyRule();
-        LogicGate step0 = terminatingGate(Gates::and, 0, new int[]{0, 1}, new int[]{0, 1});
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{2}, new int[]{2});
-        LogicGate step2 = terminatingGate(Gates::and, 2, new int[]{3}, new int[]{3});
-        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1)), Step.of(new LogicCircuit(step2))),
+        install(Sequence.builder(0).step(on(0, 1)).step(on(2)).step(on(3)),
                 bEventPattern(b -> b.getText().equals("a") || b.getText().equals("both")),
                 bEventPattern(b -> b.getText().equals("b")),
                 bEventPattern(b -> b.getText().equals("fin") || b.getText().equals("both")),
@@ -312,10 +314,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     @Test
     public void bug10_betaConstrainedStepDoesNotDoubleAdvance() {
         initKBaseWithEmptyRule();
-        LogicGate step0 = terminatingGate(Gates::and, 0, new int[]{0}, new int[]{0});
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
-        LogicGate step2 = terminatingGate(Gates::and, 2, new int[]{2}, new int[]{2});
-        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1)), Step.of(new LogicCircuit(step2))),
+        install(Sequence.builder(0).step(on(0)).step(on(1)).step(on(2)),
                 bEventOfAnchorPattern(b -> b.getText().equals("go") || b.getText().equals("both")),
                 bEventOfAnchorPattern(b -> b.getText().equals("fin") || b.getText().equals("both")),
                 bEventPattern(b -> b.getText().equals("end")));
@@ -345,12 +344,9 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     @Test
     public void bug10_eventMatchingTwoObjectTypesAdvancesOneStepOnly() {
         initKBaseWithEmptyRule();
-        LogicGate step0 = terminatingGate(Gates::and, 0, new int[]{0}, new int[]{0});
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
-        LogicGate step2 = terminatingGate(Gates::and, 2, new int[]{2}, new int[]{2});
         Pattern subPattern = new Pattern(0, new ClassObjectType(SubBEvent.class), "sub");
         subPattern.addConstraint(new AlphaConstraint((Predicate1<SubBEvent>) s -> s.getText().equals("both")));
-        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1)), Step.of(new LogicCircuit(step2))),
+        install(Sequence.builder(0).step(on(0)).step(on(1)).step(on(2)),
                 bEventPattern(b -> b.getText().equals("both")),
                 subPattern,
                 bEventPattern(b -> b.getText().equals("end")));
@@ -376,10 +372,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     @Test
     public void bug10_redeliveredEventIsNotSwallowedByAStaleStamp() {
         initKBaseWithEmptyRule();
-        LogicGate step0 = terminatingGate(Gates::and, 0, new int[]{0}, new int[]{0});
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
-        LogicGate step2 = terminatingGate(Gates::and, 2, new int[]{2}, new int[]{2});
-        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1)), Step.of(new LogicCircuit(step2))),
+        install(Sequence.builder(0).step(on(0)).step(on(1)).step(on(2)),
                 bEventPattern(b -> b.getText().equals("x") || b.getText().equals("y")),
                 bEventPattern(b -> b.getText().equals("x")),
                 bEventPattern(b -> b.getText().equals("end")));
@@ -414,10 +407,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     @Test
     public void bug10_fixedWalkOrderDoesNotDoubleAdvance() {
         initKBaseWithEmptyRule();
-        LogicGate step0 = terminatingGate(Gates::and, 0, new int[]{0}, new int[]{0});
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
-        LogicGate step2 = terminatingGate(Gates::and, 2, new int[]{2}, new int[]{2});
-        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1)), Step.of(new LogicCircuit(step2))),
+        install(Sequence.builder(0).step(on(0)).step(on(1)).step(on(2)),
                 bEventPattern(b -> b.getText().equals("go") || b.getText().equals("both")),
                 bEventPattern(b -> b.getText().equals("both")),
                 bEventPattern(b -> b.getText().equals("end")));
@@ -448,10 +438,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     public void bug11_filterEmptiedBeforeANestedDeliveryStaysLinkedForTheOuterDelivery() {
         initKBaseWithEmptyRule();
         TaskOutput output = new TaskOutput(false);
-        LogicGate step0 = gate(output, 0);
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
-        LogicGate step2 = terminatingGate(Gates::and, 2, new int[]{2}, new int[]{2});
-        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1)), Step.of(new LogicCircuit(step2))),
+        install(Sequence.builder(0).step(on(0).output(output)).step(on(1)).step(on(2)),
                 bEventPattern(b -> b.getText().equals("go") || b.getText().equals("x")),
                 bEventPattern(b -> b.getText().equals("fin")),
                 bEventPattern(b -> b.getText().equals("x")));
@@ -498,12 +485,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     private void adapterRegisteredAfterANestedDeliveryDoesNotReceiveTheOuterEvent(Object nested) {
         initKBaseWithEmptyRule();
         TaskOutput output = new TaskOutput(true);
-        LogicGate step0 = gate(output, 0);
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
-        LogicGate step2 = terminatingGate(Gates::and, 2, new int[]{2}, new int[]{2});
-        LogicGate step3 = terminatingGate(Gates::and, 3, new int[]{3}, new int[]{3});
-        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1)),
-                             Step.of(new LogicCircuit(step2)), Step.of(new LogicCircuit(step3))),
+        install(Sequence.builder(0).step(on(0).output(output)).step(on(1)).step(on(2)).step(on(3)),
                 bEventOfAnchorPattern(b -> b.getText().equals("a") || b.getText().equals("both")),
                 bEventPattern(b -> b.getText().equals("both")),
                 cpattern,
@@ -541,12 +523,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     public void bug11_adapterRegisteredByANestedDeliveryDoesNotReceiveTheOuterEvent() {
         initKBaseWithEmptyRule();
         TaskOutput output = new TaskOutput(false);
-        LogicGate step0 = gate(output, 0);
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
-        LogicGate step2 = terminatingGate(Gates::and, 2, new int[]{2}, new int[]{2});
-        LogicGate step3 = terminatingGate(Gates::and, 3, new int[]{3}, new int[]{3});
-        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1)),
-                             Step.of(new LogicCircuit(step2)), Step.of(new LogicCircuit(step3))),
+        install(Sequence.builder(0).step(on(0).output(output)).step(on(1)).step(on(2)).step(on(3)),
                 bEventOfAnchorPattern(b -> b.getText().equals("x")),
                 bEventOfAnchorPattern(b -> b.getText().equals("inner")),
                 bEventPattern(b -> b.getText().equals("x")),
@@ -578,10 +555,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     public void bug11_adapterRemovedByANestedDeliveryDoesNotReceiveTheOuterEvent() {
         initKBaseWithEmptyRule();
         TaskOutput output = new TaskOutput(false);
-        LogicGate step0 = gate(output, 0);
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
-        LogicGate step2 = terminatingGate(Gates::and, 2, new int[]{2}, new int[]{2});
-        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1)), Step.of(new LogicCircuit(step2))),
+        install(Sequence.builder(0).step(on(0).output(output)).step(on(1)).step(on(2)),
                 bEventPattern(b -> b.getText().equals("x") || b.getText().equals("x2")),
                 bEventPattern(b -> b.getText().equals("y")),
                 bEventPattern(b -> b.getText().equals("end")));
@@ -610,10 +584,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     public void bug11_adapterRemovedByATimeoutInsideADeliveryDoesNotReceiveTheEvent() {
         initKBaseWithEmptyRule();
         TaskOutput output = new TaskOutput(true);
-        LogicGate step0 = gate(output, 0);
-        step0.setPropagationTimer(new TimeoutTimer(new DurationTimer(5_000L)));
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
-        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1))),
+        install(Sequence.builder(0).step(onWithTimeout(0).output(output)).step(on(1)),
                 bEventPattern(b -> b.getText().equals("x")),
                 bEventPattern(b -> b.getText().equals("y")));
 
@@ -643,12 +614,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     public void bug11_nestedDeliveryChangesTheActiveFiltersUnderTheOuterWalk() {
         initKBaseWithEmptyRule();
         TaskOutput output = new TaskOutput(false);
-        LogicGate step0 = gate(output, 0);
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
-        LogicGate step2 = terminatingGate(Gates::and, 2, new int[]{2}, new int[]{2});
-        LogicGate step3 = terminatingGate(Gates::and, 3, new int[]{3}, new int[]{3});
-        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1)),
-                             Step.of(new LogicCircuit(step2)), Step.of(new LogicCircuit(step3))),
+        install(Sequence.builder(0).step(on(0).output(output)).step(on(1)).step(on(2)).step(on(3)),
                 bEventOfAnchorPattern(b -> b.getText().equals("s0") || b.getText().equals("outer")),
                 bEventOfAnchorPattern(b -> b.getText().equals("s1") || b.getText().equals("inner")),
                 bEventPattern(b -> b.getText().equals("outer") || b.getText().equals("inner")),
@@ -687,10 +653,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     public void bug12_adapterReachedByANestedEventReceivesTheOuterEventOnce() {
         initKBaseWithEmptyRule();
         TaskOutput output = new TaskOutput(false);
-        CountingGate step0 = new CountingGate(0, new int[]{0, 1}, new int[]{0, 1});
-        step0.setOutput(output);
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{2}, new int[]{2});
-        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1))),
+        install(Sequence.builder(0).step(andCountingF0().output(output)).step(on(2)),
                 bEventPattern(b -> b.getText().equals("x") || b.getText().equals("x2")),
                 bEventOfAnchorPattern(b -> b.getText().equals("k")),
                 bEventPattern(b -> b.getText().equals("end")));
@@ -702,7 +665,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
         session.insert(new BEvent(1, "k"));                // second tuple has F1
         session.insert(new BEvent(2, "k"));                // third tuple has F1
         session.fireAllRules();
-        assertThat(step0.received(first)).isEqualTo(0);
+        assertThat(receivedOnF0(first)).isEqualTo(0);
 
         output.arm(() -> session.insert(new BEvent(9, "x2")));
         session.insert(new BEvent(9, "x"));
@@ -711,7 +674,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
         assertThat(second.getStep()).as("advanced on the outer event").isEqualTo(1);
         assertThat(third.getStep()).as("advanced on the nested event").isEqualTo(1);
         assertThat(first.getStep()).isEqualTo(0);
-        assertThat(step0.received(first)).as("once for the outer event and once for the nested one").isEqualTo(2);
+        assertThat(receivedOnF0(first)).as("once for the outer event and once for the nested one").isEqualTo(2);
     }
 
     /**
@@ -724,10 +687,8 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     @Test
     public void bug12_adapterRegisteredAgainInsideADeliveryDoesNotEndTheWalk() {
         initKBaseWithEmptyRule();
-        CountingGate step0 = new CountingGate(0, new int[]{0}, new int[]{0});
-        step0.setOutput(VetoSignalProcessor.get());
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
-        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1))),
+        CountingOutput step0 = new CountingOutput(VetoSignalProcessor.get());
+        install(Sequence.builder(0).step(on(0).output(step0)).step(on(1)),
                 bEventPattern(b -> b.getText().equals("x")),
                 bEventPattern(b -> b.getText().equals("y")));
 
@@ -756,9 +717,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     @Test
     public void hundredLeftTuplesInOneStepAllReceiveTheEvent() {
         initKBaseWithEmptyRule();
-        LogicGate step0 = terminatingGate(Gates::and, 0, new int[]{0}, new int[]{0});
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
-        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1))),
+        install(Sequence.builder(0).step(on(0)).step(on(1)),
                 bEventPattern(b -> b.getText().equals("go")),
                 bEventPattern(b -> b.getText().equals("end")));
 
@@ -785,14 +744,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     @Test
     public void twoGatesOfOneStepOnOneFilterAdvanceTheTupleOneStepPerEvent() {
         initKBaseWithEmptyRule();
-        LogicGate step0Left  = terminatingGate(Gates::and, 0, new int[]{0}, new int[]{0});
-        LogicGate step0Right = terminatingGate(Gates::and, 1, new int[]{0}, new int[]{1});
-        LogicGate step1Left  = terminatingGate(Gates::and, 2, new int[]{0}, new int[]{2});
-        LogicGate step1Right = terminatingGate(Gates::and, 3, new int[]{0}, new int[]{3});
-        LogicGate step2      = terminatingGate(Gates::and, 4, new int[]{1}, new int[]{4});
-        install(new Sequence(0, Step.of(new LogicCircuit(step0Left, step0Right)),
-                             Step.of(new LogicCircuit(step1Left, step1Right)),
-                             Step.of(new LogicCircuit(step2))),
+        install(Sequence.builder(0).step(eitherOfTwoGatesOn(0)).step(eitherOfTwoGatesOn(0)).step(on(1)),
                 bEventPattern(b -> b.getText().equals("x")),
                 bEventPattern(b -> b.getText().equals("end")));
 
@@ -815,10 +767,8 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     @Test
     public void adapterAddedByARestartToTheSameStepDoesNotReceiveTheRestartingEvent() {
         initKBaseWithEmptyRule();
-        CountingGate restartingGate = new CountingGate(0, new int[]{0}, new int[]{0});
-        restartingGate.setOutput(VetoSignalProcessor.get());
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
-        install(new Sequence(0, Step.of(new LogicCircuit(restartingGate)), Step.of(new LogicCircuit(step1))),
+        CountingOutput restartingGate = new CountingOutput(VetoSignalProcessor.get());
+        install(Sequence.builder(0).step(on(0).output(restartingGate)).step(on(1)),
                 bEventPattern(b -> b.getText().equals("x")),
                 bEventPattern(b -> b.getText().equals("y")));
 
@@ -840,12 +790,11 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     @Test
     public void oneEventRestartsEachOfTwoTuplesOnceWhenTheirRestartingGatesShareAFilter() throws Exception {
         initKBaseWithEmptyRule();
-        LogicGate leftGate = new LogicGate(Gates::and, 0, new int[]{0}, new int[]{0}, 0);
-        leftGate.setOutput(VetoSignalProcessor.get());
-        LogicGate rightGate = new LogicGate(Gates::and, 1, new int[]{0}, new int[]{1}, 0);
-        rightGate.setOutput(VetoSignalProcessor.get());
-        LogicGate step1 = terminatingGate(Gates::and, 2, new int[]{1}, new int[]{2});
-        install(new Sequence(0, Step.of(new LogicCircuit(leftGate, rightGate)), Step.of(new LogicCircuit(step1))),
+        LogicCircuit.Builder twoRestartingGates = LogicCircuit.builder()
+                                                              .vetoGate(gate(Gates::and).input(filter(0)))
+                                                              .root(gate(Gates::and).input(filter(0)))
+                                                              .output(VetoSignalProcessor.get());
+        install(Sequence.builder(0).step(twoRestartingGates).step(on(1)),
                 bEventPattern(b -> b.getText().equals("x")),
                 bEventPattern(b -> b.getText().equals("y")));
 
@@ -868,10 +817,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     @Test
     public void bug11_slotFreedDuringADeliveryIsClosedWhenTheDeliveryEnds() throws Exception {
         initKBaseWithEmptyRule();
-        CountingGate step0 = new CountingGate(0, new int[]{0, 1}, new int[]{0, 1});
-        step0.setOutput(TerminatingSignalProcessor.get());
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{2}, new int[]{2});
-        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1))),
+        install(Sequence.builder(0).step(andCountingF0()).step(on(2)),
                 bEventPattern(b -> b.getText().equals("x")),
                 bEventOfAnchorPattern(b -> b.getText().equals("k")),
                 bEventPattern(b -> b.getText().equals("end")));
@@ -895,21 +841,19 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
         assertSlotsClosed(f0, 2);
         assertThat(f0.adapterAt(0).getAnchorTuple()).isSameAs(fhA0.getFirstLeftTuple());
         assertThat(f0.adapterAt(1).getAnchorTuple()).as("moved down from the last slot").isSameAs(thirdAnchor.getFirstLeftTuple());
-        assertThat(step0.received(first)).isEqualTo(1);
-        assertThat(step0.received(third)).isEqualTo(1);
+        assertThat(receivedOnF0(first)).isEqualTo(1);
+        assertThat(receivedOnF0(third)).isEqualTo(1);
 
         session.insert(new BEvent(0, "x"));
         session.fireAllRules();
-        assertThat(step0.received(first)).as("reached by the second event").isEqualTo(2);
-        assertThat(step0.received(third)).as("reached by the second event").isEqualTo(2);
+        assertThat(receivedOnF0(first)).as("reached by the second event").isEqualTo(2);
+        assertThat(receivedOnF0(third)).as("reached by the second event").isEqualTo(2);
     }
 
     @Test
     public void bug11_slotsFreedApartDuringADeliveryAreAllClosedWhenTheDeliveryEnds() throws Exception {
         initKBaseWithEmptyRule();
-        LogicGate step0 = terminatingGate(Gates::and, 0, new int[]{0, 1}, new int[]{0, 1});
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{2}, new int[]{2});
-        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1))),
+        install(Sequence.builder(0).step(on(0, 1)).step(on(2)),
                 bEventPattern(b -> b.getText().equals("x")),
                 bEventOfAnchorPattern(b -> b.getText().equals("k")),
                 bEventPattern(b -> b.getText().equals("end")));
@@ -938,11 +882,8 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     public void bug11_slotsFreedAfterTheArrayGrewInsideADeliveryAreFreedForTheOuterWalk() {
         initKBaseWithEmptyRule();
         TaskOutput output = new TaskOutput(false);
-        CountingGate step0 = new CountingGate(0, new int[]{0}, new int[]{0});
-        step0.setOutput(output);
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{0}, new int[]{1});
-        LogicGate step2 = terminatingGate(Gates::and, 2, new int[]{1}, new int[]{2});
-        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1)), Step.of(new LogicCircuit(step2))),
+        CountingOutput step0 = new CountingOutput(output);
+        install(Sequence.builder(0).step(on(0).output(step0)).step(on(0)).step(on(1)),
                 bEventPattern(b -> b.getText().equals("x") || b.getText().equals("x2")),
                 bEventPattern(b -> b.getText().equals("end")));
 
@@ -970,10 +911,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     public void bug11_slotsFreedByANestedDeliveryStayFreedUntilTheOuterDeliveryEnds() {
         initKBaseWithEmptyRule();
         TaskOutput output = new TaskOutput(false);
-        LogicGate step0 = gate(output, 0);
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
-        LogicGate step2 = terminatingGate(Gates::and, 2, new int[]{2}, new int[]{2});
-        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1)), Step.of(new LogicCircuit(step2))),
+        install(Sequence.builder(0).step(on(0).output(output)).step(on(1)).step(on(2)),
                 bEventPattern(b -> b.getText().equals("x") || b.getText().equals("x2")),
                 bEventPattern(b -> b.getText().equals("y")),
                 bEventPattern(b -> b.getText().equals("end")));
@@ -1011,9 +949,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     @Test
     public void bug11_adapterRemovedOutsideADeliveryLeavesNoFreedSlot() throws Exception {
         initKBaseWithEmptyRule();
-        LogicGate step0 = terminatingGate(Gates::and, 0, new int[]{0}, new int[]{0});
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
-        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1))),
+        install(Sequence.builder(0).step(on(0)).step(on(1)),
                 bEventPattern(b -> b.getText().equals("x")),
                 bEventPattern(b -> b.getText().equals("y")));
 
@@ -1035,9 +971,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     public void bug11_filterEmptiedDuringADeliveryIsInactiveBeforeItsSlotsAreClosed() {
         initKBaseWithEmptyRule();
         TaskOutput output = new TaskOutput(false);
-        LogicGate step0 = gate(output, 0);
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
-        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1))),
+        install(Sequence.builder(0).step(on(0).output(output)).step(on(1)),
                 bEventPattern(b -> b.getText().equals("x")),
                 bEventPattern(b -> b.getText().equals("end")));
 
@@ -1117,10 +1051,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     /** Step 0 = F0 (bpattern), step 1 = the given pattern, step 2 = F2. The step-0 output inserts the nested event after it advances. */
     private int[] stepsAroundAnInsertDuringADelivery(ThreadSafeOption threadSafe, Pattern nestedPattern, Object nested) {
         TaskOutput output = new TaskOutput(false);
-        LogicGate step0 = gate(output, 0);
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
-        LogicGate step2 = terminatingGate(Gates::and, 2, new int[]{2}, new int[]{2});
-        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1)), Step.of(new LogicCircuit(step2))),
+        install(Sequence.builder(0).step(on(0).output(output)).step(on(1)).step(on(2)),
                 bpattern, nestedPattern, bEventPattern(b -> b.getText().equals("end")));
 
         createSession(threadSafe);
@@ -1148,10 +1079,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     @Test
     public void defined_threadSafeSession_timeoutBeforeTheFlushFailsASequenceWhoseEventIsQueued() {
         initKBaseWithEmptyRule();
-        LogicGate step0 = terminatingGate(Gates::and, 0, new int[]{0}, new int[]{0});
-        step0.setPropagationTimer(new TimeoutTimer(new DurationTimer(5_000L)));
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
-        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1))), bpattern, cpattern);
+        install(Sequence.builder(0).step(onWithTimeout(0)).step(on(1)), bpattern, cpattern);
 
         createSession(ThreadSafeOption.YES);
         SequenceMemory memory = memoryOf(fhA0);
@@ -1174,10 +1102,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     public void defined_threadSafeSession_timeoutQueuedDuringADeliveryIsStaleOnceTheGateHasMatched() {
         initKBaseWithEmptyRule();
         TaskOutput output = new TaskOutput(true);
-        LogicGate step0 = gate(output, 0);
-        step0.setPropagationTimer(new TimeoutTimer(new DurationTimer(5_000L)));
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
-        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1))),
+        install(Sequence.builder(0).step(onWithTimeout(0).output(output)).step(on(1)),
                 bEventPattern(b -> b.getText().equals("x")),
                 bEventPattern(b -> b.getText().equals("y")));
 
@@ -1202,9 +1127,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     @Test
     public void defined_oneEventSatisfiesTwoInputsOfOneStep() {
         initKBaseWithEmptyRule();
-        LogicGate step0 = terminatingGate(Gates::and, 0, new int[]{0, 1}, new int[]{0, 1});
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{2}, new int[]{2});
-        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1))),
+        install(Sequence.builder(0).step(on(0, 1)).step(on(2)),
                 bEventPattern(b -> b.getText().equals("a") || b.getText().equals("both")),
                 bEventPattern(b -> b.getText().equals("b") || b.getText().equals("both")),
                 bEventPattern(b -> b.getText().equals("end")));
@@ -1227,11 +1150,9 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     @Test
     public void defined_oneEventOfASubtypeSatisfiesSupertypeAndSubtypeInputsOfOneStep() {
         initKBaseWithEmptyRule();
-        LogicGate step0 = terminatingGate(Gates::and, 0, new int[]{0, 1}, new int[]{0, 1});
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{2}, new int[]{2});
         Pattern subPattern = new Pattern(0, new ClassObjectType(SubBEvent.class), "sub");
         subPattern.addConstraint(new AlphaConstraint((Predicate1<SubBEvent>) s -> s.getText().equals("both")));
-        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1))),
+        install(Sequence.builder(0).step(on(0, 1)).step(on(2)),
                 bEventPattern(b -> b.getText().equals("both")),
                 subPattern,
                 bEventPattern(b -> b.getText().equals("end")));
@@ -1290,10 +1211,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     /** Step 0 = F0, step 1 = F1, both true for "x"; step 2 = F2. */
     private SequenceMemory sequenceOfTwoStepsOnTheSameEvent(KieBaseMutabilityOption mutability) {
         initKBaseWithEmptyRule(mutability);
-        LogicGate step0 = terminatingGate(Gates::and, 0, new int[]{0}, new int[]{0});
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
-        LogicGate step2 = terminatingGate(Gates::and, 2, new int[]{2}, new int[]{2});
-        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1)), Step.of(new LogicCircuit(step2))),
+        install(Sequence.builder(0).step(on(0)).step(on(1)).step(on(2)),
                 bEventPattern(b -> b.getText().equals("x")),
                 bEventPattern(b -> b.getText().equals("x")),
                 bEventPattern(b -> b.getText().equals("end")));
@@ -1321,8 +1239,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
                 fired[0]++;
             }
         });
-        LogicGate trueWhenEmpty = terminatingGate(Gates::xnor, 0, new int[]{0}, new int[]{0});
-        install(new Sequence(0, Step.of(new LogicCircuit(trueWhenEmpty))), bpattern);
+        install(Sequence.builder(0).step(LogicCircuit.builder().root(gate(Gates::xnor).input(filter(0)))), bpattern);
 
         createSession();
         assertThat(memoryOf(fhA0).getStep()).as("complete").isEqualTo(1);
@@ -1354,9 +1271,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     @Test
     public void defined_marshalledSessionLosesSequenceProgress() throws Exception {
         initKBaseWithEmptyRule();
-        LogicGate step0 = terminatingGate(Gates::and, 0, new int[]{0}, new int[]{0});
-        LogicGate step1 = terminatingGate(Gates::and, 1, new int[]{1}, new int[]{1});
-        install(new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1))), bpattern, cpattern);
+        install(Sequence.builder(0).step(on(0)).step(on(1)), bpattern, cpattern);
         createSession();
         session.insert(new BEvent(0, "b"));
         session.fireAllRules();
@@ -1383,9 +1298,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
     @Test
     public void defined_marshallingFailsWhileASequenceTimeoutIsScheduled() throws Exception {
         initKBaseWithEmptyRule();
-        LogicGate step0 = terminatingGate(Gates::and, 0, new int[]{0}, new int[]{0});
-        step0.setPropagationTimer(new TimeoutTimer(new DurationTimer(5_000L)));
-        install(new Sequence(0, Step.of(new LogicCircuit(step0))), bpattern);
+        install(Sequence.builder(0).step(onWithTimeout(0)), bpattern);
         createSession();
 
         Marshaller marshaller = identityMarshaller();
@@ -1410,18 +1323,16 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
         return (SessionPseudoClock) session.getSessionClock();
     }
 
-    private static LogicGate gate(SignalProcessor output, int index) {
-        LogicGate gate = new LogicGate(Gates::and, index, new int[]{index}, new int[]{index}, 0);
-        gate.setOutput(output);
-        return gate;
-    }
-
-    /** An AND gate that counts, for each sequence memory, the signals its filters deliver to it. */
-    private static class CountingGate extends LogicGate {
+    /**
+     * The output of a gate with one input, which propagates every signal it receives: counts, for each sequence memory,
+     * the signals the filter delivers to the gate, then passes each on.
+     */
+    private static class CountingOutput extends SignalProcessor {
+        private final SignalProcessor next;
         private final Map<SequenceMemory, Integer> received = new IdentityHashMap<>();
 
-        CountingGate(int gateIndex, int[] filterIndexes, int[] signalAdapterIndexes) {
-            super(Gates::and, gateIndex, filterIndexes, signalAdapterIndexes, 0);
+        CountingOutput(SignalProcessor next) {
+            this.next = next;
         }
 
         int received(SequenceMemory memory) {
@@ -1429,9 +1340,18 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
         }
 
         @Override
-        public void consume(long signalBitMask, SequenceMemory memory, ValueResolver valueResolver) {
+        public void consume(SequenceMemory memory, ValueResolver valueResolver) {
             received.merge(memory, 1, Integer::sum);
-            super.consume(signalBitMask, memory, valueResolver);
+            next.consume(memory, valueResolver);
+        }
+
+        @Override
+        public void consume(long signalBitMask, SequenceMemory memory, ValueResolver valueResolver) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        protected void reset(SequenceMemory memory, ValueResolver valueResolver) {
         }
     }
 

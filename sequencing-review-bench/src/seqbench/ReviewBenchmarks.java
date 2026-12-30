@@ -9,8 +9,8 @@ import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 import org.drools.base.reteoo.sequencing.SequencerMemory;
 import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.LongBiPredicate;
+import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
-import org.drools.base.reteoo.sequencing.signalprocessors.LogicGateOutputSignalProcessor;
 import org.drools.base.reteoo.sequencing.signalprocessors.SignalIndex;
 import org.drools.base.reteoo.sequencing.signalprocessors.SignalProcessor;
 import org.openjdk.jmh.annotations.Benchmark;
@@ -31,6 +31,9 @@ import seqbench.Support.KeyConstraint;
 import seqbench.Support.KeyHandle;
 import seqbench.Support.PlanSwitchOutput;
 import seqbench.Support.StubSequencerMemory;
+
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.filter;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.gate;
 
 /**
  * Micro-benchmarks behind the "needs measurement" findings in SEQUENCING-REVIEW-FINDINGS.md.
@@ -76,15 +79,11 @@ public class ReviewBenchmarks {
                     case "real-2types":
                     case "real-4types": {
                         int types = variant.equals("real-1type") ? 1 : variant.equals("real-2types") ? 2 : 4;
-                        LogicGate gate = new LogicGate(predicateType(i % types), i, new int[]{i}, new int[]{i}, 0);
-                        gate.setOutput(sink);
-                        gates[i] = gate;
+                        gates[i] = LogicGate.builder(i).function(predicateType(i % types)).filterBinding(i, i).output(sink).build();
                         break;
                     }
                     case "real-4ops": {
-                        LogicGate gate = new LogicGate(i & 3, i, new int[]{i}, new int[]{i}, 0);
-                        gate.setOutput(sink);
-                        gates[i] = gate;
+                        gates[i] = LogicGate.builder(i).function(i & 3).filterBinding(i, i).output(sink).build();
                         break;
                     }
                 }
@@ -118,18 +117,15 @@ public class ReviewBenchmarks {
             sink = new CountingSink();
             SequenceMemory memory = Support.memory(new StubSequencerMemory(0, null), 3, 2);
             if (variant.equals("leaf-per-pattern")) {
-                LogicGate leafA = new LogicGate(Gates::and, 0, new int[]{0}, new int[]{0}, 0);
-                LogicGate leafB = new LogicGate(Gates::and, 1, new int[]{1}, new int[]{1}, 0);
-                LogicGate parent = new LogicGate(predicateType(0), 2, new int[0], new int[0], 2);
-                parent.setInputGates(leafA, leafB);
-                leafA.setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(parent, 1)));
-                leafB.setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(parent, 2)));
-                parent.setOutput(sink);
-                a = new SignalAdapter(leafA, 1, 0, memory, null);
-                b = new SignalAdapter(leafB, 1, 1, memory, null);
+                LogicGate[] gates = LogicCircuit.builder()
+                                                .root(gate(predicateType(0)).input(gate(Gates::and).input(filter(0)))
+                                                                            .input(gate(Gates::and).input(filter(1))))
+                                                .output(sink)
+                                                .build().getGates();
+                a = new SignalAdapter(gates[0], 1, 0, memory, null);
+                b = new SignalAdapter(gates[1], 1, 1, memory, null);
             } else {
-                LogicGate gate = new LogicGate(predicateType(0), 0, new int[]{0, 1}, new int[]{0, 1}, 0);
-                gate.setOutput(sink);
+                LogicGate gate = LogicGate.builder(0).function(predicateType(0)).filterBinding(0, 0).filterBinding(1, 1).output(sink).build();
                 a = new SignalAdapter(gate, 1, 0, memory, null);
                 b = new SignalAdapter(gate, 2, 1, memory, null);
             }
@@ -158,16 +154,20 @@ public class ReviewBenchmarks {
         public void setup() {
             sink = new CountingSink();
             memory = Support.memory(new StubSequencerMemory(0, null), 2, 1);
-            child = new LogicGate(Gates::and, 0, new int[]{0}, new int[]{0}, 0);
-            LogicGate parent = new LogicGate(predicateType(0), 1, new int[0], new int[0], 1);
-            parent.setInputGates(child);
-            parent.setOutput(sink);
-            SignalIndex target = SignalIndex.of(parent, 1);
+            LogicGate[] gates = LogicCircuit.builder()
+                                            .root(gate(predicateType(0)).input(gate(Gates::and).input(filter(0))))
+                                            .output(sink)
+                                            .build().getGates();
+            SignalIndex target = SignalIndex.of(gates[1], 1);
             switch (variant) {
-                case "pr-single":   child.setOutput(new LogicGateOutputSignalProcessor(target)); break;
-                case "plan-switch": child.setOutput(new PlanSwitchOutput(target)); break;
-                default:            child.setOutput(new FastPathOutput(target));
+                case "pr-single":   child = gates[0]; break;
+                case "plan-switch": child = childInto(new PlanSwitchOutput(target)); break;
+                default:            child = childInto(new FastPathOutput(target));
             }
+        }
+
+        private static LogicGate childInto(SignalProcessor output) {
+            return LogicGate.builder(0).function(Gates::and).filterBinding(0, 0).output(output).build();
         }
     }
 
@@ -196,8 +196,7 @@ public class ReviewBenchmarks {
         public void setup() {
             sink = new CountingSink();
             filter = new DynamicFilter(new DynamicFilterProto(new KeyConstraint(), 0), new long[1], 1L);
-            LogicGate gate = new LogicGate(Gates::and, 0, new int[]{0}, new int[]{0}, 0);
-            gate.setOutput(sink);
+            LogicGate gate = LogicGate.builder(0).function(Gates::and).filterBinding(0, 0).output(sink).build();
 
             int capacity = Integer.highestOneBit(Math.max(tuples * 2, 2) - 1) << 1;
             tableMask = capacity - 1;
@@ -261,8 +260,7 @@ public class ReviewBenchmarks {
                 new DynamicFilter(new DynamicFilterProto(new KeyConstraint(), 0), new long[1], 1L),
                 new DynamicFilter(new DynamicFilterProto(new KeyConstraint(), 0), new long[1], 1L)};
             memory = Support.memory(new StubSequencerMemory(0, filters), 1, 2);
-            gate = new LogicGate(Gates::and, 0, new int[]{0, 1}, new int[]{0, 1}, 0);
-            gate.setOutput(new CountingSink());
+            gate = LogicGate.builder(0).function(Gates::and).filterBinding(0, 0).filterBinding(1, 1).output(new CountingSink()).build();
         }
     }
 

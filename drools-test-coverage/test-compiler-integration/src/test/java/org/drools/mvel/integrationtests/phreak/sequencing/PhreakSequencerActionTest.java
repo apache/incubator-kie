@@ -27,17 +27,12 @@ import org.drools.base.reteoo.SignalAdapter;
 import org.drools.base.reteoo.sequencing.Sequence;
 import org.drools.base.reteoo.sequencing.Sequence.CompositeController;
 import org.drools.base.reteoo.sequencing.Sequence.DefaultController;
-import org.drools.base.reteoo.sequencing.Sequence.LoopController;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 import org.drools.base.reteoo.sequencing.Sequence.TimeoutController;
 import org.drools.base.reteoo.sequencing.SequencerMemory;
 import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
-import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
-import org.drools.base.reteoo.sequencing.steps.Step;
-import org.drools.base.reteoo.sequencing.steps.Step.StepFactory;
-import org.drools.base.rule.Pattern;
 import org.drools.core.common.InternalFactHandle;
 import org.drools.core.time.impl.DurationTimer;
 import org.drools.mvel.integrationtests.phreak.A;
@@ -49,6 +44,8 @@ import org.kie.api.runtime.rule.FactHandle;
 import org.kie.api.time.SessionPseudoClock;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.filter;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.gate;
 
 public class PhreakSequencerActionTest extends AbstractPhreakSequencerSubsequenceTest {
 
@@ -63,37 +60,22 @@ public class PhreakSequencerActionTest extends AbstractPhreakSequencerSubsequenc
     }
 
     private void twoCircuitsEachFollowedByActions() {
-        LogicCircuit circuit1 = getLogicCircuit(0);
-
-        LogicCircuit circuit2 = getLogicCircuit(1);
-
-        seq0 = new Sequence(0,
-                            Step.of(circuit1),
-                            Step.of( m -> recorder.add(((FactHandle)m.getSequencerMemory().getData().getOrNull(0)).getObject())),
-                            Step.of(circuit2),
-                            Step.of( m -> recorder.add("spacer")),
-                            Step.of( m -> recorder.add(((FactHandle)m.getSequencerMemory().getData().getOrNull(0)).getObject())));
-
-        seq0.setFilters(new Pattern[]{bpattern});
+        seq0 = Sequence.builder(0)
+                       .step(andOverB())
+                       .action(m -> recorder.add(((FactHandle)m.getSequencerMemory().getData().getOrNull(0)).getObject()))
+                       .step(andOverB())
+                       .action(m -> recorder.add("spacer"))
+                       .action(m -> recorder.add(((FactHandle)m.getSequencerMemory().getData().getOrNull(0)).getObject()))
+                       .filters(bpattern)
+                       .build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
 
         createSession();
     }
 
-    private LogicCircuit getLogicCircuit(int index) {
-        LogicGate gate1 = get1InputLogicGate(index);
-        gate1.setOutput(TerminatingSignalProcessor.get());
-        LogicCircuit circuit1 = new LogicCircuit(gate1);
-        return circuit1;
-    }
-
-    private static LogicGate get1InputLogicGate(int index) {
-        LogicGate gate1 = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask), index,
-                                        new int[]{0}, // B
-                                        new int[]{index}, //
-                                        0);
-        return gate1;
+    private static LogicCircuit.Builder andOverB() {
+        return LogicCircuit.builder().root(gate(Gates::and).input(filter(0)));
     }
 
     @Test
@@ -112,13 +94,14 @@ public class PhreakSequencerActionTest extends AbstractPhreakSequencerSubsequenc
     @Test
     public void actionAsTheFirstAMiddleAndTheLastStepEachRunOnce() {
         // 5 steps: action, B on filter 0, action, C on filter 1, action
-        seq0 = new Sequence(0,
-                            Step.of(m -> recorder.add("first")),
-                            step(gate(0, 0)),
-                            Step.of(m -> recorder.add("middle saw " + slotLabel(m, 0))),
-                            step(gate(1, 1)),
-                            Step.of(m -> recorder.add("last saw " + slotLabel(m, 1))));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern});
+        seq0 = Sequence.builder(0)
+                       .action(m -> recorder.add("first"))
+                       .step(on(0))
+                       .action(m -> recorder.add("middle saw " + slotLabel(m, 0)))
+                       .step(on(1))
+                       .action(m -> recorder.add("last saw " + slotLabel(m, 1)))
+                       .filters(bpattern, cpattern)
+                       .build();
         installAndCreateSession();
         SequenceMemory root = root();
         assertThat(recorder).as("the first step ran when the sequence started").containsExactly("first");
@@ -138,9 +121,10 @@ public class PhreakSequencerActionTest extends AbstractPhreakSequencerSubsequenc
 
     private void timedPatternActionPattern(Consumer<SequenceMemory> action) {
         // 3 steps: B on filter 0, the action, C on filter 1; a whole-sequence deadline
-        seq0 = new Sequence(0, step(gate(0, 0)), Step.of(action), step(gate(1, 1)));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern});
-        seq0.setController(new TimeoutController(new DurationTimer(DEADLINE_MILLIS)));
+        seq0 = Sequence.builder(0).step(on(0)).action(action).step(on(1))
+                       .completeWithin(new DurationTimer(DEADLINE_MILLIS))
+                       .filters(bpattern, cpattern)
+                       .build();
         installAndCreateSession();
     }
 
@@ -201,12 +185,14 @@ public class PhreakSequencerActionTest extends AbstractPhreakSequencerSubsequenc
     @ValueSource(booleans = {false, true})
     public void sequenceOfOnlyActionStepsCompletesAtActivationAndLeavesNoDeadlineScheduled(boolean composite) {
         // 2 steps, both actions: the sequence completes inside Sequencer.start, after the deadline is armed
-        seq0 = new Sequence(0, Step.of(m -> recorder.add("one")), Step.of(m -> recorder.add("two")));
-        seq0.setFilters(new Pattern[]{bpattern});
-        TimeoutController timeout = new TimeoutController(new DurationTimer(DEADLINE_MILLIS));
-        seq0.setController(composite
-                           ? new CompositeController(DefaultController.getInstance(), new TimeoutController[]{timeout})
-                           : timeout);
+        seq0 = Sequence.builder(0).action(m -> recorder.add("one")).action(m -> recorder.add("two"))
+                       .completeWithin(new DurationTimer(DEADLINE_MILLIS))
+                       .filters(bpattern)
+                       .build();
+        if (composite) {
+            PhreakSequencerCompositeControllerTest.replaceController(seq0, new CompositeController(DefaultController.getInstance(),
+                    new TimeoutController[]{new TimeoutController(new DurationTimer(DEADLINE_MILLIS))}));
+        }
         installAndCreateSession();
         assertThat(recorder).containsExactly("one", "two");
         assertThat(root().getStep()).isEqualTo(seq0.getSteps().length);
@@ -223,9 +209,12 @@ public class PhreakSequencerActionTest extends AbstractPhreakSequencerSubsequenc
     @Test
     public void actionAsTheLastStepOfALoopRunsOncePerPassAndSeesTheCountOfThePassesBeforeIt() {
         // 2 steps, B on filter 0 then the action; three passes
-        seq0 = new Sequence(0, step(gate(0, 0)), Step.of(m -> recorder.add("count=" + m.getCount() + " saw " + slotLabel(m, 0))));
-        seq0.setFilters(new Pattern[]{bpattern});
-        seq0.setController(new LoopController(m -> m.getCount() < 2));
+        seq0 = Sequence.builder(0)
+                       .step(on(0))
+                       .action(m -> recorder.add("count=" + m.getCount() + " saw " + slotLabel(m, 0)))
+                       .loop(m -> m.getCount() < 2)
+                       .filters(bpattern)
+                       .build();
         installAndCreateSession();
         SequenceMemory root = root();
 
@@ -246,9 +235,8 @@ public class PhreakSequencerActionTest extends AbstractPhreakSequencerSubsequenc
     @Test
     public void childSequenceOfOneActionStepCompletesAtActivationAndTheParentAdvancesPastIt() {
         // parent: B on filter 0, the child, C on filter 1; child: one action
-        seq1 = new Sequence(1, Step.of(m -> recorder.add("child saw " + slotLabel(m, 0))));
-        seq0 = new Sequence(0, step(gate(0, 0)), Step.of(seq1), step(gate(1, 1)));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern});
+        seq1 = Sequence.builder(1).action(m -> recorder.add("child saw " + slotLabel(m, 0))).build();
+        seq0 = Sequence.builder(0).step(on(0)).step(seq1).step(on(1)).filters(bpattern, cpattern).build();
         installAndCreateSession();
         SequenceMemory root = root();
 
@@ -268,14 +256,8 @@ public class PhreakSequencerActionTest extends AbstractPhreakSequencerSubsequenc
         assertThat(recorder).hasSize(1);
     }
 
-    private static LogicGate gate(int index, int filterIndex) {
-        LogicGate gate = new LogicGate(LogicGate.AND, index, new int[]{filterIndex}, new int[]{index}, 0);
-        gate.setOutput(TerminatingSignalProcessor.get());
-        return gate;
-    }
-
-    private static StepFactory step(LogicGate gate) {
-        return Step.of(new LogicCircuit(gate));
+    private static LogicCircuit.Builder on(int filterIndex) {
+        return LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(filterIndex)));
     }
 
     private void installAndCreateSession() {

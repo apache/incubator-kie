@@ -18,18 +18,14 @@
  */
 package org.drools.mvel.integrationtests.phreak.sequencing;
 
-import org.drools.base.rule.Pattern;
 import org.drools.core.common.InternalFactHandle;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
-import org.drools.base.reteoo.sequencing.signalprocessors.LogicGateOutputSignalProcessor;
 import org.drools.base.reteoo.sequencing.Sequence;
-import org.drools.base.reteoo.sequencing.signalprocessors.SignalIndex;
-import org.drools.base.reteoo.sequencing.steps.Step;
-import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
 import org.drools.base.base.ValueResolver;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
+import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.GateSpec;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate.DelayFromMatchTimer;
 import org.drools.base.reteoo.sequencing.signalprocessors.SignalProcessor;
 import org.drools.base.reteoo.sequencing.signalprocessors.VetoSignalProcessor;
@@ -43,6 +39,8 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.filter;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.gate;
 
 public class PhreakSequencerLogicGateTest extends AbstractPhreakSequencerSubsequenceTest {
 
@@ -53,17 +51,10 @@ public class PhreakSequencerLogicGateTest extends AbstractPhreakSequencerSubsequ
 
     @Test
     public void testAnd() {
-        LogicGate gate1 = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask),0,
-                                        new int[] {0, 1}, // B and C
-                                        new int[] {0, 1}, // Each SignalAdapter must be in a unique index  for the Sequence
-                                        0);
-
-        gate1.setOutput(TerminatingSignalProcessor.get());
-
-        LogicCircuit circuit1 = new LogicCircuit(gate1);
-
-        Sequence seq = new Sequence(0, Step.of(circuit1));
-        seq.setFilters(new Pattern[]{bpattern, cpattern, dpattern, epattern});
+        Sequence seq = Sequence.builder(0)
+                               .step(LogicCircuit.builder().root(gate(Gates::and).input(filter(0)).input(filter(1))))
+                               .filters(bpattern, cpattern, dpattern, epattern)
+                               .build();
         rule.addSequence(seq);
         kbase.addPackage(pkg);
 
@@ -86,17 +77,10 @@ public class PhreakSequencerLogicGateTest extends AbstractPhreakSequencerSubsequ
 
     @Test
     public void testOr() {
-        LogicGate gate1 = new LogicGate((inputMask, sourceMask) -> Gates.or(inputMask, sourceMask),0,
-                                        new int[] {0, 1}, // B and C
-                                        new int[] {0, 1}, // Each SignalAdapter must be in a unique index  for the Sequence
-                                        0);
-
-        gate1.setOutput(TerminatingSignalProcessor.get());
-
-        LogicCircuit circuit1 = new LogicCircuit(gate1);
-
-        Sequence seq = new Sequence(0, Step.of(circuit1));
-        seq.setFilters(new Pattern[]{bpattern, cpattern, dpattern, epattern});
+        Sequence seq = Sequence.builder(0)
+                               .step(LogicCircuit.builder().root(gate(Gates::or).input(filter(0)).input(filter(1))))
+                               .filters(bpattern, cpattern, dpattern, epattern)
+                               .build();
         rule.addSequence(seq);
         kbase.addPackage(pkg);
 
@@ -117,24 +101,10 @@ public class PhreakSequencerLogicGateTest extends AbstractPhreakSequencerSubsequ
 
     @Test
     public void testComposite() {
-        LogicGate gate1 = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask),0,
-                                        new int[] {0, 1}, // B and C
-                                        new int[] {0, 1}, // Each SignalAdapter must be in a unique index  for the Sequence
-                                        0);
-
-        LogicGate gate2 = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask),1,
-                                        new int[] {2}, // D
-                                        new int[] {2}, // D
-                                        1);
-
-        gate1.setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(gate2, 2))); // gate bits must come after signals
-        gate2.setOutput(TerminatingSignalProcessor.get());
-        gate2.setInputGates(gate1);
-
-        LogicCircuit circuit1 = new LogicCircuit(gate1, gate2);
-
-        Sequence seq = new Sequence(0, Step.of(circuit1));
-        seq.setFilters(new Pattern[]{bpattern, cpattern, dpattern, epattern});
+        Sequence seq = Sequence.builder(0)
+                               .step(LogicCircuit.builder().root(gate(Gates::and).input(filter(2)).input(gate(Gates::and).input(filter(0)).input(filter(1)))))
+                               .filters(bpattern, cpattern, dpattern, epattern)
+                               .build();
         rule.addSequence(seq);
         kbase.addPackage(pkg);
 
@@ -167,14 +137,13 @@ public class PhreakSequencerLogicGateTest extends AbstractPhreakSequencerSubsequ
     @Test
     public void orGateHoldingADelayedMatchIgnoresAnEventOnItsOtherInputAndKeepsItsOneJobAndDueTime() {
         // step 0: OR of B (filter 0) and C (filter 1) under a 1000 ms DelayFromMatchTimer; step 1: D (filter 2)
-        LogicGate orGate = new LogicGate(LogicGate.OR, 0, new int[] {0, 1}, new int[] {0, 1}, 0);
-        orGate.setPropagationTimer(new DelayFromMatchTimer(new DurationTimer(1000)));
-        orGate.setOutput(TerminatingSignalProcessor.get());
-        LogicGate dGate = new LogicGate(LogicGate.AND, 0, new int[] {2}, new int[] {2}, 0);
-        dGate.setOutput(TerminatingSignalProcessor.get());
-
-        seq0 = new Sequence(0, Step.of(new LogicCircuit(orGate)), Step.of(new LogicCircuit(dGate)));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern});
+        GateSpec delayedOr = gate(LogicGate.OR).input(filter(0)).input(filter(1)).timer(new DelayFromMatchTimer(new DurationTimer(1000)));
+        seq0 = Sequence.builder(0)
+                       .step(LogicCircuit.builder().root(delayedOr))
+                       .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(2))))
+                       .filters(bpattern, cpattern, dpattern)
+                       .build();
+        LogicGate orGate = seq0.getGates()[0];
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
         createSession();
@@ -203,18 +172,14 @@ public class PhreakSequencerLogicGateTest extends AbstractPhreakSequencerSubsequ
     public void xorWithAVetoReversionOutputThatStopsMatchingThroughClearInputBitClearsItsParentBitAndDoesNotRestart() {
         // One step: AND(E, XOR(D, XNOR(B, C))). XNOR gate 0 on B (filter 0) and C (filter 1); XOR gate 1 on D (filter 2)
         // at bit 1 and the XNOR at bit 2, reversion output the veto; AND gate 2 on E (filter 3) at bit 1 and the XOR at bit 2.
-        LogicGate xnorGate = new LogicGate(LogicGate.XNOR, 0, new int[] {0, 1}, new int[] {0, 1}, 0, true);
-        LogicGate xorGate  = new LogicGate(LogicGate.XOR, 1, new int[] {2}, new int[] {2}, 1, true);
-        LogicGate andGate  = new LogicGate(LogicGate.AND, 2, new int[] {3}, new int[] {3}, 1, true);
-        xnorGate.setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(xorGate, 2)));
-        xorGate.setInputGates(xnorGate);
-        xorGate.setReversionOutput(VetoSignalProcessor.get());
-        xorGate.setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(andGate, 2)));
-        andGate.setInputGates(xorGate);
-        andGate.setOutput(TerminatingSignalProcessor.get());
-
-        seq0 = new Sequence(0, Step.of(new LogicCircuit(xnorGate, xorGate, andGate)));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern, epattern});
+        GateSpec xnorOfBAndC = gate(LogicGate.XNOR).input(filter(0)).input(filter(1));
+        GateSpec xorOfDAndXnor = gate(LogicGate.XOR).input(filter(2)).input(xnorOfBAndC).reversionOutput(VetoSignalProcessor.get());
+        seq0 = Sequence.builder(0)
+                       .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(3)).input(xorOfDAndXnor)))
+                       .filters(bpattern, cpattern, dpattern, epattern)
+                       .build();
+        LogicGate xnorGate = seq0.getGates()[0];
+        LogicGate xorGate = seq0.getGates()[1];
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
         createSession();
@@ -238,13 +203,12 @@ public class PhreakSequencerLogicGateTest extends AbstractPhreakSequencerSubsequ
     @Test
     public void gateWithNoTimerThatCannotRevertNeverSetsItsMatchedBitWhenItMatchesAndPropagates() {
         // One step: AND of B (filter 0) and C (filter 1), not revertable, no timer; its output records what it sees.
-        LogicGate andGate = new LogicGate(LogicGate.AND, 0, new int[] {0, 1}, new int[] {0, 1}, 0);
         List<Boolean> matchedSeenByOutput = new ArrayList<>();
         List<Long> registerSeenByOutput = new ArrayList<>();
-        andGate.setOutput(new SignalProcessor() {
+        SignalProcessor recordingOutput = new SignalProcessor() {
             @Override
             public void consume(SequenceMemory memory, ValueResolver valueResolver) {
-                matchedSeenByOutput.add(memory.isLogicGateMatched(andGate));
+                matchedSeenByOutput.add(memory.isLogicGateMatched(memory.getSequence().getGates()[0]));
                 registerSeenByOutput.add(memory.getLogicGateMemory()[0]);
             }
 
@@ -256,12 +220,13 @@ public class PhreakSequencerLogicGateTest extends AbstractPhreakSequencerSubsequ
             @Override
             protected void reset(SequenceMemory memory, ValueResolver valueResolver) {
             }
-        });
-        LogicCircuit circuit = new LogicCircuit(andGate);
+        };
+        seq0 = Sequence.builder(0)
+                       .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0)).input(filter(1))).output(recordingOutput))
+                       .filters(bpattern, cpattern)
+                       .build();
+        LogicGate andGate = seq0.getGates()[0];
         assertThat(andGate.getMatchedBit()).as("in a circuit, so its bit can be seen").isEqualTo(1L);
-
-        seq0 = new Sequence(0, Step.of(circuit));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern});
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
         createSession();

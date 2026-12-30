@@ -27,18 +27,14 @@ import org.drools.base.reteoo.SignalAdapter;
 import org.drools.base.reteoo.sequencing.Sequence;
 import org.drools.base.reteoo.sequencing.Sequence.FailureCause;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
-import org.drools.base.reteoo.sequencing.Sequence.TimeoutController;
 import org.drools.base.reteoo.sequencing.signalprocessors.ConditionalSignalCounter;
+import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.GateSpec;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate.DelayFromActivatedTimer;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate.DelayFromMatchTimer;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate.TimeoutTimer;
-import org.drools.base.reteoo.sequencing.signalprocessors.LogicGateOutputSignalProcessor;
-import org.drools.base.reteoo.sequencing.signalprocessors.SignalIndex;
 import org.drools.base.reteoo.sequencing.signalprocessors.SignalProcessor;
-import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
-import org.drools.base.reteoo.sequencing.signalprocessors.VetoSignalProcessor;
 import org.drools.base.reteoo.sequencing.steps.AbstractStep.FailStackFailureHandler;
 import org.drools.base.reteoo.sequencing.steps.AbstractStep.StepFailureHandler;
 import org.drools.base.reteoo.sequencing.steps.Step;
@@ -54,6 +50,8 @@ import org.kie.api.time.SessionPseudoClock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.drools.base.reteoo.sequencing.signalprocessors.ConditionalSignalCounter.exactly;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.filter;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.gate;
 
 public class PhreakSequencerFailureTest extends AbstractPhreakSequencerSubsequenceTest {
 
@@ -67,38 +65,34 @@ public class PhreakSequencerFailureTest extends AbstractPhreakSequencerSubsequen
     }
 
     // Root: step 0 is the child, step 1 is E (filter 3). Child: step 0 fails by the site's cause, step 1 is D (filter 2).
-    // DEADLINE: the child is under a TimeoutController of 1 s and step 0 is AND(B) with no B.
+    // DEADLINE: the child has a deadline of 1 s and step 0 is AND(B) with no B.
     // STEP_TIMEOUT / DELAY: step 0 is AND(B) with a TimeoutTimer / DelayFromActivatedTimer of 1 s and no B.
     // COUNTER: step 0 is AND(B counted by exactly(2), C) with no C; the third B fails it.
     private void childFailingBy(FailureCause cause, StepFailureHandler childStepHandler) {
-        LogicGate failingGate;
+        GateSpec failingGate = gate(LogicGate.AND);
         if (cause == FailureCause.COUNTER) {
-            failingGate = new LogicGate(LogicGate.AND, 0, new int[]{0, 1}, new int[]{0, 1}, 0);
-            ConditionalSignalCounter twoBs = new ConditionalSignalCounter(0, 1L, exactly(2));
-            twoBs.setOutput(failingGate);
-            failingGate.setInputCounters(new ConditionalSignalCounter[]{twoBs, null});
-            failingSource = twoBs;
+            failingGate.input(filter(0).counter(exactly(2))).input(filter(1));
         } else {
-            failingGate = new LogicGate(LogicGate.AND, 0, new int[]{0}, new int[]{0}, 0);
+            failingGate.input(filter(0));
             if (cause == FailureCause.STEP_TIMEOUT) {
-                failingGate.setPropagationTimer(new TimeoutTimer(new DurationTimer(TIMER_MILLIS)));
+                failingGate.timer(new TimeoutTimer(new DurationTimer(TIMER_MILLIS)));
             } else if (cause == FailureCause.DELAY) {
-                failingGate.setPropagationTimer(new DelayFromActivatedTimer(new DurationTimer(TIMER_MILLIS)));
+                failingGate.timer(new DelayFromActivatedTimer(new DurationTimer(TIMER_MILLIS)));
             }
-            failingSource = cause == FailureCause.DEADLINE ? null : failingGate;
         }
-        failingGate.setOutput(TerminatingSignalProcessor.get());
-        StepFactory failingStep = Step.of(new LogicCircuit(failingGate));
+        StepFactory failingStep = step(failingGate);
         if (childStepHandler != null) {
             failingStep = failingStep.onFail(childStepHandler);
         }
 
-        seq1 = new Sequence(1, failingStep, step(gate(1, 2, 2)));
+        Sequence.Builder child = Sequence.builder(1).step(failingStep).step(on(2));
         if (cause == FailureCause.DEADLINE) {
-            seq1.setController(new TimeoutController(new DurationTimer(TIMER_MILLIS)));
+            child.completeWithin(new DurationTimer(TIMER_MILLIS));
         }
-        seq0 = new Sequence(0, Step.of(seq1), step(gate(0, 3, 0)));
-        install(bpattern, cpattern, dpattern, epattern);
+        seq1 = child.build();
+        LogicGate builtGate = seq1.getGates()[0];
+        failingSource = cause == FailureCause.DEADLINE ? null : cause == FailureCause.COUNTER ? builtGate.getInputCounters()[0] : builtGate;
+        install(Sequence.builder(0).step(seq1).step(on(3)), bpattern, cpattern, dpattern, epattern);
         assertThat(sequencerMemory.getStackDepth()).as("the child is active").isEqualTo(2);
     }
 
@@ -174,10 +168,9 @@ public class PhreakSequencerFailureTest extends AbstractPhreakSequencerSubsequen
     public void parentsDeadlineWhileItsChildIsActiveCallsTheHandlerOfTheParentsSequenceStepAndNotTheChilds() {
         RecordingHandler parentHandler = new RecordingHandler(false);
         RecordingHandler childHandler = new RecordingHandler(false);
-        seq1 = new Sequence(1, step(gate(0, 0, 0)).onFail(childHandler));
-        seq0 = new Sequence(0, Step.of(seq1).onFail(parentHandler), step(gate(0, 1, 0)));
-        seq0.setController(new TimeoutController(new DurationTimer(TIMER_MILLIS)));
-        install(bpattern, cpattern);
+        seq1 = Sequence.builder(1).step(step(gate(LogicGate.AND).input(filter(0))).onFail(childHandler)).build();
+        install(Sequence.builder(0).step(Step.of(seq1).onFail(parentHandler)).step(on(1)).completeWithin(new DurationTimer(TIMER_MILLIS)),
+                bpattern, cpattern);
         SequenceMemory root = memoryOf(seq0);
 
         advance(2 * TIMER_MILLIS);
@@ -195,11 +188,10 @@ public class PhreakSequencerFailureTest extends AbstractPhreakSequencerSubsequen
     public void handlerThatDoesNothingOnATimedStepIsCalledForTheStepTimeoutAndThenForTheSequencesDeadline() {
         RecordingHandler handler = new RecordingHandler(false);
         // two steps: AND(B) with a TimeoutTimer of 1 s, then AND(C); the sequence's deadline is 10 s
-        LogicGate timedGate = gate(0, 0, 0);
-        timedGate.setPropagationTimer(new TimeoutTimer(new DurationTimer(TIMER_MILLIS)));
-        seq0 = new Sequence(0, step(timedGate).onFail(handler), step(gate(1, 1, 1)));
-        seq0.setController(new TimeoutController(new DurationTimer(10 * TIMER_MILLIS)));
-        install(bpattern, cpattern);
+        StepFactory timedStep = step(gate(LogicGate.AND).input(filter(0)).timer(new TimeoutTimer(new DurationTimer(TIMER_MILLIS))));
+        install(Sequence.builder(0).step(timedStep.onFail(handler)).step(on(1)).completeWithin(new DurationTimer(10 * TIMER_MILLIS)),
+                bpattern, cpattern);
+        LogicGate timedGate = seq0.getGates()[0];
         SequenceMemory root = memoryOf(seq0);
         assertThat(scheduledJobs()).as("the step's timeout and the deadline").isEqualTo(2);
 
@@ -222,13 +214,13 @@ public class PhreakSequencerFailureTest extends AbstractPhreakSequencerSubsequen
     public void handlerIsToldWhichTimedGateFiredFirstTheVetoTreesGateThenTheMainRoot() {
         RecordingHandler handler = new RecordingHandler(false);
         // step 0 = vetoGate AND(D) → VetoSignalProcessor, timed 1 s, and mainRoot AND(B) → terminates, timed 2 s; step 1 = AND(C)
-        LogicGate vetoGate = new LogicGate(LogicGate.AND, 0, new int[]{1}, new int[]{1}, 0);
-        vetoGate.setOutput(VetoSignalProcessor.get());
-        vetoGate.setPropagationTimer(new TimeoutTimer(new DurationTimer(TIMER_MILLIS)));
-        LogicGate mainRoot = gate(1, 0, 0);
-        mainRoot.setPropagationTimer(new TimeoutTimer(new DurationTimer(2 * TIMER_MILLIS)));
-        seq0 = new Sequence(0, Step.of(new LogicCircuit(vetoGate, mainRoot)).onFail(handler), step(gate(2, 2, 2)));
-        install(bpattern, dpattern, cpattern);
+        LogicCircuit twoTimedTrees = LogicCircuit.builder()
+                .vetoGate(gate(LogicGate.AND).input(filter(1)).timer(new TimeoutTimer(new DurationTimer(TIMER_MILLIS))))
+                .root(gate(LogicGate.AND).input(filter(0)).timer(new TimeoutTimer(new DurationTimer(2 * TIMER_MILLIS))))
+                .build();
+        install(Sequence.builder(0).step(Step.of(twoTimedTrees).onFail(handler)).step(on(2)), bpattern, dpattern, cpattern);
+        LogicGate vetoGate = seq0.getGates()[0];
+        LogicGate mainRoot = seq0.getGates()[1];
         SequenceMemory root = memoryOf(seq0);
 
         advance(1_500);
@@ -245,11 +237,9 @@ public class PhreakSequencerFailureTest extends AbstractPhreakSequencerSubsequen
     public void delayFromMatchGateThatMatchedAndRevertedCallsNoHandlerWhenItsDelayPasses() {
         RecordingHandler handler = new RecordingHandler(false);
         // two steps: step 0 = XNOR(B, D), revertable, true at activation, with a DelayFromMatchTimer of 1 s; step 1 = AND(C)
-        LogicGate timedGate = new LogicGate(LogicGate.XNOR, 0, new int[]{0, 1}, new int[]{0, 1}, 0, true);
-        timedGate.setOutput(TerminatingSignalProcessor.get());
-        timedGate.setPropagationTimer(new DelayFromMatchTimer(new DurationTimer(TIMER_MILLIS)));
-        seq0 = new Sequence(0, step(timedGate).onFail(handler), step(gate(1, 2, 2)));
-        install(bpattern, dpattern, cpattern);
+        StepFactory timedStep = step(gate(LogicGate.XNOR).input(filter(0)).input(filter(1)).timer(new DelayFromMatchTimer(new DurationTimer(TIMER_MILLIS))));
+        install(Sequence.builder(0).step(timedStep.onFail(handler)).step(on(2)), bpattern, dpattern, cpattern);
+        LogicGate timedGate = seq0.getGates()[0];
         SequenceMemory root = memoryOf(seq0);
         assertThat(root.isLogicGateMatched(timedGate)).as("matched at activation").isTrue();
         assertThat(scheduledJobs()).as("the match's delay").isEqualTo(1);
@@ -272,11 +262,10 @@ public class PhreakSequencerFailureTest extends AbstractPhreakSequencerSubsequen
             SequenceMemory parent = memory.getSequencerMemory().getParentSequence(memory);
             parent.getSequence().fail(parent, cause, source, valueResolver);
         };
-        LogicGate timedGate = gate(0, 0, 0);
-        timedGate.setPropagationTimer(new TimeoutTimer(new DurationTimer(TIMER_MILLIS)));
-        seq1 = new Sequence(1, step(timedGate).onFail(handToParent));
-        seq0 = new Sequence(0, Step.of(seq1).onFail(parentHandler), step(gate(0, 1, 0)));
-        install(bpattern, cpattern);
+        StepFactory timedStep = step(gate(LogicGate.AND).input(filter(0)).timer(new TimeoutTimer(new DurationTimer(TIMER_MILLIS))));
+        seq1 = Sequence.builder(1).step(timedStep.onFail(handToParent)).build();
+        install(Sequence.builder(0).step(Step.of(seq1).onFail(parentHandler)).step(on(1)), bpattern, cpattern);
+        LogicGate timedGate = seq1.getGates()[0];
         SequenceMemory root = memoryOf(seq0);
         assertThat(sequencerMemory.getParentSequence(root)).isNull();
 
@@ -292,17 +281,10 @@ public class PhreakSequencerFailureTest extends AbstractPhreakSequencerSubsequen
     public void counterThatStopsMatchingUnderAHandlerThatDoesNothingLeavesItsBitInTheGateAndFailsOnlyOnce() {
         RecordingHandler handler = new RecordingHandler(false);
         // Plan 4.2's and(xor(A, B), C) in one step: A is filter 0 (BEvent) counted by exactly(2), B is filter 1 (CEvent),
-        // C is filter 2 (DEvent). xorGate is revertable and is input bit 2 of andGate.
-        LogicGate xorGate = new LogicGate(LogicGate.XOR, 0, new int[]{0, 1}, new int[]{0, 1}, 0, true);
-        ConditionalSignalCounter twoAs = new ConditionalSignalCounter(0, 1L, exactly(2));
-        twoAs.setOutput(xorGate);
-        xorGate.setInputCounters(new ConditionalSignalCounter[]{twoAs, null});
-        LogicGate andGate = new LogicGate(LogicGate.AND, 1, new int[]{2}, new int[]{2}, 1);
-        andGate.setInputGates(xorGate);
-        andGate.setOutput(TerminatingSignalProcessor.get());
-        xorGate.setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(andGate, 2)));
-        seq0 = new Sequence(0, Step.of(new LogicCircuit(xorGate, andGate)).onFail(handler));
-        install(bpattern, cpattern, dpattern);
+        // C is filter 2 (DEvent). The XOR is revertable and is input bit 2 of the AND.
+        GateSpec xor = gate(LogicGate.XOR).input(filter(0).counter(exactly(2))).input(filter(1));
+        install(Sequence.builder(0).step(step(gate(LogicGate.AND).input(filter(2)).input(xor)).onFail(handler)), bpattern, cpattern, dpattern);
+        ConditionalSignalCounter twoAs = seq0.getGates()[0].getInputCounters()[0];
         SequenceMemory root = memoryOf(seq0);
 
         session.insert(new CEvent(0, "c"));
@@ -331,15 +313,9 @@ public class PhreakSequencerFailureTest extends AbstractPhreakSequencerSubsequen
     public void outputCounterThatStopsMatchingCallsTheHandlerWithTheCounterAsSource() {
         RecordingHandler handler = new RecordingHandler(false);
         // one step: bGate AND(B) → output counter exactly(1) → bit 2 of parent AND(C, bGate); no C arrives
-        LogicGate bGate = gate(0, 0, 0);
-        ConditionalSignalCounter oneB = new ConditionalSignalCounter(0, 1L, exactly(1));
-        bGate.setOutput(oneB);
-        LogicGate parent = new LogicGate(LogicGate.AND, 1, new int[]{1}, new int[]{1}, 1);
-        parent.setInputGates(bGate);
-        parent.setOutput(TerminatingSignalProcessor.get());
-        oneB.setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(parent, 2)));
-        seq0 = new Sequence(0, Step.of(new LogicCircuit(bGate, parent)).onFail(handler));
-        install(bpattern, cpattern);
+        GateSpec bGate = gate(LogicGate.AND).input(filter(0)).outputCounter(exactly(1));
+        install(Sequence.builder(0).step(step(gate(LogicGate.AND).input(filter(1)).input(bGate)).onFail(handler)), bpattern, cpattern);
+        ConditionalSignalCounter oneB = (ConditionalSignalCounter) seq0.getGates()[0].getOutput();
         SequenceMemory root = memoryOf(seq0);
 
         session.insert(new BEvent(0, "b"));
@@ -356,10 +332,9 @@ public class PhreakSequencerFailureTest extends AbstractPhreakSequencerSubsequen
     public void delayThatElapsesUnderAHandlerThatDoesNothingLeavesNoJobAndALaterMatchAdvancesAtOnce() {
         RecordingHandler handler = new RecordingHandler(false);
         // two steps: AND(B) with a DelayFromActivatedTimer of 1 s, then AND(C)
-        LogicGate timedGate = gate(0, 0, 0);
-        timedGate.setPropagationTimer(new DelayFromActivatedTimer(new DurationTimer(TIMER_MILLIS)));
-        seq0 = new Sequence(0, step(timedGate).onFail(handler), step(gate(1, 1, 1)));
-        install(bpattern, cpattern);
+        StepFactory timedStep = step(gate(LogicGate.AND).input(filter(0)).timer(new DelayFromActivatedTimer(new DurationTimer(TIMER_MILLIS))));
+        install(Sequence.builder(0).step(timedStep.onFail(handler)).step(on(1)), bpattern, cpattern);
+        LogicGate timedGate = seq0.getGates()[0];
         SequenceMemory root = memoryOf(seq0);
 
         advance(2 * TIMER_MILLIS);
@@ -376,10 +351,13 @@ public class PhreakSequencerFailureTest extends AbstractPhreakSequencerSubsequen
     public void deadlineThatExpiresInOnEndCallsTheLastStepsHandlerAtStepsLengthAndTheRuleStillFires() {
         RecordingHandler handler = new RecordingHandler(false);
         // two steps, AND(B) then AND(C) with the handler; the deadline is 10 s and onEnd moves the clock 11 s
-        seq0 = new Sequence(0, null, m -> clock().advanceTime(11 * TIMER_MILLIS, TimeUnit.MILLISECONDS),
-                            step(gate(0, 0, 0)), step(gate(1, 1, 1)).onFail(handler));
-        seq0.setController(new TimeoutController(new DurationTimer(10 * TIMER_MILLIS)));
-        install(bpattern, cpattern);
+        LogicCircuit second = LogicCircuit.builder(1, 1, 0).root(gate(LogicGate.AND).input(filter(1))).build();
+        install(Sequence.builder(0)
+                        .step(on(0))
+                        .step(Step.of(second).onFail(handler))
+                        .onEnd(m -> clock().advanceTime(11 * TIMER_MILLIS, TimeUnit.MILLISECONDS))
+                        .completeWithin(new DurationTimer(10 * TIMER_MILLIS)),
+                bpattern, cpattern);
         SequenceMemory root = memoryOf(seq0);
 
         session.insert(new BEvent(0, "b"));
@@ -396,7 +374,7 @@ public class PhreakSequencerFailureTest extends AbstractPhreakSequencerSubsequen
 
     @Test
     public void onFailRejectsANullHandler() {
-        StepFactory factory = step(gate(0, 0, 0));
+        StepFactory factory = step(gate(LogicGate.AND).input(filter(0)));
 
         assertThatThrownBy(() -> factory.onFail(null)).isInstanceOf(IllegalArgumentException.class);
     }
@@ -404,7 +382,7 @@ public class PhreakSequencerFailureTest extends AbstractPhreakSequencerSubsequen
     @Test
     public void onFailReturnsANewFactoryWithTheHandlerAndLeavesTheFirstWithTheDefault() {
         RecordingHandler handler = new RecordingHandler(false);
-        StepFactory first = step(gate(0, 0, 0));
+        StepFactory first = step(gate(LogicGate.AND).input(filter(0)));
 
         StepFactory withHandler = first.onFail(handler);
 
@@ -414,9 +392,7 @@ public class PhreakSequencerFailureTest extends AbstractPhreakSequencerSubsequen
         assertThat(handler.calls).hasSize(1);
         assertThat(handler.calls.get(0).step).isSameAs(handled);
 
-        seq0 = new Sequence(0, first);
-        seq0.setController(new TimeoutController(new DurationTimer(TIMER_MILLIS)));
-        install(bpattern);
+        install(Sequence.builder(0).step(first).completeWithin(new DurationTimer(TIMER_MILLIS)), bpattern);
         SequenceMemory root = memoryOf(seq0);
         advance(2 * TIMER_MILLIS);
         assertThat(handler.calls).as("the first factory's step does not have it").hasSize(1);
@@ -465,18 +441,17 @@ public class PhreakSequencerFailureTest extends AbstractPhreakSequencerSubsequen
         }
     }
 
-    private static LogicGate gate(int index, int filter, int adapter) {
-        LogicGate gate = new LogicGate(LogicGate.AND, index, new int[]{filter}, new int[]{adapter}, 0);
-        gate.setOutput(TerminatingSignalProcessor.get());
-        return gate;
+    private static LogicCircuit.Builder on(int filterIndex) {
+        return LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(filterIndex)));
     }
 
-    private static StepFactory step(LogicGate gate) {
-        return Step.of(new LogicCircuit(gate));
+    // A first step built by the test, which can then be given its own failure handler.
+    private static StepFactory step(GateSpec root) {
+        return Step.of(LogicCircuit.builder().root(root).build());
     }
 
-    private void install(Pattern... filters) {
-        seq0.setFilters(filters);
+    private void install(Sequence.Builder sequence, Pattern... filters) {
+        seq0 = sequence.filters(filters).build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
         createSession();

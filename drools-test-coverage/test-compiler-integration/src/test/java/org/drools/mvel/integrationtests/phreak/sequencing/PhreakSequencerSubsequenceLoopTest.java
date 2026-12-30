@@ -18,19 +18,16 @@
  */
 package org.drools.mvel.integrationtests.phreak.sequencing;
 
-import org.drools.base.rule.Pattern;
 import org.drools.core.common.InternalFactHandle;
 import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
-import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
 import org.drools.base.reteoo.sequencing.Sequence;
-import org.drools.base.reteoo.sequencing.Sequence.LoopController;
-import org.drools.base.reteoo.sequencing.steps.Step;
-import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.filter;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.gate;
 
 public class PhreakSequencerSubsequenceLoopTest extends AbstractPhreakSequencerSubsequenceTest {
 
@@ -38,46 +35,18 @@ public class PhreakSequencerSubsequenceLoopTest extends AbstractPhreakSequencerS
     public void setup() {
         initKBaseWithEmptyRule();
 
-        LogicGate gate1 = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask),0,
-                                        new int[] {0}, // B
-                                        new int[] {0}, //
-                                        0);
-        gate1.setOutput(TerminatingSignalProcessor.get());
-        LogicCircuit circuit1 = new LogicCircuit(gate1);
-
-        LogicGate gate2 = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask),1,
-                                        new int[] {0}, // B
-                                        new int[] {1}, //
-                                        0);
-        gate2.setOutput(TerminatingSignalProcessor.get());
-        LogicCircuit circuit2 = new LogicCircuit(gate2);
-
-        LogicGate gate3 = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask),0,
-                                        new int[] {0}, // B
-                                        new int[] {0}, //
-                                        0);
-        gate3.setOutput(TerminatingSignalProcessor.get());
-        LogicCircuit circuit3 = new LogicCircuit(gate3);
-
-        LogicGate gate4 = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask),1,
-                                        new int[] {0}, // B
-                                        new int[] {1}, //
-                                        0);
-        gate4.setOutput(TerminatingSignalProcessor.get());
-        LogicCircuit circuit4 = new LogicCircuit(gate4);
-
-        seq1 = new Sequence(1, Step.of(circuit1), Step.of(circuit2));
-        seq2 = new Sequence(2, Step.of(circuit3), Step.of(circuit4));
-
-        seq0 = new Sequence(0, Step.of(seq1), Step.of(seq2));
-        seq0.setFilters(new Pattern[]{bpattern});
+        seq1 = Sequence.builder(1).step(andOverB()).step(andOverB()).loop(m -> m.getCount() < 2).build();
+        seq2 = Sequence.builder(2).step(andOverB()).step(andOverB()).loop(m -> m.getCount() < 2).build();
+        seq0 = Sequence.builder(0).step(seq1).step(seq2).filters(bpattern).build();
         rule.addSequence(seq0);
+    }
+
+    private static LogicCircuit.Builder andOverB() {
+        return LogicCircuit.builder().root(gate(Gates::and).input(filter(0)));
     }
 
     @Test
     public void testSubSequence() {
-        seq1.setController(new LoopController(m -> m.getCount() < 2));
-        seq2.setController(new LoopController(m -> m.getCount() < 2));
         kbase.addPackage(pkg);
 
         createSession();

@@ -18,22 +18,20 @@
  */
 package org.drools.mvel.integrationtests.phreak.sequencing;
 
-import org.drools.base.rule.Pattern;
 import org.drools.base.reteoo.DynamicFilter;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 import org.drools.base.reteoo.SignalAdapter;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
-import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
 import org.drools.base.reteoo.sequencing.Sequence;
-import org.drools.base.reteoo.sequencing.steps.Step;
-import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
 import org.drools.mvel.integrationtests.phreak.A;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.filter;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.gate;
 
 public class PhreakSequencerActivateDeactivateStepTest extends AbstractPhreakSequencerSubsequenceTest {
 
@@ -43,24 +41,11 @@ public class PhreakSequencerActivateDeactivateStepTest extends AbstractPhreakSeq
     public void setup() {
         initKBaseWithEmptyRule();
 
-        LogicGate gate1 = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask),0,
-                                        new int[] {0, 1}, // B and C
-                                        new int[] {0, 1}, // Each SignalAdapter must be in a unique index  for the Sequence
-                                        0);
-        gate1.setOutput(TerminatingSignalProcessor.get());
-
-        LogicCircuit circuit1 = new LogicCircuit(gate1);
-
-        LogicGate gate2 = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask),1,
-                                        new int[] {1, 2}, // C and D, C Filter is re-used
-                                        new int[] {2, 3}, // Each SignalAdapter must be in a unique index  for the Sequence
-                                        0);
-        gate2.setOutput(TerminatingSignalProcessor.get());
-
-        LogicCircuit circuit2 = new LogicCircuit(gate2);
-
-        seq0 = new Sequence(0, Step.of(circuit1), Step.of(circuit2));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern});
+        seq0 = Sequence.builder(0)
+                       .step(LogicCircuit.builder().root(gate(Gates::and).input(filter(0)).input(filter(1))))   // B and C
+                       .step(LogicCircuit.builder().root(gate(Gates::and).input(filter(1)).input(filter(2))))   // C and D, C Filter is re-used
+                       .filters(bpattern, cpattern, dpattern)
+                       .build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
 

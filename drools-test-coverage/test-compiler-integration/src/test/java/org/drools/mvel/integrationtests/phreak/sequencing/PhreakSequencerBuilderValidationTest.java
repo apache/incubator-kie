@@ -31,7 +31,6 @@ import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate.DelayFromAct
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate.DelayFromMatchTimer;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate.PropagationTimer;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate.TimeoutTimer;
-import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
 import org.drools.base.reteoo.sequencing.signalprocessors.VetoSignalProcessor;
 import org.drools.core.time.impl.DurationTimer;
 import org.junit.jupiter.api.Test;
@@ -196,7 +195,6 @@ public class PhreakSequencerBuilderValidationTest extends AbstractPhreakSequence
     @Test
     public void timedRootWhoseBuilderOutputIsACounterIsRejected() {
         ConditionalSignalCounter counted = new ConditionalSignalCounter(0, 1L, atLeast(2));
-        counted.setOutput(TerminatingSignalProcessor.get());
         assertRejected(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0)).timer(timer("timeout"))).output(counted),
                        "LogicCircuit: gate[0] has both a timer and an output counter");
     }

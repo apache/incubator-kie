@@ -18,19 +18,16 @@
  */
 package org.drools.mvel.integrationtests.phreak.sequencing;
 
-import org.drools.base.rule.Pattern;
 import org.drools.base.reteoo.sequencing.Sequence;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
-import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
-import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
-import org.drools.base.reteoo.sequencing.signalprocessors.VetoSignalProcessor;
-import org.drools.base.reteoo.sequencing.steps.Step;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.filter;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.gate;
 
 /**
  * Runtime-layer tests for the continuous absence guard.
@@ -49,23 +46,12 @@ public class PhreakSequencerNotStepTest extends AbstractPhreakSequencerSubsequen
         initKBaseWithEmptyRule();
 
         // Absence leaf gate (filter 0 = bpattern): fires → VetoSignalProcessor
-        LogicGate absenceLeaf = new LogicGate(Gates::and, 0,
-                                              new int[]{0},  // filter index 0 (bpattern)
-                                              new int[]{0},  // signal adapter index 0
-                                              0);
-        absenceLeaf.setOutput(VetoSignalProcessor.get());
-
         // Positive leaf gate (filter 1 = cpattern): fires → TerminatingSignalProcessor
-        LogicGate positiveLeaf = new LogicGate(Gates::and, 1,
-                                               new int[]{1},  // filter index 1 (cpattern)
-                                               new int[]{1},  // signal adapter index 1
-                                               0);
-        positiveLeaf.setOutput(TerminatingSignalProcessor.get());
+        LogicCircuit.Builder circuit = LogicCircuit.builder()
+                                                   .vetoGate(gate(Gates::and).input(filter(0)))
+                                                   .root(gate(Gates::and).input(filter(1)));
 
-        LogicCircuit circuit = new LogicCircuit(absenceLeaf, positiveLeaf);
-
-        seq0 = new Sequence(0, Step.of(circuit));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern});
+        seq0 = Sequence.builder(0).step(circuit).filters(bpattern, cpattern).build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
     }
@@ -120,31 +106,15 @@ public class PhreakSequencerNotStepTest extends AbstractPhreakSequencerSubsequen
         initKBaseWithEmptyRule();
 
         // Step 0: gate on B (filter 0) → TerminatingSignalProcessor (advances sequence)
-        LogicGate step0Gate = new LogicGate(Gates::and, 0,
-                                            new int[]{0},  // filter index 0 = bpattern
-                                            new int[]{0},  // signal adapter index 0
-                                            0);
-        step0Gate.setOutput(TerminatingSignalProcessor.get());
-        LogicCircuit circuit0 = new LogicCircuit(step0Gate);
+        LogicCircuit.Builder circuit0 = LogicCircuit.builder().root(gate(Gates::and).input(filter(0)));
 
         // Step 1, absence leaf: gate on C (filter 1) → VetoSignalProcessor
-        LogicGate absenceLeaf = new LogicGate(Gates::and, 1,
-                                              new int[]{1},  // filter index 1 = cpattern
-                                              new int[]{1},  // signal adapter index 1
-                                              0);
-        absenceLeaf.setOutput(VetoSignalProcessor.get());
-
         // Step 1, positive leaf: gate on D (filter 2) → TerminatingSignalProcessor
-        LogicGate positiveLeaf = new LogicGate(Gates::and, 2,
-                                               new int[]{2},  // filter index 2 = dpattern
-                                               new int[]{2},  // signal adapter index 2
-                                               0);
-        positiveLeaf.setOutput(TerminatingSignalProcessor.get());
+        LogicCircuit.Builder circuit1 = LogicCircuit.builder()
+                                                    .vetoGate(gate(Gates::and).input(filter(1)))
+                                                    .root(gate(Gates::and).input(filter(2)));
 
-        LogicCircuit circuit1 = new LogicCircuit(absenceLeaf, positiveLeaf);
-
-        seq0 = new Sequence(0, Step.of(circuit0), Step.of(circuit1));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern});
+        seq0 = Sequence.builder(0).step(circuit0).step(circuit1).filters(bpattern, cpattern, dpattern).build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
 

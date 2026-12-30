@@ -20,7 +20,6 @@ package org.drools.mvel.integrationtests.phreak.sequencing;
 
 import java.io.ObjectInput;
 import java.io.ObjectOutput;
-import java.util.function.LongPredicate;
 
 import org.drools.base.base.ClassObjectType;
 import org.drools.base.base.ValueResolver;
@@ -29,12 +28,10 @@ import org.drools.base.reteoo.sequencing.Sequence;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 import org.drools.base.reteoo.sequencing.signalprocessors.ConditionalSignalCounter;
 import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
+import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.GateSpec;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
-import org.drools.base.reteoo.sequencing.signalprocessors.LogicGateOutputSignalProcessor;
-import org.drools.base.reteoo.sequencing.signalprocessors.SignalIndex;
 import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
-import org.drools.base.reteoo.sequencing.steps.Step;
 import org.drools.base.rule.ContextEntry;
 import org.drools.base.rule.Declaration;
 import org.drools.base.rule.MutableTypeConstraint;
@@ -50,6 +47,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.drools.base.reteoo.sequencing.signalprocessors.ConditionalSignalCounter.ANY;
 import static org.drools.base.reteoo.sequencing.signalprocessors.ConditionalSignalCounter.atLeast;
 import static org.drools.base.reteoo.sequencing.signalprocessors.ConditionalSignalCounter.exactly;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.filter;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.gate;
 
 public class PhreakSequencerSignalProcessorCounterTest extends AbstractPhreakSequencerSubsequenceTest {
 
@@ -62,21 +61,10 @@ public class PhreakSequencerSignalProcessorCounterTest extends AbstractPhreakSeq
 
     @Test
     public void testEventCountEqual() {
-        LogicGate gate1 = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask),0,
-                                        new int[] {0}, // B
-                                        new int[] {0},
-                                        0);
-
-        gate1.setOutput(TerminatingSignalProcessor.get());
-
-        ConditionalSignalCounter counter = new ConditionalSignalCounter(0, 1L << 0, c -> c == 3);
-        counter.setOutput(gate1);
-        gate1.setInputCounters(new ConditionalSignalCounter[] {counter});
-
-        LogicCircuit circuit1 = new LogicCircuit(gate1);
-
-        Sequence seq = new Sequence(0, Step.of(circuit1));
-        seq.setFilters(new Pattern[]{bpattern, cpattern});
+        Sequence seq = Sequence.builder(0)
+                               .step(LogicCircuit.builder().root(gate(Gates::and).input(filter(0).counter(c -> c == 3))))
+                               .filters(bpattern, cpattern)
+                               .build();
         rule.addSequence(seq);
         kbase.addPackage(pkg);
 
@@ -101,21 +89,10 @@ public class PhreakSequencerSignalProcessorCounterTest extends AbstractPhreakSeq
 
     @Test
     public void testEventCountLessThan() {
-        LogicGate gate1 = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask),0,
-                                        new int[] {0, 1}, // B, C
-                                        new int[] {0, 1},
-                                        0);
-
-        gate1.setOutput(TerminatingSignalProcessor.get());
-
-        ConditionalSignalCounter counter = new ConditionalSignalCounter(0, 1L << 0, c -> c < 3);
-        counter.setOutput(gate1);
-        gate1.setInputCounters(new ConditionalSignalCounter[] {counter, null});
-
-        LogicCircuit circuit1 = new LogicCircuit(gate1);
-
-        Sequence seq = new Sequence(0, Step.of(circuit1));
-        seq.setFilters(new Pattern[]{bpattern, cpattern});
+        Sequence seq = Sequence.builder(0)
+                               .step(LogicCircuit.builder().root(gate(Gates::and).input(filter(0).counter(c -> c < 3)).input(filter(1))))
+                               .filters(bpattern, cpattern)
+                               .build();
         rule.addSequence(seq);
         kbase.addPackage(pkg);
 
@@ -156,21 +133,10 @@ public class PhreakSequencerSignalProcessorCounterTest extends AbstractPhreakSeq
 
     @Test
     public void testEventCountBetween() {
-        LogicGate gate1 = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask),0,
-                                        new int[] {0, 1}, // B, C
-                                        new int[] {0, 1},
-                                        0);
-
-        gate1.setOutput(TerminatingSignalProcessor.get());
-
-        ConditionalSignalCounter counter = new ConditionalSignalCounter(0, 1L << 0, c -> c > 1 && c < 3);
-        counter.setOutput(gate1);
-        gate1.setInputCounters(new ConditionalSignalCounter[] {counter, null});
-
-        LogicCircuit circuit1 = new LogicCircuit(gate1);
-
-        Sequence seq = new Sequence(0, Step.of(circuit1));
-        seq.setFilters(new Pattern[]{bpattern, cpattern});
+        Sequence seq = Sequence.builder(0)
+                               .step(LogicCircuit.builder().root(gate(Gates::and).input(filter(0).counter(c -> c > 1 && c < 3)).input(filter(1))))
+                               .filters(bpattern, cpattern)
+                               .build();
         rule.addSequence(seq);
         kbase.addPackage(pkg);
 
@@ -211,19 +177,11 @@ public class PhreakSequencerSignalProcessorCounterTest extends AbstractPhreakSeq
 
     @Test
     public void testSingleOutputCounter() {
-        LogicGate gate1 = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask),0,
-                                        new int[] {0, 1}, // B, C
-                                        new int[] {0, 1},
-                                        0);
-
-        ConditionalSignalCounter counter = new ConditionalSignalCounter(0, 1L << 0, c -> c == 3);
-        counter.setOutput(TerminatingSignalProcessor.get());
-        gate1.setOutput(counter);
-
-        LogicCircuit circuit1 = new LogicCircuit(gate1);
-
-        Sequence seq = new Sequence(0, Step.of(circuit1));
-        seq.setFilters(new Pattern[]{bpattern, cpattern});
+        Sequence seq = Sequence.builder(0)
+                               .step(LogicCircuit.builder().root(gate(Gates::and).input(filter(0)).input(filter(1)).outputCounter(c -> c == 3)))
+                               .filters(bpattern, cpattern)
+                               .build();
+        ConditionalSignalCounter counter = (ConditionalSignalCounter) seq.getGates()[0].getOutput();
         rule.addSequence(seq);
         kbase.addPackage(pkg);
 
@@ -257,29 +215,13 @@ public class PhreakSequencerSignalProcessorCounterTest extends AbstractPhreakSeq
 
     @Test
     public void testCompositeInputAndOutputCounters() {
-        LogicGate gate1 = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask),0,
-                                        new int[] {0, 1}, // B and C
-                                        new int[] {0, 1}, // Each SignalAdapter must be in a unique index  for the Sequence
-                                        0);
-
-        LogicGate gate2 = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask),1,
-                                        new int[] {2}, // D
-                                        new int[] {2}, // D
-                                        1);
-
-        ConditionalSignalCounter counter1 = new ConditionalSignalCounter(0, 1L << 0, c -> c == 2);
-        counter1.setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(gate2, 2)));
-        gate1.setOutput(counter1);
-        gate2.setInputGates(gate1);
-
-        ConditionalSignalCounter counter2 = new ConditionalSignalCounter(1, 1L << 1, c -> c == 2);
-        counter2.setOutput(TerminatingSignalProcessor.get());
-        gate2.setOutput(counter2);
-
-        LogicCircuit circuit1 = new LogicCircuit(gate1, gate2);
-
-        Sequence seq = new Sequence(0, Step.of(circuit1));
-        seq.setFilters(new Pattern[]{bpattern, cpattern, dpattern});
+        GateSpec bAndC = gate(Gates::and).input(filter(0)).input(filter(1)).outputCounter(c -> c == 2);
+        Sequence seq = Sequence.builder(0)
+                               .step(LogicCircuit.builder().root(gate(Gates::and).input(filter(2)).input(bAndC).outputCounter(c -> c == 2)))
+                               .filters(bpattern, cpattern, dpattern)
+                               .build();
+        ConditionalSignalCounter counter1 = (ConditionalSignalCounter) seq.getGates()[0].getOutput();
+        ConditionalSignalCounter counter2 = (ConditionalSignalCounter) seq.getGates()[1].getOutput();
         rule.addSequence(seq);
         kbase.addPackage(pkg);
 
@@ -324,11 +266,9 @@ public class PhreakSequencerSignalProcessorCounterTest extends AbstractPhreakSeq
     @Test
     public void exactlyTwoOnAnInputHandsTheGateItsBitOnTheSecondEventAndFailsTheSequenceOnTheThird() {
         // 1-step sequence: AND gate over filter 0 (B, counted by exactly(2)) and filter 1 (C), which never arrives
-        LogicGate bAndCGate = new LogicGate(LogicGate.AND, 0, new int[]{0, 1}, new int[]{0, 1}, 0);
-        ConditionalSignalCounter twoBs = inputCounter(bAndCGate, 0, 1L, exactly(2));
-        bAndCGate.setInputCounters(new ConditionalSignalCounter[]{twoBs, null});
-        bAndCGate.setOutput(TerminatingSignalProcessor.get());
-        install(new Sequence(0, Step.of(new LogicCircuit(bAndCGate))), bpattern, cpattern);
+        install(Sequence.builder(0).step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0).counter(exactly(2))).input(filter(1)))),
+                bpattern, cpattern);
+        ConditionalSignalCounter twoBs = seq0.getGates()[0].getInputCounters()[0];
         createSession();
         SequenceMemory memory = sequencerMemory.getSequenceMemory(seq0);
 
@@ -353,11 +293,8 @@ public class PhreakSequencerSignalProcessorCounterTest extends AbstractPhreakSeq
     @Test
     public void gateWithACounterOnInputZeroOnlyReceivesInputOneOnItsFirstEvent() {
         // 1-step sequence: AND gate over filter 0 (B, counted by atLeast(2)) and filter 1 (C, not counted)
-        LogicGate bAndCGate = new LogicGate(LogicGate.AND, 0, new int[]{0, 1}, new int[]{0, 1}, 0);
-        ConditionalSignalCounter twoBs = inputCounter(bAndCGate, 0, 1L, atLeast(2));
-        bAndCGate.setInputCounters(new ConditionalSignalCounter[]{twoBs, null});
-        bAndCGate.setOutput(TerminatingSignalProcessor.get());
-        install(new Sequence(0, Step.of(new LogicCircuit(bAndCGate))), bpattern, cpattern);
+        install(Sequence.builder(0).step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0).counter(atLeast(2))).input(filter(1)))),
+                bpattern, cpattern);
         createSession();
         SequenceMemory memory = sequencerMemory.getSequenceMemory(seq0);
 
@@ -377,12 +314,10 @@ public class PhreakSequencerSignalProcessorCounterTest extends AbstractPhreakSeq
     @Test
     public void restartAfterOneOfTwoCountedEventsStartsTheCountFromZero() {
         // 1-step sequence: AND gate over filter 0 (B, counted by atLeast(2)) and filter 1 (C, counted by ANY)
-        LogicGate bAndCGate = new LogicGate(LogicGate.AND, 0, new int[]{0, 1}, new int[]{0, 1}, 0);
-        ConditionalSignalCounter twoBs = inputCounter(bAndCGate, 0, 1L, atLeast(2));
-        ConditionalSignalCounter anyC = inputCounter(bAndCGate, 1, 1L << 1, ANY);
-        bAndCGate.setInputCounters(new ConditionalSignalCounter[]{twoBs, anyC});
-        bAndCGate.setOutput(TerminatingSignalProcessor.get());
-        install(new Sequence(0, Step.of(new LogicCircuit(bAndCGate))), bpattern, cpattern);
+        install(Sequence.builder(0).step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0).counter(atLeast(2))).input(filter(1).counter(ANY)))),
+                bpattern, cpattern);
+        ConditionalSignalCounter twoBs = seq0.getGates()[0].getInputCounters()[0];
+        ConditionalSignalCounter anyC = seq0.getGates()[0].getInputCounters()[1];
         createSession();
         SequenceMemory memory = sequencerMemory.getSequenceMemory(seq0);
 
@@ -410,11 +345,8 @@ public class PhreakSequencerSignalProcessorCounterTest extends AbstractPhreakSeq
         // 1-step sequence: AND gate over filter 0 (B with the anchor's key, counted by atLeast(2)) and filter 1 (C)
         Pattern bOfAnchorPattern = new Pattern(0, new ClassObjectType(BEvent.class), "b");
         bOfAnchorPattern.addConstraint(new KeyOfAnchorConstraint());
-        LogicGate bAndCGate = new LogicGate(LogicGate.AND, 0, new int[]{0, 1}, new int[]{0, 1}, 0);
-        ConditionalSignalCounter twoBs = inputCounter(bAndCGate, 0, 1L, atLeast(2));
-        bAndCGate.setInputCounters(new ConditionalSignalCounter[]{twoBs, null});
-        bAndCGate.setOutput(TerminatingSignalProcessor.get());
-        install(new Sequence(0, Step.of(new LogicCircuit(bAndCGate))), bOfAnchorPattern, cpattern);
+        install(Sequence.builder(0).step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0).counter(atLeast(2))).input(filter(1)))),
+                bOfAnchorPattern, cpattern);
         createSession();
         SequenceMemory memory = sequencerMemory.getSequenceMemory(seq0);
         assertThat(((A) fhA0.getObject()).getObject()).isEqualTo(0);
@@ -438,16 +370,12 @@ public class PhreakSequencerSignalProcessorCounterTest extends AbstractPhreakSeq
     @Test
     public void inputCounterOfALeafGateCountsFromZeroAgainAfterTheLeafPropagatesToItsParent() {
         // 1-step sequence: and(bLeaf, cLeaf); bLeaf over filter 0 (B, counted by exactly(2)), cLeaf over filter 1 (C)
-        LogicGate bLeaf = new LogicGate(LogicGate.AND, 0, new int[]{0}, new int[]{0}, 0);
-        LogicGate cLeaf = new LogicGate(LogicGate.AND, 1, new int[]{1}, new int[]{1}, 0);
-        LogicGate andGate = new LogicGate(LogicGate.AND, 2, new int[0], new int[0], 2);
-        ConditionalSignalCounter twoBs = inputCounter(bLeaf, 0, 1L, exactly(2));
-        bLeaf.setInputCounters(new ConditionalSignalCounter[]{twoBs});
-        andGate.setInputGates(bLeaf, cLeaf);
-        bLeaf.setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(andGate, 1)));
-        cLeaf.setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(andGate, 2)));
-        andGate.setOutput(TerminatingSignalProcessor.get());
-        install(new Sequence(0, Step.of(new LogicCircuit(bLeaf, cLeaf, andGate))), bpattern, cpattern);
+        install(Sequence.builder(0).step(LogicCircuit.builder().root(gate(LogicGate.AND)
+                                         .input(gate(LogicGate.AND).input(filter(0).counter(exactly(2))))
+                                         .input(gate(LogicGate.AND).input(filter(1))))),
+                bpattern, cpattern);
+        LogicGate andGate = seq0.getGates()[2];
+        ConditionalSignalCounter twoBs = seq0.getGates()[0].getInputCounters()[0];
         createSession();
         SequenceMemory memory = sequencerMemory.getSequenceMemory(seq0);
 
@@ -470,13 +398,10 @@ public class PhreakSequencerSignalProcessorCounterTest extends AbstractPhreakSeq
     public void countersOfTwoStepsShareMatchedBitOneAndEachStepCountsFromZero() {
         // 2-step sequence on filter 0 (B): each step one gate whose input is counted by atLeast(2); both counters have
         // bit 1, their position in their step, and their own slot in the sequence's counter memory
-        LogicGate stepZeroGate = new LogicGate(LogicGate.AND, 0, new int[]{0}, new int[]{0}, 0);
-        stepZeroGate.setInputCounters(new ConditionalSignalCounter[]{inputCounter(stepZeroGate, 0, 1L, atLeast(2))});
-        stepZeroGate.setOutput(TerminatingSignalProcessor.get());
-        LogicGate stepOneGate = new LogicGate(LogicGate.AND, 1, new int[]{0}, new int[]{1}, 0);
-        stepOneGate.setInputCounters(new ConditionalSignalCounter[]{inputCounter(stepOneGate, 1, 1L, atLeast(2))});
-        stepOneGate.setOutput(TerminatingSignalProcessor.get());
-        install(new Sequence(0, Step.of(new LogicCircuit(stepZeroGate)), Step.of(new LogicCircuit(stepOneGate))), bpattern);
+        install(Sequence.builder(0)
+                        .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0).counter(atLeast(2)))))
+                        .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0).counter(atLeast(2))))),
+                bpattern);
         createSession();
         SequenceMemory memory = sequencerMemory.getSequenceMemory(seq0);
         assertThat(memory.getCounterMemories()).hasSize(2);
@@ -499,48 +424,45 @@ public class PhreakSequencerSignalProcessorCounterTest extends AbstractPhreakSeq
     @Test
     public void circuitWithSixtyFiveCountersIsRejected() {
         // one gate with 64 counted filter inputs and a counter on its output
-        LogicGate gate = gateWithCountedInputs(64);
-        gate.setOutput(new ConditionalSignalCounter(64, 1L << 63, ANY));
+        LogicCircuit.Builder circuit = LogicCircuit.builder().root(gateWithCountedInputs(64).outputCounter(ANY));
 
-        assertThatThrownBy(() -> new LogicCircuit(gate))
+        assertThatThrownBy(circuit::build)
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("LogicCircuit: supports at most 64 counters; got 65");
-        assertThat(gate.getMatchedBit()).as("rejected before any bit is assigned").isZero();
     }
 
     @Test
     public void circuitWithSixtyFourCountersInBothPositionsIsAccepted() {
-        LogicGate gate = gateWithCountedInputs(63);
-        gate.setOutput(new ConditionalSignalCounter(63, 1L << 63, ANY));
+        LogicCircuit circuit = LogicCircuit.builder().root(gateWithCountedInputs(63).outputCounter(ANY)).build();
 
-        new LogicCircuit(gate);
-
-        assertThat(gate.getMatchedBit()).isEqualTo(1L);
+        assertThat(circuit.getGates()[0].getMatchedBit()).isEqualTo(1L);
     }
 
     @Test
-    public void inputCounterArrayThatIsNotOnePerFilterInputIsRejected() {
-        LogicGate bAndCGate = new LogicGate(LogicGate.AND, 0, new int[]{0, 1}, new int[]{0, 1}, 0);
-        ConditionalSignalCounter counter = inputCounter(bAndCGate, 0, 1L, ANY);
+    public void inputCounterOnAnInputThatIsNotAFilterInputIsRejected() {
+        LogicGate.Builder bAndCGate = LogicGate.builder(0)
+                                               .function(LogicGate.AND)
+                                               .filterBinding(0, 0)
+                                               .filterBinding(1, 1)
+                                               .counter(2, 0, 1L, ANY)
+                                               .output(TerminatingSignalProcessor.get());
 
-        assertThatThrownBy(() -> bAndCGate.setInputCounters(new ConditionalSignalCounter[]{counter}))
+        assertThatThrownBy(bAndCGate::build)
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("LogicGate 0 has 2 filter inputs; got 1 input counters");
-        assertThat(bAndCGate.getInputCounters()).isEmpty();
+                .hasMessage("LogicGate[0]: counter on input 2, which is not a filter binding (0 to 1)");
     }
 
     @Test
     public void countedInputOfARevertingXorKeepsItsCountThroughTheReversionAndFailsTheSequenceOnTheThirdEvent() {
         // 1-step sequence, and(xor(B, C), D): a revertable XOR gate over filter 0 (B, counted by exactly(2)) and
         // filter 1 (C), feeding bit 2 of an AND gate whose bit 1 is filter 2 (D), which never arrives
-        LogicGate xorGate = new LogicGate(LogicGate.XOR, 0, new int[]{0, 1}, new int[]{0, 1}, 0, true);
-        LogicGate andGate = new LogicGate(LogicGate.AND, 1, new int[]{2}, new int[]{2}, 1);
-        ConditionalSignalCounter twoBs = inputCounter(xorGate, 0, 1L, exactly(2));
-        xorGate.setInputCounters(new ConditionalSignalCounter[]{twoBs, null});
-        xorGate.setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(andGate, 2)));
-        andGate.setInputGates(xorGate);
-        andGate.setOutput(TerminatingSignalProcessor.get());
-        install(new Sequence(0, Step.of(new LogicCircuit(xorGate, andGate))), bpattern, cpattern, dpattern);
+        install(Sequence.builder(0).step(LogicCircuit.builder().root(gate(LogicGate.AND)
+                                         .input(filter(2))
+                                         .input(gate(LogicGate.XOR).input(filter(0).counter(exactly(2))).input(filter(1))))),
+                bpattern, cpattern, dpattern);
+        LogicGate xorGate = seq0.getGates()[0];
+        LogicGate andGate = seq0.getGates()[1];
+        ConditionalSignalCounter twoBs = xorGate.getInputCounters()[0];
         createSession();
         SequenceMemory memory = sequencerMemory.getSequenceMemory(seq0);
 
@@ -568,30 +490,16 @@ public class PhreakSequencerSignalProcessorCounterTest extends AbstractPhreakSeq
         assertThat(nodeMemory.getActiveFilterMask()).as("no adapter registered").containsOnly(0L);
     }
 
-    private static ConditionalSignalCounter inputCounter(LogicGate gate, int counterIndex, long matchedBit,
-                                                         LongPredicate constraint) {
-        ConditionalSignalCounter counter = new ConditionalSignalCounter(counterIndex, matchedBit, constraint);
-        counter.setOutput(gate);
-        return counter;
-    }
-
-    private static LogicGate gateWithCountedInputs(int inputs) {
-        int[] filterIndexes = new int[inputs];
-        ConditionalSignalCounter[] counters = new ConditionalSignalCounter[inputs];
+    private static GateSpec gateWithCountedInputs(int inputs) {
+        GateSpec gate = gate(LogicGate.AND);
         for (int i = 0; i < inputs; i++) {
-            filterIndexes[i] = i;
+            gate.input(filter(i).counter(ANY));
         }
-        LogicGate gate = new LogicGate(LogicGate.AND, 0, filterIndexes, filterIndexes.clone(), 0);
-        for (int i = 0; i < inputs; i++) {
-            counters[i] = inputCounter(gate, i, 1L << i, ANY);
-        }
-        gate.setInputCounters(counters);
         return gate;
     }
 
-    private void install(Sequence sequence, Pattern... filters) {
-        seq0 = sequence;
-        seq0.setFilters(filters);
+    private void install(Sequence.Builder sequence, Pattern... filters) {
+        seq0 = sequence.filters(filters).build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
     }

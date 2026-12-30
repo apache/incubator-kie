@@ -25,19 +25,13 @@ import java.util.function.Consumer;
 import org.drools.base.base.ClassObjectType;
 import org.drools.base.reteoo.sequencing.Sequence;
 import org.drools.base.reteoo.sequencing.Sequence.FailureCause;
-import org.drools.base.reteoo.sequencing.Sequence.LoopController;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 import org.drools.base.reteoo.sequencing.Sequencer;
 import org.drools.base.reteoo.sequencing.SequencerMemory;
 import org.drools.base.reteoo.sequencing.signalprocessors.ConditionalSignalCounter;
+import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.GateSpec;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
-import org.drools.base.reteoo.sequencing.signalprocessors.LogicGateOutputSignalProcessor;
-import org.drools.base.reteoo.sequencing.signalprocessors.SignalIndex;
-import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
-import org.drools.base.reteoo.sequencing.signalprocessors.VetoSignalProcessor;
-import org.drools.base.reteoo.sequencing.steps.Step;
-import org.drools.base.reteoo.sequencing.steps.Step.StepFactory;
 import org.drools.base.rule.Pattern;
 import org.drools.core.common.InternalFactHandle;
 import org.drools.mvel.integrationtests.phreak.A;
@@ -49,6 +43,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.filter;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.gate;
 
 public class PhreakSequencerEventHistoryTest extends AbstractPhreakSequencerSubsequenceTest {
 
@@ -67,8 +63,7 @@ public class PhreakSequencerEventHistoryTest extends AbstractPhreakSequencerSubs
     @Test
     public void nonRecordingSequenceNeverAllocatesAHistory() {
         // 2-step sequence, not recording: B on filter 0, then C on filter 1.
-        seq0 = new Sequence(0, step(gate(0, 0)), step(gate(1, 1)));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern});
+        seq0 = Sequence.builder(0).step(on(0)).step(on(1)).filters(bpattern, cpattern).build();
         install();
         SequenceMemory root = memoryOf(seq0);
 
@@ -85,13 +80,13 @@ public class PhreakSequencerEventHistoryTest extends AbstractPhreakSequencerSubs
     @Test
     public void recordingSequenceWithAnAtLeastThreeCounterHoldsTheThreeMatchesInArrivalOrderAndTheSlotHoldsTheLast() {
         // 1-step recording sequence: one gate over filter 0 (B) behind an atLeast(3) input counter.
-        LogicGate bGate = gate(0, 0);
-        ConditionalSignalCounter atLeastThree = new ConditionalSignalCounter(0, 1L, ConditionalSignalCounter.atLeast(3));
-        atLeastThree.setOutput(bGate);
-        bGate.setInputCounters(new ConditionalSignalCounter[]{atLeastThree});
         List<String> slotAtOnEnd = new ArrayList<>();
-        seq0 = new Sequence(0, null, copyHistory.andThen(m -> slotAtOnEnd.add(slotLabel(0))), true, -1, step(bGate));
-        seq0.setFilters(new Pattern[]{bpattern});
+        seq0 = Sequence.builder(0)
+                       .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0).counter(ConditionalSignalCounter.atLeast(3)))))
+                       .onEnd(copyHistory.andThen(m -> slotAtOnEnd.add(slotLabel(0))))
+                       .recordsEvents()
+                       .filters(bpattern)
+                       .build();
         install();
 
         session.insert(new BEvent(1, "b"));
@@ -109,10 +104,12 @@ public class PhreakSequencerEventHistoryTest extends AbstractPhreakSequencerSubs
         // 1-step recording sequence: one AND gate over filter 0 and filter 1, both accepting a BEvent with text "b".
         Pattern bAgainPattern = new Pattern(0, new ClassObjectType(BEvent.class), "b2");
         bAgainPattern.addConstraint(new AlphaConstraint((Predicate1<BEvent>) b -> b.getText().equals("b")));
-        LogicGate bAndBGate = new LogicGate(LogicGate.AND, 0, new int[]{0, 1}, new int[]{0, 1}, 0);
-        bAndBGate.setOutput(TerminatingSignalProcessor.get());
-        seq0 = new Sequence(0, null, copyHistory, true, -1, step(bAndBGate));
-        seq0.setFilters(new Pattern[]{bpattern, bAgainPattern});
+        seq0 = Sequence.builder(0)
+                       .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0)).input(filter(1))))
+                       .onEnd(copyHistory)
+                       .recordsEvents()
+                       .filters(bpattern, bAgainPattern)
+                       .build();
         install();
 
         session.insert(new BEvent(1, "b"));
@@ -124,9 +121,12 @@ public class PhreakSequencerEventHistoryTest extends AbstractPhreakSequencerSubs
     @Test
     public void recordingLoopHoldsOnlyTheEventsOfTheCurrentPassAtEachOnEnd() {
         // 2-step recording sequence (B, then C) looping for three passes.
-        seq0 = new Sequence(0, null, copyHistory, true, -1, step(gate(0, 0)), step(gate(1, 1)));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern});
-        seq0.setController(new LoopController(m -> m.getCount() < 2));
+        seq0 = Sequence.builder(0).step(on(0)).step(on(1))
+                       .loop(m -> m.getCount() < 2)
+                       .onEnd(copyHistory)
+                       .recordsEvents()
+                       .filters(bpattern, cpattern)
+                       .build();
         install();
 
         for (int pass = 1; pass <= 3; pass++) {
@@ -141,9 +141,8 @@ public class PhreakSequencerEventHistoryTest extends AbstractPhreakSequencerSubs
     @Test
     public void recordingChildUnderANonRecordingParentHoldsOnlyItsOwnEventsAndTheParentRecordsNothing() {
         // Root: B on filter 0, the child, E on filter 3. Child (recording): C on filter 1, then D on filter 2.
-        seq1 = new Sequence(1, null, copyHistory, true, -1, step(gate(0, 1)), step(gate(1, 2)));
-        seq0 = new Sequence(0, step(gate(0, 0)), Step.of(seq1), step(gate(1, 3)));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern, epattern});
+        seq1 = Sequence.builder(1).step(on(1)).step(on(2)).onEnd(copyHistory).recordsEvents().build();
+        seq0 = Sequence.builder(0).step(on(0)).step(seq1).step(on(3)).filters(bpattern, cpattern, dpattern, epattern).build();
         install();
 
         insertBCDE(1);
@@ -156,9 +155,12 @@ public class PhreakSequencerEventHistoryTest extends AbstractPhreakSequencerSubs
     @Test
     public void nonRecordingChildUnderARecordingParentLeavesTheChildsEventsOutOfTheParentsHistory() {
         // Root (recording): B on filter 0, the child, E on filter 3. Child (not recording): C on filter 1, then D on filter 2.
-        seq1 = new Sequence(1, step(gate(0, 1)), step(gate(1, 2)));
-        seq0 = new Sequence(0, null, copyHistory, true, -1, step(gate(0, 0)), Step.of(seq1), step(gate(1, 3)));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern, epattern});
+        seq1 = Sequence.builder(1).step(on(1)).step(on(2)).build();
+        seq0 = Sequence.builder(0).step(on(0)).step(seq1).step(on(3))
+                       .onEnd(copyHistory)
+                       .recordsEvents()
+                       .filters(bpattern, cpattern, dpattern, epattern)
+                       .build();
         install();
 
         insertBCDE(1);
@@ -226,15 +228,17 @@ public class PhreakSequencerEventHistoryTest extends AbstractPhreakSequencerSubs
     public void eventsOnACountedVetoInputAreNotRecordedAndTheThirdRestartsTheSequence() {
         // 1-step recording sequence: a positive gate over filter 0 (B) and a veto gate over filter 1 (C) behind an
         // atLeast(3) input counter.
-        LogicGate bGate = gate(0, 0);
-        LogicGate vetoGate = vetoGate(1, 1);
-        ConditionalSignalCounter atLeastThree = new ConditionalSignalCounter(0, 1L, ConditionalSignalCounter.atLeast(3));
-        atLeastThree.setOutput(vetoGate);
-        vetoGate.setInputCounters(new ConditionalSignalCounter[]{atLeastThree});
         List<SequencerMemory> starts = new ArrayList<>();
-        seq0 = new Sequence(0, m -> starts.add(m.getSequencerMemory()), copyHistory, true, -1,
-                            Step.of(new LogicCircuit(bGate, vetoGate)));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern});
+        seq0 = Sequence.builder(0)
+                       .step(on(0).vetoGate(filter(1).counter(ConditionalSignalCounter.atLeast(3))))
+                       .onStart(m -> starts.add(m.getSequencerMemory()))
+                       .onEnd(copyHistory)
+                       .recordsEvents()
+                       .filters(bpattern, cpattern)
+                       .build();
+        LogicGate vetoGate = seq0.getGates()[0];
+        LogicGate bGate = seq0.getGates()[1];
+        ConditionalSignalCounter atLeastThree = vetoGate.getInputCounters()[0];
         install();
         assertThat(vetoGate.isVetoInput()).isTrue();
         assertThat(atLeastThree.isVetoInput()).isTrue();
@@ -265,19 +269,20 @@ public class PhreakSequencerEventHistoryTest extends AbstractPhreakSequencerSubs
     public void gateFeedingBothAVetoRootAndTheMainRootRecordsAndTheGateFeedingOnlyTheVetoRootDoesNot() {
         // 1-step recording sequence. shared (B, filter 0) fans out to the main root and to the veto root; vetoOnly
         // (C, filter 1) feeds the veto root only. Main root = AND(D on filter 2, shared); veto root = AND(vetoOnly, shared).
-        LogicGate shared = new LogicGate(LogicGate.AND, 0, new int[]{0}, new int[]{0}, 0);
-        LogicGate vetoOnly = new LogicGate(LogicGate.AND, 1, new int[]{1}, new int[]{1}, 0);
-        LogicGate mainRoot = new LogicGate(LogicGate.AND, 2, new int[]{2}, new int[]{2}, 1);
-        LogicGate vetoRoot = new LogicGate(LogicGate.AND, 3, new int[0], new int[0], 2);
-        // The veto root is the last target, so it is delivered to first: the main root's completion cannot come before it.
-        shared.setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(mainRoot, 2), SignalIndex.of(vetoRoot, 2)));
-        vetoOnly.setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(vetoRoot, 1)));
-        mainRoot.setInputGates(shared);
-        mainRoot.setOutput(TerminatingSignalProcessor.get());
-        vetoRoot.setInputGates(vetoOnly, shared);
-        vetoRoot.setOutput(VetoSignalProcessor.get());
-        seq0 = new Sequence(0, null, copyHistory, true, -1, Step.of(new LogicCircuit(shared, vetoOnly, mainRoot, vetoRoot)));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern});
+        GateSpec sharedGate = gate(LogicGate.AND).input(filter(0));
+        seq0 = Sequence.builder(0)
+                       .step(LogicCircuit.builder()
+                                         .root(gate(LogicGate.AND).input(filter(2)).input(sharedGate))
+                                         .vetoGate(gate(LogicGate.AND).input(gate(LogicGate.AND).input(filter(1))).input(sharedGate)))
+                       .onEnd(copyHistory)
+                       .recordsEvents()
+                       .filters(bpattern, cpattern, dpattern)
+                       .build();
+        LogicGate vetoOnly = seq0.getGates()[0];
+        LogicGate shared = seq0.getGates()[1];
+        LogicGate vetoRoot = seq0.getGates()[2];
+        LogicGate mainRoot = seq0.getGates()[3];
+        // The parent with the lower gate index, the veto root, is delivered to first: the main root's completion cannot come before it.
 
         assertThat(shared.isVetoInput()).isFalse();
         assertThat(vetoOnly.isVetoInput()).isTrue();
@@ -327,42 +332,43 @@ public class PhreakSequencerEventHistoryTest extends AbstractPhreakSequencerSubs
 
     @Test
     public void sequencerRejectsARootWithAnOutputSlotAndAcceptsARecordingRoot() {
-        Sequence rootWithOutputSlot = new Sequence(0, null, null, false, 0, step(gate(0, 0)));
+        Sequence rootWithOutputSlot = Sequence.builder(0).step(on(0)).outputSlot(0).build();
         assertThatThrownBy(() -> new Sequencer(rootWithOutputSlot))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("The root sequence cannot have an output slot; got 0");
 
-        Sequence recordingRoot = new Sequence(0, null, null, true, -1, step(gate(0, 0)));
+        Sequence recordingRoot = Sequence.builder(0).step(on(0)).recordsEvents().build();
         assertThatCode(() -> new Sequencer(recordingRoot)).doesNotThrowAnyException();
     }
 
     @ParameterizedTest(name = "output slot {0}")
     @ValueSource(ints = {-2, 0, 3})
-    public void sequencerRejectsAChildOutputSlotBelowTheFilterCountOfFour(int slot) {
-        seq1 = new Sequence(1, null, null, false, slot, step(gate(0, 1)));
-        seq0 = new Sequence(0, step(gate(0, 0)), Step.of(seq1));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern, epattern});
+    public void childOutputSlotBelowTheFilterCountOfFourIsRejected(int slot) {
+        seq1 = Sequence.builder(1).step(on(1)).outputSlot(slot).build();
+        Sequence.Builder root = Sequence.builder(0).step(on(0)).step(seq1).filters(bpattern, cpattern, dpattern, epattern);
 
-        assertThatThrownBy(() -> new Sequencer(seq0))
+        // The builder rejects a slot that is a filter's; a negative slot other than -1 reaches the sequencer.
+        assertThatThrownBy(() -> new Sequencer(root.build()))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Sequence 1 has output slot " + slot + ", which is not -1 and is below the node's filter count 4");
+                .hasMessage(slot < 0 ?
+                            "Sequence 1 has output slot " + slot + ", which is not -1 and is below the node's filter count 4" :
+                            "Sequence 0, step 1: sequence 1 has output slot " + slot + ", one of the 4 filter slots");
     }
 
     @Test
     public void sequencerAcceptsAChildOutputSlotEqualToTheFilterCount() {
-        seq1 = new Sequence(1, null, null, false, 4, step(gate(0, 1)));
-        seq0 = new Sequence(0, step(gate(0, 0)), Step.of(seq1));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern, epattern});
+        seq1 = Sequence.builder(1).step(on(1)).outputSlot(4).build();
+        seq0 = Sequence.builder(0).step(on(0)).step(seq1).filters(bpattern, cpattern, dpattern, epattern).build();
 
         assertThatCode(() -> new Sequencer(seq0)).doesNotThrowAnyException();
     }
 
     @Test
     public void sequencerRejectsTwoChildrenThatShareAnOutputSlot() {
-        seq1 = new Sequence(1, null, null, false, OUTPUT_SLOT, step(gate(0, 1)));
-        seq2 = new Sequence(2, null, null, false, OUTPUT_SLOT, step(gate(0, 2)));
-        seq0 = new Sequence(0, Step.of(seq1), Step.of(seq2), step(gate(0, 0)));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern, epattern});
+        seq1 = Sequence.builder(1).step(on(1)).outputSlot(OUTPUT_SLOT).build();
+        seq2 = Sequence.builder(2).step(on(2)).outputSlot(OUTPUT_SLOT).build();
+        // Built without filters, or the builder would reject the shared slot before the sequencer sees it.
+        seq0 = Sequence.builder(0).step(seq1).step(seq2).step(on(0)).build();
 
         assertThatThrownBy(() -> new Sequencer(seq0))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -371,10 +377,10 @@ public class PhreakSequencerEventHistoryTest extends AbstractPhreakSequencerSubs
 
     @Test
     public void sequencerRejectsAGrandchildThatSharesItsParentsOutputSlot() {
-        seq2 = new Sequence(2, null, null, false, OUTPUT_SLOT, step(gate(0, 2)));
-        seq1 = new Sequence(1, null, null, false, OUTPUT_SLOT, step(gate(0, 1)), Step.of(seq2));
-        seq0 = new Sequence(0, step(gate(0, 0)), Step.of(seq1));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern, epattern});
+        seq2 = Sequence.builder(2).step(on(2)).outputSlot(OUTPUT_SLOT).build();
+        seq1 = Sequence.builder(1).step(on(1)).step(seq2).outputSlot(OUTPUT_SLOT).build();
+        // Built without filters, or the builder would reject the shared slot before the sequencer sees it.
+        seq0 = Sequence.builder(0).step(on(0)).step(seq1).build();
 
         assertThatThrownBy(() -> new Sequencer(seq0))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -385,13 +391,15 @@ public class PhreakSequencerEventHistoryTest extends AbstractPhreakSequencerSubs
     public void outputWrittenInPassOneOfALoopingChildIsReadInPassTwoAndARestartOfTheParentClearsIt() {
         // Root: B on filter 0, then the child. Child (output slot 4), looping for two passes: C on filter 1, then D on filter 2.
         List<Object> outputAtOnEnd = new ArrayList<>();
-        seq1 = new Sequence(1, null, m -> {
-            outputAtOnEnd.add(m.getOutput());
-            m.setOutput("written in pass " + m.getCount());
-        }, false, OUTPUT_SLOT, step(gate(0, 1)), step(gate(1, 2)));
-        seq1.setController(new LoopController(m -> m.getCount() < 1));
-        seq0 = new Sequence(0, step(gate(0, 0)), Step.of(seq1));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern});
+        seq1 = Sequence.builder(1).step(on(1)).step(on(2))
+                       .loop(m -> m.getCount() < 1)
+                       .onEnd(m -> {
+                           outputAtOnEnd.add(m.getOutput());
+                           m.setOutput("written in pass " + m.getCount());
+                       })
+                       .outputSlot(OUTPUT_SLOT)
+                       .build();
+        seq0 = Sequence.builder(0).step(on(0)).step(seq1).filters(bpattern, cpattern, dpattern).build();
         install();
         SequenceMemory root = memoryOf(seq0);
         session.insert(new BEvent(0, "b"));
@@ -417,9 +425,8 @@ public class PhreakSequencerEventHistoryTest extends AbstractPhreakSequencerSubs
     @Test
     public void outputSlotFourOfANodeWithFourFiltersDoesNotOverwriteSlotZero() {
         // Root: B on filter 0, the child, E on filter 3. Child (output slot 4): C on filter 1, then D on filter 2.
-        seq1 = new Sequence(1, null, m -> m.setOutput("child result"), false, OUTPUT_SLOT, step(gate(0, 1)), step(gate(1, 2)));
-        seq0 = new Sequence(0, step(gate(0, 0)), Step.of(seq1), step(gate(1, 3)));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern, epattern});
+        seq1 = Sequence.builder(1).step(on(1)).step(on(2)).onEnd(m -> m.setOutput("child result")).outputSlot(OUTPUT_SLOT).build();
+        seq0 = Sequence.builder(0).step(on(0)).step(seq1).step(on(3)).filters(bpattern, cpattern, dpattern, epattern).build();
         install();
 
         session.insert(new BEvent(1, "b"));
@@ -435,18 +442,20 @@ public class PhreakSequencerEventHistoryTest extends AbstractPhreakSequencerSubs
     // Root: B on filter 0, then the child. Child (recording, output slot 4), looping for three passes: C on filter 1, then
     // a step of D on filter 2 beside a veto gate on E, filter 3.
     private void loopingChildWithVetoOnItsSecondStep(Consumer<SequenceMemory> onStart, Consumer<SequenceMemory> onEnd) {
-        seq1 = new Sequence(1, onStart, onEnd, true, OUTPUT_SLOT,
-                            step(gate(0, 1)), Step.of(new LogicCircuit(gate(1, 2), vetoGate(2, 3))));
-        seq1.setController(new LoopController(m -> m.getCount() < 2));
-        seq0 = new Sequence(0, step(gate(0, 0)), Step.of(seq1));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern, epattern});
+        seq1 = Sequence.builder(1).step(on(1)).step(on(2).vetoGate(filter(3)))
+                       .loop(m -> m.getCount() < 2)
+                       .onStart(onStart)
+                       .onEnd(onEnd)
+                       .recordsEvents()
+                       .outputSlot(OUTPUT_SLOT)
+                       .build();
+        seq0 = Sequence.builder(0).step(on(0)).step(seq1).filters(bpattern, cpattern, dpattern, epattern).build();
     }
 
     // Root: B on filter 0, the child, E on filter 3. Child (recording): C on filter 1, then D on filter 2.
     private void recordingChildOfTwoSteps() {
-        seq1 = new Sequence(1, null, copyHistory, true, -1, step(gate(0, 1)), step(gate(1, 2)));
-        seq0 = new Sequence(0, step(gate(0, 0)), Step.of(seq1), step(gate(1, 3)));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern, epattern});
+        seq1 = Sequence.builder(1).step(on(1)).step(on(2)).onEnd(copyHistory).recordsEvents().build();
+        seq0 = Sequence.builder(0).step(on(0)).step(seq1).step(on(3)).filters(bpattern, cpattern, dpattern, epattern).build();
     }
 
     private void install() {
@@ -472,20 +481,8 @@ public class PhreakSequencerEventHistoryTest extends AbstractPhreakSequencerSubs
         return sequencerMemory.getSequenceMemory(sequence);
     }
 
-    private static LogicGate gate(int index, int filter) {
-        LogicGate gate = new LogicGate(LogicGate.AND, index, new int[]{filter}, new int[]{index}, 0);
-        gate.setOutput(TerminatingSignalProcessor.get());
-        return gate;
-    }
-
-    private static LogicGate vetoGate(int index, int filter) {
-        LogicGate gate = new LogicGate(LogicGate.AND, index, new int[]{filter}, new int[]{index}, 0);
-        gate.setOutput(VetoSignalProcessor.get());
-        return gate;
-    }
-
-    private static StepFactory step(LogicGate gate) {
-        return Step.of(new LogicCircuit(gate));
+    private static LogicCircuit.Builder on(int filterIndex) {
+        return LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(filterIndex)));
     }
 
     private static List<String> labels(SequenceMemory memory) {

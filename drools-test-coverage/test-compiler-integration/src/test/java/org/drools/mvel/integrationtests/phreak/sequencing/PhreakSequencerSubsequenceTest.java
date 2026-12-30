@@ -21,7 +21,7 @@ package org.drools.mvel.integrationtests.phreak.sequencing;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 import org.drools.base.base.ClassObjectType;
 import org.drools.base.reteoo.SignalAdapter;
@@ -33,13 +33,8 @@ import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
 import org.drools.base.reteoo.sequencing.Sequence;
 import org.drools.base.reteoo.sequencing.Sequence.FailureCause;
-import org.drools.base.reteoo.sequencing.Sequence.LoopController;
-import org.drools.base.reteoo.sequencing.Sequence.TimeoutController;
 import org.drools.base.reteoo.sequencing.Sequencer;
-import org.drools.base.reteoo.sequencing.steps.Step;
-import org.drools.base.reteoo.sequencing.steps.Step.StepFactory;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
-import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
 import org.drools.base.reteoo.sequencing.signalprocessors.VetoSignalProcessor;
 import org.drools.core.time.impl.DurationTimer;
 import org.drools.mvel.integrationtests.phreak.A;
@@ -51,6 +46,8 @@ import org.kie.api.time.SessionPseudoClock;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.filter;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.gate;
 
 public class PhreakSequencerSubsequenceTest extends AbstractPhreakSequencerSubsequenceTest {
 
@@ -63,39 +60,17 @@ public class PhreakSequencerSubsequenceTest extends AbstractPhreakSequencerSubse
 
     // The original's setup: two child sequences of two steps each, every gate on filter 0 (B).
     private void twoChildSequencesOfTwoSteps() {
-        LogicGate gate1 = get1InputLogicGate(0);
-        gate1.setOutput(TerminatingSignalProcessor.get());
-        LogicCircuit circuit1 = new LogicCircuit(gate1);
-
-        LogicGate gate2 = get1InputLogicGate(1);
-        gate2.setOutput(TerminatingSignalProcessor.get());
-        LogicCircuit circuit2 = new LogicCircuit(gate2);
-
-        LogicGate gate3 = get1InputLogicGate(0);
-        gate3.setOutput(TerminatingSignalProcessor.get());
-        LogicCircuit circuit3 = new LogicCircuit(gate3);
-
-        LogicGate gate4 = get1InputLogicGate(1);
-        gate4.setOutput(TerminatingSignalProcessor.get());
-        LogicCircuit circuit4 = new LogicCircuit(gate4);
-
-        seq1 = new Sequence(1, Step.of(circuit1), Step.of(circuit2));
-        seq2 = new Sequence(2, Step.of(circuit3), Step.of(circuit4));
-
-        seq0 = new Sequence(0, Step.of(seq1), Step.of(seq2));
-        seq0.setFilters(new Pattern[]{bpattern});
+        seq1 = Sequence.builder(1).step(andOverB()).step(andOverB()).build();
+        seq2 = Sequence.builder(2).step(andOverB()).step(andOverB()).build();
+        seq0 = Sequence.builder(0).step(seq1).step(seq2).filters(bpattern).build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
 
         createSession();
     }
 
-    private static LogicGate get1InputLogicGate(int index) {
-        LogicGate gate1 = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask),index,
-                                        new int[] {0}, // B
-                                        new int[] {index}, //
-                                        0);
-        return gate1;
+    private static LogicCircuit.Builder andOverB() {
+        return LogicCircuit.builder().root(gate(Gates::and).input(filter(0)));
     }
 
     @Test
@@ -138,18 +113,23 @@ public class PhreakSequencerSubsequenceTest extends AbstractPhreakSequencerSubse
     // Root: B (filter 0), the child, E (filter 3). levels 1: the child is C (filter 1) then D (filter 2).
     // levels 2: the child is C then a grandchild, which is D. The same four events complete both.
     private void nested(int levels) {
-        nested(levels, null, null);
+        nested(levels, UnaryOperator.identity(), UnaryOperator.identity());
     }
 
-    private void nested(int levels, Consumer<SequenceMemory> childOnStart, Consumer<SequenceMemory> childOnEnd) {
+    private void nested(int levels, UnaryOperator<Sequence.Builder> root, UnaryOperator<Sequence.Builder> child) {
+        nested(levels, root, child, UnaryOperator.identity());
+    }
+
+    // Each operator adds what its sequence has besides its steps: a loop, a deadline, callbacks.
+    private void nested(int levels, UnaryOperator<Sequence.Builder> root, UnaryOperator<Sequence.Builder> child,
+                        UnaryOperator<Sequence.Builder> grandchild) {
         if (levels == 1) {
-            seq1 = new Sequence(1, childOnStart, childOnEnd, step(gate(0, 1)), step(gate(1, 2)));
+            seq1 = child.apply(Sequence.builder(1).step(on(1)).step(on(2))).build();
         } else {
-            seq2 = new Sequence(2, step(gate(0, 2)));
-            seq1 = new Sequence(1, childOnStart, childOnEnd, step(gate(0, 1)), Step.of(seq2));
+            seq2 = grandchild.apply(Sequence.builder(2).step(on(2))).build();
+            seq1 = child.apply(Sequence.builder(1).step(on(1)).step(seq2)).build();
         }
-        seq0 = new Sequence(0, step(gate(0, 0)), Step.of(seq1), step(gate(1, 3)));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern, epattern});
+        seq0 = root.apply(Sequence.builder(0).step(on(0)).step(seq1).step(on(3))).filters(bpattern, cpattern, dpattern, epattern).build();
     }
 
     private void install() {
@@ -158,18 +138,12 @@ public class PhreakSequencerSubsequenceTest extends AbstractPhreakSequencerSubse
         createSession();
     }
 
-    private static LogicGate gate(int index, int filter) {
-        LogicGate gate = new LogicGate(LogicGate.AND, index, new int[]{filter}, new int[]{index}, 0);
-        gate.setOutput(TerminatingSignalProcessor.get());
-        return gate;
+    private static LogicCircuit.Builder on(int filterIndex) {
+        return LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(filterIndex)));
     }
 
-    private static StepFactory step(LogicGate gate) {
-        return Step.of(new LogicCircuit(gate));
-    }
-
-    private static TimeoutController deadline() {
-        return new TimeoutController(new DurationTimer(DEADLINE_MILLIS));
+    private static Sequence.Builder deadline(Sequence.Builder sequence) {
+        return sequence.completeWithin(new DurationTimer(DEADLINE_MILLIS));
     }
 
     @ParameterizedTest(name = "levels {0}")
@@ -224,12 +198,7 @@ public class PhreakSequencerSubsequenceTest extends AbstractPhreakSequencerSubse
     @ParameterizedTest(name = "levels {0}")
     @ValueSource(ints = {1, 2})
     public void deletingTheDrivingFactWhileTheInnermostChildWaitsAbortsEveryLevelAndItsEventIsIgnored(int levels) {
-        nested(levels);
-        seq0.setController(deadline());
-        seq1.setController(deadline());
-        if (levels == 2) {
-            seq2.setController(deadline());
-        }
+        nested(levels, PhreakSequencerSubsequenceTest::deadline, PhreakSequencerSubsequenceTest::deadline, PhreakSequencerSubsequenceTest::deadline);
         install();
         session.insert(new BEvent(0, "b"));
         session.insert(new CEvent(0, "c"));
@@ -252,12 +221,7 @@ public class PhreakSequencerSubsequenceTest extends AbstractPhreakSequencerSubse
     @ParameterizedTest(name = "levels {0}")
     @ValueSource(ints = {1, 2})
     public void updatingTheDrivingFactWhileTheInnermostChildWaitsRestartsTheRootAndReusesTheChildMemories(int levels) {
-        nested(levels);
-        seq0.setController(deadline());
-        seq1.setController(deadline());
-        if (levels == 2) {
-            seq2.setController(deadline());
-        }
+        nested(levels, PhreakSequencerSubsequenceTest::deadline, PhreakSequencerSubsequenceTest::deadline, PhreakSequencerSubsequenceTest::deadline);
         install();
         SequenceMemory root = memoryOf(seq0);
         BEvent b = new BEvent(0, "b");
@@ -365,8 +329,7 @@ public class PhreakSequencerSubsequenceTest extends AbstractPhreakSequencerSubse
 
     @Test
     public void childLoopPassClearsTheChildsSlotsAndKeepsTheParentSlotWrittenBeforeTheChildStarted() {
-        nested(1);
-        seq1.setController(new LoopController(m -> m.getCount() < 1));
+        nested(1, UnaryOperator.identity(), child -> child.loop(m -> m.getCount() < 1));
         install();
         BEvent b = new BEvent(0, "b");
         session.insert(b);
@@ -392,8 +355,9 @@ public class PhreakSequencerSubsequenceTest extends AbstractPhreakSequencerSubse
     @Test
     public void loopingChildWithCallbacksCallsOnStartOnceAndOnEndPerPassAndAdvancesItsParentOnce() {
         List<String> calls = new ArrayList<>();
-        nested(1, m -> calls.add("onStart"), m -> calls.add("onEnd count=" + m.getCount()));
-        seq1.setController(new LoopController(m -> m.getCount() < 2));
+        nested(1, UnaryOperator.identity(), child -> child.onStart(m -> calls.add("onStart"))
+                                                          .onEnd(m -> calls.add("onEnd count=" + m.getCount()))
+                                                          .loop(m -> m.getCount() < 2));
         install();
         SequenceMemory root = memoryOf(seq0);
         session.insert(new BEvent(0, "b"));
@@ -414,9 +378,9 @@ public class PhreakSequencerSubsequenceTest extends AbstractPhreakSequencerSubse
     @Test
     public void loopingChildInsideALoopingParentCallsOnStartOncePerActivationByTheParent() {
         List<String> calls = new ArrayList<>();
-        nested(1, m -> calls.add("onStart"), m -> calls.add("onEnd"));
-        seq0.setController(new LoopController(m -> m.getCount() < 1));
-        seq1.setController(new LoopController(m -> m.getCount() < 2));
+        nested(1, root -> root.loop(m -> m.getCount() < 1), child -> child.onStart(m -> calls.add("onStart"))
+                                                                          .onEnd(m -> calls.add("onEnd"))
+                                                                          .loop(m -> m.getCount() < 2));
         install();
 
         for (int parentPass = 0; parentPass < 2; parentPass++) {
@@ -437,8 +401,8 @@ public class PhreakSequencerSubsequenceTest extends AbstractPhreakSequencerSubse
 
     @Test
     public void childOnStartThatMovesTheClockPastTheParentsDeadlineStopsTheStackBeforeTheChildActivates() {
-        nested(1, m -> clock().advanceTime(DEADLINE_MILLIS + 1_000, TimeUnit.MILLISECONDS), null);
-        seq0.setController(deadline());
+        nested(1, PhreakSequencerSubsequenceTest::deadline,
+               child -> child.onStart(m -> clock().advanceTime(DEADLINE_MILLIS + 1_000, TimeUnit.MILLISECONDS)));
         install();
         SequenceMemory root = memoryOf(seq0);
         assertThat(scheduledJobs()).isEqualTo(1);
@@ -458,21 +422,18 @@ public class PhreakSequencerSubsequenceTest extends AbstractPhreakSequencerSubse
 
     // Root: B (filter 0), the child, E (filter 3). Child: C (filter 1), then D (filter 2) with a veto gate on E beside it.
     // The veto is on E and not B: a child's restart clears the child's owned slots, which include its veto gate's filter.
-    private void rootOverAChildWithAVetoGate(List<String> onStartCalls) {
-        LogicGate childVeto = new LogicGate(LogicGate.AND, 2, new int[]{3}, new int[]{2}, 0);
-        childVeto.setOutput(VetoSignalProcessor.get());
-        seq1 = new Sequence(1, m -> onStartCalls.add("child"), null,
-                            step(gate(0, 1)), Step.of(new LogicCircuit(gate(1, 2), childVeto)));
-        seq0 = new Sequence(0, m -> onStartCalls.add("root"), null,
-                            step(gate(0, 0)), Step.of(seq1), step(gate(1, 3)));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern, epattern});
+    private void rootOverAChildWithAVetoGate(List<String> onStartCalls, UnaryOperator<Sequence.Builder> child) {
+        seq1 = child.apply(Sequence.builder(1).step(on(1)).step(on(2).vetoGate(filter(3)))).onStart(m -> onStartCalls.add("child")).build();
+        seq0 = Sequence.builder(0).step(on(0)).step(seq1).step(on(3))
+                       .onStart(m -> onStartCalls.add("root"))
+                       .filters(bpattern, cpattern, dpattern, epattern)
+                       .build();
     }
 
     @Test
     public void vetoInsideALoopingChildRestartsOnlyTheChildAtStepZeroWithItsCountResetAndCallsItsOnStartAgain() {
         List<String> onStartCalls = new ArrayList<>();
-        rootOverAChildWithAVetoGate(onStartCalls);
-        seq1.setController(new LoopController(m -> m.getCount() < 1));
+        rootOverAChildWithAVetoGate(onStartCalls, child -> child.loop(m -> m.getCount() < 1));
         install();
         SequenceMemory root = memoryOf(seq0);
         BEvent b = new BEvent(0, "b");
@@ -513,7 +474,7 @@ public class PhreakSequencerSubsequenceTest extends AbstractPhreakSequencerSubse
     @Test
     public void vetoOfTheParentWhileTheChildWaitsAbortsAndPopsTheChildRestartsTheParentAndTheChildActivatesAgain() {
         List<String> onStartCalls = new ArrayList<>();
-        rootOverAChildWithAVetoGate(onStartCalls);
+        rootOverAChildWithAVetoGate(onStartCalls, UnaryOperator.identity());
         install();
         SequenceMemory root = memoryOf(seq0);
         session.insert(new BEvent(0, "b"));
@@ -550,9 +511,8 @@ public class PhreakSequencerSubsequenceTest extends AbstractPhreakSequencerSubse
     @Test
     public void eventThatAdvancesTheParentIntoAChildOnTheSameFilterIsNotConsumedByTheChildsFirstStep() {
         // Root: B (filter 0), then the child. Child: B (filter 0), then C (filter 1).
-        seq1 = new Sequence(1, step(gate(0, 0)), step(gate(1, 1)));
-        seq0 = new Sequence(0, step(gate(0, 0)), Step.of(seq1));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern});
+        seq1 = Sequence.builder(1).step(on(0)).step(on(1)).build();
+        seq0 = Sequence.builder(0).step(on(0)).step(seq1).filters(bpattern, cpattern).build();
         install();
         SequenceMemory root = memoryOf(seq0);
 
@@ -582,9 +542,8 @@ public class PhreakSequencerSubsequenceTest extends AbstractPhreakSequencerSubse
         // Child: B on filter 1, then C (filter 2). The parent's filter is walked first.
         Pattern secondBPattern = new Pattern(0, new ClassObjectType(BEvent.class), "b2");
         secondBPattern.addConstraint(new AlphaConstraint((Predicate1<BEvent>) b -> b.getText().equals("b")));
-        seq1 = new Sequence(1, step(gate(0, 1)), step(gate(1, 2)));
-        seq0 = new Sequence(0, step(gate(0, 0)), Step.of(seq1));
-        seq0.setFilters(new Pattern[]{bpattern, secondBPattern, cpattern});
+        seq1 = Sequence.builder(1).step(on(1)).step(on(2)).build();
+        seq0 = Sequence.builder(0).step(on(0)).step(seq1).filters(bpattern, secondBPattern, cpattern).build();
         install();
 
         // The tuple of A(0) goes into the child first, so that filter 1 is active when the second B arrives.
@@ -624,9 +583,9 @@ public class PhreakSequencerSubsequenceTest extends AbstractPhreakSequencerSubse
 
     @Test
     public void sequencerRejectsTwoSequencesWithOneIndex() {
-        Sequence grandchild = new Sequence(1, step(gate(0, 2)));
-        Sequence child = new Sequence(1, step(gate(0, 1)), Step.of(grandchild));
-        Sequence root = new Sequence(0, step(gate(0, 0)), Step.of(child));
+        Sequence grandchild = Sequence.builder(1).step(on(2)).build();
+        Sequence child = Sequence.builder(1).step(on(1)).step(grandchild).build();
+        Sequence root = Sequence.builder(0).step(on(0)).step(child).build();
 
         assertThatThrownBy(() -> new Sequencer(root)).isInstanceOf(IllegalArgumentException.class)
                                                      .hasMessage("Sequence indexes of a node must be 0..2, each once; got 1");
@@ -634,8 +593,8 @@ public class PhreakSequencerSubsequenceTest extends AbstractPhreakSequencerSubse
 
     @Test
     public void sequencerRejectsAnIndexEqualToTheNumberOfSequences() {
-        Sequence child = new Sequence(2, step(gate(0, 1)));
-        Sequence root = new Sequence(0, step(gate(0, 0)), Step.of(child));
+        Sequence child = Sequence.builder(2).step(on(1)).build();
+        Sequence root = Sequence.builder(0).step(on(0)).step(child).build();
 
         assertThatThrownBy(() -> new Sequencer(root)).isInstanceOf(IllegalArgumentException.class)
                                                      .hasMessage("Sequence indexes of a node must be 0..1, each once; got 2");
@@ -643,8 +602,8 @@ public class PhreakSequencerSubsequenceTest extends AbstractPhreakSequencerSubse
 
     @Test
     public void sequencerRejectsARootWhoseIndexIsNotZero() {
-        Sequence child = new Sequence(0, step(gate(0, 1)));
-        Sequence root = new Sequence(1, step(gate(0, 0)), Step.of(child));
+        Sequence child = Sequence.builder(0).step(on(1)).build();
+        Sequence root = Sequence.builder(1).step(on(0)).step(child).build();
 
         assertThatThrownBy(() -> new Sequencer(root)).isInstanceOf(IllegalArgumentException.class)
                                                      .hasMessage("The root sequence must have index 0; got 1");
@@ -652,8 +611,8 @@ public class PhreakSequencerSubsequenceTest extends AbstractPhreakSequencerSubse
 
     @Test
     public void sequencerRejectsOneChildSequenceAtTwoSteps() {
-        Sequence child = new Sequence(1, step(gate(0, 1)));
-        Sequence root = new Sequence(0, Step.of(child), step(gate(0, 0)), Step.of(child));
+        Sequence child = Sequence.builder(1).step(on(1)).build();
+        Sequence root = Sequence.builder(0).step(child).step(on(0)).step(child).build();
 
         assertThatThrownBy(() -> new Sequencer(root)).isInstanceOf(IllegalArgumentException.class)
                                                      .hasMessage("Sequence 1 appears more than once in the sequence tree");

@@ -18,6 +18,7 @@
  */
 package org.drools.mvel.integrationtests.phreak.sequencing;
 
+import java.lang.reflect.Field;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 
@@ -31,10 +32,6 @@ import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 import org.drools.base.reteoo.sequencing.Sequence.TimeoutController;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
-import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
-import org.drools.base.reteoo.sequencing.signalprocessors.VetoSignalProcessor;
-import org.drools.base.reteoo.sequencing.steps.Step;
-import org.drools.base.rule.Pattern;
 import org.drools.core.time.impl.DurationTimer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,6 +39,8 @@ import org.kie.api.time.SessionPseudoClock;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.filter;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.gate;
 
 public class PhreakSequencerCompositeControllerTest extends AbstractPhreakSequencerSubsequenceTest {
 
@@ -57,28 +56,39 @@ public class PhreakSequencerCompositeControllerTest extends AbstractPhreakSequen
     }
 
     // Two steps: step 0 = AND(B) beside a veto gate on D, step 1 = AND(C); filters B 0, C 1, D 2.
-    private void sequenceUnder(DefaultController primary) {
-        installUnder(new CompositeController(primary, new TimeoutController[]{new TimeoutController(new DurationTimer(DEADLINE_MILLIS))}));
+    private Sequence.Builder twoSteps() {
+        return Sequence.builder(0)
+                       .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0))).vetoGate(filter(2)))
+                       .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(1))))
+                       .filters(bpattern, cpattern, dpattern);
     }
 
     private void installUnder(SequenceController controller) {
-        LogicGate bGate = new LogicGate(LogicGate.AND, 0, new int[]{0}, new int[]{0}, 0);
-        bGate.setOutput(TerminatingSignalProcessor.get());
-        LogicGate vetoGate = new LogicGate(LogicGate.AND, 1, new int[]{2}, new int[]{1}, 0);
-        vetoGate.setOutput(VetoSignalProcessor.get());
-        LogicGate cGate = new LogicGate(LogicGate.AND, 2, new int[]{1}, new int[]{2}, 0);
-        cGate.setOutput(TerminatingSignalProcessor.get());
+        Sequence sequence = twoSteps().build();
+        replaceController(sequence, controller);
+        install(sequence);
+    }
 
-        seq0 = new Sequence(0, Step.of(new LogicCircuit(bGate, vetoGate)), Step.of(new LogicCircuit(cGate)));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern});
-        seq0.setController(controller);
+    private void install(Sequence sequence) {
+        seq0 = sequence;
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
         createSession();
     }
 
+    // Reflection: a sequence's builder makes only the controllers its loop and deadline ask for.
+    static void replaceController(Sequence sequence, SequenceController controller) {
+        try {
+            Field field = Sequence.class.getDeclaredField("controller");
+            field.setAccessible(true);
+            field.set(sequence, controller);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
     private void loopUnderDeadline(Predicate<SequenceMemory> predicate) {
-        sequenceUnder(new LoopController(predicate));
+        install(twoSteps().loop(predicate).completeWithin(new DurationTimer(DEADLINE_MILLIS)).build());
     }
 
     private void pass(int id) {
@@ -211,7 +221,8 @@ public class PhreakSequencerCompositeControllerTest extends AbstractPhreakSequen
 
     @Test
     public void compositeOfDefaultControllerAndTimeoutCompletesOnceInsideTheDeadlineAndCancelsIt() {
-        sequenceUnder(DefaultController.getInstance());
+        installUnder(new CompositeController(DefaultController.getInstance(),
+                                             new TimeoutController[]{new TimeoutController(new DurationTimer(DEADLINE_MILLIS))}));
         SequenceMemory root = root();
         assertThat(scheduledJobs()).isEqualTo(1);
 

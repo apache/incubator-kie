@@ -139,11 +139,11 @@ final class SessionSupport {
     }
 
     /**
-     * Sets the filters on the sequence, builds the KieBase, creates a session that is not thread-safe, inserts one
+     * Builds the sequence with the filters, builds the KieBase, creates a session that is not thread-safe, inserts one
      * {@link Driver} and fires, so that the sequencer has started when the session is returned. The caller finds the
      * driver's handle with {@code session.getFactHandles()}.
      */
-    static KieSession session(Sequence sequence, Pattern... filters) {
+    static KieSession session(Sequence.Builder sequence, Pattern... filters) {
         CompositeBaseConfiguration conf = (CompositeBaseConfiguration) RuleBaseFactory.newKnowledgeBaseConfiguration();
         conf.setOption(EventProcessingOption.STREAM);
         SessionsAwareKnowledgeBase kbase = new SessionsAwareKnowledgeBase(new KnowledgeBaseImpl("ID", conf));
@@ -164,8 +164,7 @@ final class SessionSupport {
         pkg.addRule(rule);
         rule.addPattern(new Pattern(0, new ClassObjectType(Driver.class)));
 
-        sequence.setFilters(filters);
-        rule.addSequence(sequence);
+        rule.addSequence(sequence.filters(filters).build());
         kbase.addPackage(pkg);
 
         SessionConfiguration sessionConf = kbase.getSessionConfiguration();

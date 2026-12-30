@@ -20,7 +20,6 @@ package org.drools.mvel.integrationtests.phreak.sequencing;
 
 import org.drools.base.rule.Pattern;
 import org.drools.core.common.InternalFactHandle;
-import org.drools.base.reteoo.sequencing.signalprocessors.ConditionalSignalCounter;
 import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
@@ -30,12 +29,9 @@ import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate.LogicGateTim
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate.LogicGateTimerJobContext;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate.PropagationTimer;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate.TimeoutTimer;
-import org.drools.base.reteoo.sequencing.signalprocessors.LogicGateOutputSignalProcessor;
-import org.drools.base.reteoo.sequencing.signalprocessors.SignalIndex;
 import org.drools.base.reteoo.sequencing.Sequence;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
-import org.drools.base.reteoo.sequencing.steps.Step;
-import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
+import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.GateSpec;
 import org.drools.core.time.impl.DurationTimer;
 import org.drools.core.time.impl.PseudoClockScheduler;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,6 +41,8 @@ import org.kie.api.time.SessionPseudoClock;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.filter;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.gate;
 
 public class PhreakSequencerSignalProcessorTimerTest extends AbstractPhreakSequencerSubsequenceTest {
 
@@ -56,19 +54,10 @@ public class PhreakSequencerSignalProcessorTimerTest extends AbstractPhreakSeque
 
     @Test
     public void testTimeout() {
-        LogicGate gate1 = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask),0,
-                                        new int[] {0, 1}, // B and C
-                                        new int[] {0, 1}, // Each SignalAdapter must be in a unique index  for the Sequence
-                                        0);
-
-        gate1.setPropagationTimer(new TimeoutTimer(new DurationTimer(1000)));
-
-        gate1.setOutput(TerminatingSignalProcessor.get());
-
-        LogicCircuit circuit1 = new LogicCircuit(gate1);
-
-        Sequence seq = new Sequence(0, Step.of(circuit1));
-        seq.setFilters(new Pattern[]{bpattern, cpattern});
+        Sequence seq = Sequence.builder(0)
+                               .step(LogicCircuit.builder().root(gate(Gates::and).input(filter(0)).input(filter(1)).timer(new TimeoutTimer(new DurationTimer(1000)))))
+                               .filters(bpattern, cpattern)
+                               .build();
         rule.addSequence(seq);
         kbase.addPackage(pkg);
 
@@ -96,21 +85,10 @@ public class PhreakSequencerSignalProcessorTimerTest extends AbstractPhreakSeque
 
     @Test
     public void testTimeoutWithCountFailure() {
-        LogicGate gate1 = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask),0,
-                                        new int[] {0}, // B
-                                        new int[] {0},
-                                        0);
-
-        ConditionalSignalCounter counter = new ConditionalSignalCounter(0, 1L << 0, c -> c <= 2);
-        counter.setOutput(gate1);
-        gate1.setInputCounters(new ConditionalSignalCounter[] {counter});
-
-        gate1.setOutput(TerminatingSignalProcessor.get());
-
-        LogicCircuit circuit1 = new LogicCircuit(gate1);
-
-        Sequence seq = new Sequence(0, Step.of(circuit1));
-        seq.setFilters(new Pattern[]{bpattern});
+        Sequence seq = Sequence.builder(0)
+                               .step(LogicCircuit.builder().root(gate(Gates::and).input(filter(0).counter(c -> c <= 2))))
+                               .filters(bpattern)
+                               .build();
         rule.addSequence(seq);
         kbase.addPackage(pkg);
 
@@ -127,19 +105,10 @@ public class PhreakSequencerSignalProcessorTimerTest extends AbstractPhreakSeque
 
     @Test
     public void testDelayFromActivation() {
-        LogicGate gate1 = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask),0,
-                                        new int[] {0, 1}, // B and C
-                                        new int[] {0, 1}, // Each SignalAdapter must be in a unique index  for the Sequence
-                                        0);
-
-        gate1.setPropagationTimer(new DelayFromActivatedTimer(new DurationTimer(1000)));
-
-        gate1.setOutput(TerminatingSignalProcessor.get());
-
-        LogicCircuit circuit1 = new LogicCircuit(gate1);
-
-        Sequence seq = new Sequence(0, Step.of(circuit1));
-        seq.setFilters(new Pattern[]{bpattern, cpattern});
+        Sequence seq = Sequence.builder(0)
+                               .step(LogicCircuit.builder().root(gate(Gates::and).input(filter(0)).input(filter(1)).timer(new DelayFromActivatedTimer(new DurationTimer(1000)))))
+                               .filters(bpattern, cpattern)
+                               .build();
         rule.addSequence(seq);
         kbase.addPackage(pkg);
 
@@ -167,19 +136,10 @@ public class PhreakSequencerSignalProcessorTimerTest extends AbstractPhreakSeque
 
     @Test
     public void testDelayFromMatch() {
-        LogicGate gate1 = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask),0,
-                                        new int[] {0, 1}, // B and C
-                                        new int[] {0, 1}, // Each SignalAdapter must be in a unique index  for the Sequence
-                                        0);
-
-        gate1.setPropagationTimer(new DelayFromMatchTimer(new DurationTimer(1000)));
-
-        gate1.setOutput(TerminatingSignalProcessor.get());
-
-        LogicCircuit circuit1 = new LogicCircuit(gate1);
-
-        Sequence seq = new Sequence(0, Step.of(circuit1));
-        seq.setFilters(new Pattern[]{bpattern, cpattern});
+        Sequence seq = Sequence.builder(0)
+                               .step(LogicCircuit.builder().root(gate(Gates::and).input(filter(0)).input(filter(1)).timer(new DelayFromMatchTimer(new DurationTimer(1000)))))
+                               .filters(bpattern, cpattern)
+                               .build();
         rule.addSequence(seq);
         kbase.addPackage(pkg);
 
@@ -396,13 +356,12 @@ public class PhreakSequencerSignalProcessorTimerTest extends AbstractPhreakSeque
     @Test
     public void revertableChildWithDelayFromActivatedTimerThatMatchesAgainAfterItsReleaseSetsItsParentsBitAtOnce() {
         // one step: timedGate = XNOR(B, D), statusCanRevert, DelayFromActivatedTimer → bit 2 of parent = AND(C, timedGate) → terminates
-        timedGate = new LogicGate(LogicGate.XNOR, 0, new int[]{0, 1}, new int[]{0, 1}, 0, true);
-        timedGate.setPropagationTimer(new DelayFromActivatedTimer(new DurationTimer(DELAY_MILLIS)));
-        parent = new LogicGate(LogicGate.AND, 1, new int[]{2}, new int[]{2}, 1);
-        parent.setInputGates(timedGate);
-        parent.setOutput(TerminatingSignalProcessor.get());
-        timedGate.setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(parent, 2)));
-        install(new Sequence(0, Step.of(new LogicCircuit(timedGate, parent))), bpattern, dpattern, cpattern);
+        GateSpec delayedXnor = gate(LogicGate.XNOR).input(filter(0)).input(filter(1))
+                                                   .timer(new DelayFromActivatedTimer(new DurationTimer(DELAY_MILLIS)));
+        install(Sequence.builder(0).step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(2)).input(delayedXnor))),
+                bpattern, dpattern, cpattern);
+        timedGate = seq0.getGates()[0];
+        parent = seq0.getGates()[1];
         createSession();
         SequenceMemory memory = sequencerMemory.getSequenceMemory(seq0);
         assertThat(memory.isLogicGateMatched(timedGate)).as("XNOR with no input is true at activation").isTrue();
@@ -642,47 +601,38 @@ public class PhreakSequencerSignalProcessorTimerTest extends AbstractPhreakSeque
 
     private void installTimedGateOnBThenC(PropagationTimer timer) {
         // two steps: step 0 = timedGate AND(B) with the timer; step 1 = AND(C)
-        timedGate = new LogicGate(LogicGate.AND, 0, new int[]{0}, new int[]{0}, 0);
-        timedGate.setOutput(TerminatingSignalProcessor.get());
-        timedGate.setPropagationTimer(timer);
-        LogicGate cGate = new LogicGate(LogicGate.AND, 1, new int[]{1}, new int[]{1}, 0);
-        cGate.setOutput(TerminatingSignalProcessor.get());
-        install(new Sequence(0, Step.of(new LogicCircuit(timedGate)), Step.of(new LogicCircuit(cGate))), bpattern, cpattern);
+        install(Sequence.builder(0)
+                        .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0)).timer(timer)))
+                        .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(1)))),
+                bpattern, cpattern);
+        timedGate = seq0.getGates()[0];
     }
 
     private void installRevertableTimedGateOnBAndDThenC(int op, PropagationTimer timer) {
         // two steps: step 0 = timedGate op(B, D), statusCanRevert, with the timer; step 1 = AND(C)
-        timedGate = new LogicGate(op, 0, new int[]{0, 1}, new int[]{0, 1}, 0, true);
-        timedGate.setOutput(TerminatingSignalProcessor.get());
-        timedGate.setPropagationTimer(timer);
-        LogicGate cGate = new LogicGate(LogicGate.AND, 1, new int[]{2}, new int[]{2}, 0);
-        cGate.setOutput(TerminatingSignalProcessor.get());
-        install(new Sequence(0, Step.of(new LogicCircuit(timedGate)), Step.of(new LogicCircuit(cGate))), bpattern, dpattern, cpattern);
+        install(Sequence.builder(0)
+                        .step(LogicCircuit.builder().root(gate(op).input(filter(0)).input(filter(1)).timer(timer).revertable()))
+                        .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(2)))),
+                bpattern, dpattern, cpattern);
+        timedGate = seq0.getGates()[0];
     }
 
     private void installTimedInputGateUnderParentOr(PropagationTimer timer) {
         // two steps. Step 0: timedGate = AND(B) with the timer → bit 1 and dGate = AND(D) → bit 2 of orGate = OR(timedGate, dGate)
         // → bit 2 of parent = AND(C, orGate), the root. Step 1 = AND(E).
-        timedGate = new LogicGate(LogicGate.AND, 0, new int[]{0}, new int[]{0}, 0);
-        timedGate.setPropagationTimer(timer);
-        LogicGate dGate = new LogicGate(LogicGate.AND, 1, new int[]{1}, new int[]{1}, 0);
-        LogicGate orGate = new LogicGate(LogicGate.OR, 2, new int[0], new int[0], 2);
-        orGate.setInputGates(timedGate, dGate);
-        parent = new LogicGate(LogicGate.AND, 3, new int[]{2}, new int[]{2}, 1);
-        parent.setInputGates(orGate);
-        parent.setOutput(TerminatingSignalProcessor.get());
-        timedGate.setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(orGate, 1)));
-        dGate.setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(orGate, 2)));
-        orGate.setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(parent, 2)));
-        LogicGate eGate = new LogicGate(LogicGate.AND, 4, new int[]{3}, new int[]{3}, 0);
-        eGate.setOutput(TerminatingSignalProcessor.get());
-        install(new Sequence(0, Step.of(new LogicCircuit(timedGate, dGate, orGate, parent)), Step.of(new LogicCircuit(eGate))),
+        GateSpec orGate = gate(LogicGate.OR)
+                .input(gate(LogicGate.AND).input(filter(0)).timer(timer))
+                .input(gate(LogicGate.AND).input(filter(1)));
+        install(Sequence.builder(0)
+                        .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(2)).input(orGate)))
+                        .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(3)))),
                 bpattern, dpattern, cpattern, epattern);
+        timedGate = seq0.getGates()[0];
+        parent = seq0.getGates()[3];
     }
 
-    private void install(Sequence sequence, Pattern... filters) {
-        seq0 = sequence;
-        seq0.setFilters(filters);
+    private void install(Sequence.Builder sequence, Pattern... filters) {
+        seq0 = sequence.filters(filters).build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
     }

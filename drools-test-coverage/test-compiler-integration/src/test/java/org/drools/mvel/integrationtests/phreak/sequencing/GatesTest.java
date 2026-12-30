@@ -23,6 +23,7 @@ import java.util.stream.Stream;
 import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.LongBiPredicate;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
+import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -57,18 +58,15 @@ public class GatesTest {
 
     @Test
     public void testLogicGateTooManyInputsThrows() {
-        // Build an int[] of 65 filterIndexes/signalAdapterIndexes to exceed the limit.
-        int[] indexes = new int[65];
-        assertThatThrownBy(() -> new LogicGate((a, b) -> a == b, 0, indexes, indexes, 0))
+        assertThatThrownBy(() -> gateOf(65, 0).function((a, b) -> a == b).build())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("64");
     }
 
     @Test
     public void testLogicGateExactly64InputsAllowed() {
-        int[] indexes = new int[32];
         // 32 signal adapters + 32 input gates = 64 total — should not throw.
-        new LogicGate((a, b) -> a == b, 0, indexes, indexes, 32);
+        gateOf(32, 32).function((a, b) -> a == b).build();
     }
     // XOR: true when exactly one bit of allMatched is set in currentMatched.
     @Test
@@ -158,7 +156,7 @@ public class GatesTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("opsAndTheirReferenceFunctions")
     public void opSwitchAgreesWithGatesFunctionForEveryInputOfAThreeInputGate(String name, int op, LongBiPredicate reference) {
-        LogicGate threeInputGate = new LogicGate(op, 0, new int[]{0, 1, 2}, new int[]{0, 1, 2}, 0);
+        LogicGate threeInputGate = gateOf(3, 0).function(op).build();
         long allMatched = 0b111L;
 
         for (long current = 0L; current <= allMatched; current++) {
@@ -172,8 +170,7 @@ public class GatesTest {
     @MethodSource("opsAndTheirReferenceFunctions")
     public void opSwitchAgreesWithGatesFunctionAtTheEdgesOfASixtyFourInputGate(String name, int op, LongBiPredicate reference) {
         // 32 signal adapters + 32 input gates: allMatched is every bit of the long, -1L
-        int[] indexes = new int[32];
-        LogicGate sixtyFourInputGate = new LogicGate(op, 0, indexes, indexes, 32);
+        LogicGate sixtyFourInputGate = gateOf(32, 32).function(op).build();
         long allMatched = -1L;
 
         for (long current : new long[]{0L, 1L, Long.MIN_VALUE, Long.MAX_VALUE, -1L}) {
@@ -186,7 +183,7 @@ public class GatesTest {
     @Test
     public void gateBuiltWithAPredicateIsCustomAndEvaluatesItsPredicate() {
         // true only for inputs 1 and 3 of 3 together, which no built-in op computes
-        LogicGate customGate = new LogicGate((current, all) -> current == 0b101L, 0, new int[]{0, 1, 2}, new int[]{0, 1, 2}, 0);
+        LogicGate customGate = gateOf(3, 0).function((current, all) -> current == 0b101L).build();
 
         assertThat(customGate.matches(0b101L)).isTrue();
         assertThat(customGate.matches(0b111L)).isFalse();
@@ -194,17 +191,24 @@ public class GatesTest {
     }
 
     @Test
-    public void opConstructorRejectsCustomAndOpsOutOfRange() {
-        int[] oneInput = {0};
+    public void opOfABuiltGateMayNotBeCustomOrOutOfRange() {
         for (int op : new int[]{LogicGate.CUSTOM, -1, LogicGate.CUSTOM + 1}) {
-            assertThatThrownBy(() -> new LogicGate(op, 0, oneInput, oneInput, 0))
+            assertThatThrownBy(() -> gateOf(1, 0).function(op).build())
                     .as("op %d", op)
                     .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("got " + op);
-            assertThatThrownBy(() -> new LogicGate(op, 0, oneInput, oneInput, 0, true))
+                    .hasMessageContaining("got op " + op);
+            assertThatThrownBy(() -> gateOf(1, 0).function(op).revertable().build())
                     .as("op %d with statusCanRevert", op)
                     .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("got " + op);
+                    .hasMessageContaining("got op " + op);
         }
+    }
+
+    private static LogicGate.Builder gateOf(int filterInputs, int inputGates) {
+        LogicGate.Builder gate = LogicGate.builder(0).inputGates(inputGates).output(TerminatingSignalProcessor.get());
+        for (int i = 0; i < filterInputs; i++) {
+            gate.filterBinding(i, i);
+        }
+        return gate;
     }
 }

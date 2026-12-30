@@ -29,10 +29,6 @@ public class LogicCircuit {
 
     private final boolean completesAtActivation;
 
-        public LogicCircuit(LogicGate... gates) {
-            this(false, gates);
-        }
-
         private LogicCircuit(boolean completesAtActivation, LogicGate[] gates) {
             if (gates.length > Long.SIZE) {
                 throw new IllegalArgumentException("LogicCircuit: supports at most 64 gates; got " + gates.length);

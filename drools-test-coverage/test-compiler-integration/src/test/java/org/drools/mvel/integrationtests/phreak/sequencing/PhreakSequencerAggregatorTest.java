@@ -23,16 +23,11 @@ import java.util.List;
 import java.util.function.Consumer;
 
 import org.drools.base.reteoo.sequencing.Sequence;
-import org.drools.base.reteoo.sequencing.Sequence.LoopController;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
-import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
-import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
 import org.drools.base.reteoo.sequencing.steps.AbstractStep.FailStackFailureHandler;
 import org.drools.base.reteoo.sequencing.steps.AggregatorStep;
-import org.drools.base.reteoo.sequencing.steps.Step;
-import org.drools.base.rule.Pattern;
 import org.drools.base.util.CircularArrayList;
 import org.drools.core.common.InternalFactHandle;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,6 +36,8 @@ import org.kie.api.runtime.rule.FactHandle;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.filter;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.gate;
 
 public class PhreakSequencerAggregatorTest extends AbstractPhreakSequencerSubsequenceTest {
 
@@ -55,35 +52,22 @@ public class PhreakSequencerAggregatorTest extends AbstractPhreakSequencerSubseq
 
     private void parentWithALoopingAggregatorChild(Consumer<SequenceMemory> aggregator) {
         // Parent: B on filter 0, the aggregator child, D on filter 2. Child: two C steps on filter 1, three passes, result in slot 3.
-        LogicCircuit circuit1 = getLogicCircuit(0, 0, 0);
-        LogicCircuit circuit2 = getLogicCircuit(0, 1, 0);
-        LogicCircuit circuit3 = getLogicCircuit(1, 1, 1);
-        LogicCircuit circuit4 = getLogicCircuit(1, 2, 1);
+        seq1 = Sequence.builder(1).step(on(1)).step(on(1))
+                       .loop(m -> m.getCount() < 2)
+                       .onEnd(aggregator)
+                       .recordsEvents()
+                       .outputSlot(OUTPUT_SLOT)
+                       .build();
 
-        seq1 = new Sequence(1, null, aggregator, true, OUTPUT_SLOT, Step.of(circuit2), Step.of(circuit3));
-        seq1.setController(new LoopController(m -> m.getCount() < 2));
-
-        seq0 = new Sequence(0, Step.of(circuit1), Step.aggregate(seq1), Step.of(circuit4));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern});
+        seq0 = Sequence.builder(0).step(on(0)).aggregate(seq1).step(on(2)).filters(bpattern, cpattern, dpattern).build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
 
         createSession();
     }
 
-    private LogicCircuit getLogicCircuit(int gateIndex, int filterIndex, int adapterIndex) {
-        LogicGate gate1 = get1InputLogicGate(gateIndex, filterIndex, adapterIndex);
-        gate1.setOutput(TerminatingSignalProcessor.get());
-        LogicCircuit circuit1 = new LogicCircuit(gate1);
-        return circuit1;
-    }
-
-    private static LogicGate get1InputLogicGate(int gateIndex, int filterIndex, int adapterIndex) {
-        LogicGate gate1 = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask), gateIndex,
-                                        new int[]{filterIndex},
-                                        new int[]{adapterIndex},
-                                        0);
-        return gate1;
+    private static LogicCircuit.Builder on(int filterIndex) {
+        return LogicCircuit.builder().root(gate(Gates::and).input(filter(filterIndex)));
     }
 
     @Test
@@ -153,9 +137,11 @@ public class PhreakSequencerAggregatorTest extends AbstractPhreakSequencerSubseq
     }
 
     private static Sequence childOfOneCStep(boolean recordsEvents, int outputSlot) {
-        LogicGate gate = get1InputLogicGate(0, 1, 0);
-        gate.setOutput(TerminatingSignalProcessor.get());
-        return new Sequence(1, null, null, recordsEvents, outputSlot, Step.of(new LogicCircuit(gate)));
+        Sequence.Builder child = Sequence.builder(1).step(on(1)).outputSlot(outputSlot);
+        if (recordsEvents) {
+            child.recordsEvents();
+        }
+        return child.build();
     }
 
     @Test
@@ -178,9 +164,9 @@ public class PhreakSequencerAggregatorTest extends AbstractPhreakSequencerSubseq
 
     @Test
     public void stepAggregateOverAChildThatDoesNotRecordFailsWhenTheParentIsBuilt() {
-        Sequence child = childOfOneCStep(false, OUTPUT_SLOT);
+        Sequence.Builder parent = Sequence.builder(0).aggregate(childOfOneCStep(false, OUTPUT_SLOT));
 
-        assertThatThrownBy(() -> new Sequence(0, Step.aggregate(child)))
+        assertThatThrownBy(parent::build)
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("must record events and have an output slot");
     }
@@ -189,7 +175,7 @@ public class PhreakSequencerAggregatorTest extends AbstractPhreakSequencerSubseq
     public void stepAggregateOverARecordingChildWithAnOutputSlotBuildsAnAggregatorStepThatOwnsNothingOfItsOwn() {
         Sequence child = childOfOneCStep(true, OUTPUT_SLOT);
 
-        Sequence parent = new Sequence(0, Step.aggregate(child));
+        Sequence parent = Sequence.builder(0).aggregate(child).build();
 
         assertThat(parent.getSteps()[0]).isInstanceOf(AggregatorStep.class);
         assertThat(((AggregatorStep) parent.getSteps()[0]).getChildSequence()).isSameAs(child);

@@ -55,7 +55,7 @@ public class Sequence implements RuleConditionElement {
 
     private final String label;
 
-    private Pattern[] filters;
+    private final Pattern[] filters;
 
     private final Step[] steps;
 
@@ -63,7 +63,7 @@ public class Sequence implements RuleConditionElement {
 
     private int[] ownedSlots;
 
-    private SequenceController controller;
+    private final SequenceController controller;
 
     private final Consumer<SequenceMemory> onStart;
 
@@ -76,22 +76,6 @@ public class Sequence implements RuleConditionElement {
     private final boolean completesWithoutEvent;
 
     private final String[] stepLabels;
-
-    public Sequence(int sequenceIndex, StepFactory... stepFactories) {
-        this(sequenceIndex, null, null, DefaultController.getInstance(), null, null, false, -1, stepFactories, false,
-             new String[stepFactories.length]);
-    }
-
-    public Sequence(int sequenceIndex, Consumer<SequenceMemory> onStart, Consumer<SequenceMemory> onEnd, StepFactory... stepFactories) {
-        this(sequenceIndex, null, null, DefaultController.getInstance(), onStart, onEnd, false, -1, stepFactories, false,
-             new String[stepFactories.length]);
-    }
-
-    public Sequence(int sequenceIndex, Consumer<SequenceMemory> onStart, Consumer<SequenceMemory> onEnd,
-                    boolean recordsEvents, int outputSlot, StepFactory... stepFactories) {
-        this(sequenceIndex, null, null, DefaultController.getInstance(), onStart, onEnd, recordsEvents, outputSlot, stepFactories, false,
-             new String[stepFactories.length]);
-    }
 
     private Sequence(int sequenceIndex, String label, Pattern[] filters, SequenceController controller,
                      Consumer<SequenceMemory> onStart, Consumer<SequenceMemory> onEnd,
@@ -118,12 +102,14 @@ public class Sequence implements RuleConditionElement {
         populateLogicGates();
     }
 
-    private Sequence(int sequenceIndex, String label, Step[] steps, Consumer<SequenceMemory> onStart, Consumer<SequenceMemory> onEnd,
+    private Sequence(int sequenceIndex, String label, Pattern[] filters, SequenceController controller, Step[] steps,
+                     Consumer<SequenceMemory> onStart, Consumer<SequenceMemory> onEnd,
                      boolean recordsEvents, int outputSlot, boolean completesWithoutEvent, String[] stepLabels) {
         this.sequenceIndex = sequenceIndex;
         this.label = label;
+        this.filters = filters;
+        this.controller = controller;
         this.steps = steps;
-        this.controller = DefaultController.getInstance();
         this.onStart = onStart;
         this.onEnd = onEnd;
         this.recordsEvents = recordsEvents;
@@ -138,10 +124,6 @@ public class Sequence implements RuleConditionElement {
 
     public Pattern[] getFilters() {
         return filters;
-    }
-
-    public void setFilters(Pattern[] filters) {
-        this.filters = filters;
     }
 
     public void populateLogicGates() {
@@ -241,12 +223,10 @@ public class Sequence implements RuleConditionElement {
 
     @Override
     public RuleConditionElement clone() {
-        Sequence clone = new Sequence(sequenceIndex, this.label, this.steps, this.onStart, this.onEnd, this.recordsEvents, this.outputSlot,
-                                      this.completesWithoutEvent, this.stepLabels);
+        Sequence clone = new Sequence(sequenceIndex, this.label, this.filters, this.controller, this.steps, this.onStart, this.onEnd,
+                                      this.recordsEvents, this.outputSlot, this.completesWithoutEvent, this.stepLabels);
         clone.gates      = this.gates;
         clone.ownedSlots = this.ownedSlots;
-        clone.filters    = this.filters;
-        clone.controller = this.controller;
         return clone;
     }
 
@@ -272,10 +252,6 @@ public class Sequence implements RuleConditionElement {
 
     public SequenceController getController() {
         return controller;
-    }
-
-    public void setController(SequenceController controller) {
-        this.controller = controller;
     }
 
     public void start(SequenceMemory memory, ValueResolver valueResolver) {

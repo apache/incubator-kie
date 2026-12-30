@@ -18,18 +18,12 @@
  */
 package org.drools.mvel.integrationtests.phreak.sequencing;
 
-import org.drools.base.rule.Pattern;
 import org.drools.core.common.InternalFactHandle;
 import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
-import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate.DelayFromMatchTimer;
-import org.drools.base.reteoo.sequencing.signalprocessors.VetoSignalProcessor;
 import org.drools.base.reteoo.sequencing.Sequence;
-import org.drools.base.reteoo.sequencing.Sequence.LoopController;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
-import org.drools.base.reteoo.sequencing.steps.Step;
-import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
 import org.drools.core.time.impl.DurationTimer;
 import org.drools.core.time.impl.PseudoClockScheduler;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,34 +36,26 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.filter;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.gate;
 
 public class PhreakSequencerSequenceLoopTest extends AbstractPhreakSequencerSubsequenceTest {
+
+    private Sequence.Builder sequence;
 
     @BeforeEach
     public void setup() {
         initKBaseWithEmptyRule();
 
-        LogicGate gate1 = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask),0,
-                                        new int[] {0}, // B
-                                        new int[] {0}, //
-                                        0);
-        gate1.setOutput(TerminatingSignalProcessor.get());
-        LogicCircuit circuit1 = new LogicCircuit(gate1);
-
-        LogicGate gate2 = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask),1,
-                                        new int[] {1}, // C
-                                        new int[] {1}, //
-                                        0);
-        gate2.setOutput(TerminatingSignalProcessor.get());
-        LogicCircuit circuit2 = new LogicCircuit(gate2);
-
-        seq0 = new Sequence(0, Step.of(circuit1), Step.of(circuit2));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern, epattern});
+        sequence = Sequence.builder(0)
+                           .step(LogicCircuit.builder().root(gate(Gates::and).input(filter(0))))
+                           .step(LogicCircuit.builder().root(gate(Gates::and).input(filter(1))))
+                           .filters(bpattern, cpattern, dpattern, epattern);
     }
 
     @Test
     public void testSequenceLoopConstraint() {
-        seq0.setController(new LoopController(m -> m.getCount() < 2));
+        seq0 = sequence.loop(m -> m.getCount() < 2).build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
 
@@ -102,7 +88,7 @@ public class PhreakSequencerSequenceLoopTest extends AbstractPhreakSequencerSubs
     // ---- Plan 3.3: the loop as specified. Two steps, B then C, unless a test says otherwise. ----
 
     private void installLoop(int bound) {
-        seq0.setController(new LoopController(m -> m.getCount() < bound));
+        seq0 = sequence.loop(m -> m.getCount() < bound).build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
     }
@@ -137,10 +123,10 @@ public class PhreakSequencerSequenceLoopTest extends AbstractPhreakSequencerSubs
     @Test
     public void predicateSeesThePassesEndedBeforeTheOneThatHasJustEndedAndTheCountDuringPassKIsKMinusOne() {
         List<Integer> seenByPredicate = new ArrayList<>();
-        seq0.setController(new LoopController(m -> {
+        seq0 = sequence.loop(m -> {
             seenByPredicate.add(m.getCount());
             return m.getCount() < 2;
-        }));
+        }).build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
         createSession();
@@ -183,15 +169,11 @@ public class PhreakSequencerSequenceLoopTest extends AbstractPhreakSequencerSubs
 
     @Test
     public void vetoDuringPassTwoOfAThreePassLoopDiscardsTheAttemptAndTheRuleFiresAfterThreeFurtherPasses() {
-        // Step 1 also holds a veto gate on D (filter 2, adapter 2): a D event while step 1 waits restarts the attempt.
-        LogicGate bGate = new LogicGate(Gates::and, 0, new int[]{0}, new int[]{0}, 0);
-        bGate.setOutput(TerminatingSignalProcessor.get());
-        LogicGate cGate = new LogicGate(Gates::and, 1, new int[]{1}, new int[]{1}, 0);
-        cGate.setOutput(TerminatingSignalProcessor.get());
-        LogicGate vetoGate = new LogicGate(Gates::and, 2, new int[]{2}, new int[]{2}, 0);
-        vetoGate.setOutput(VetoSignalProcessor.get());
-        seq0 = new Sequence(0, Step.of(new LogicCircuit(bGate)), Step.of(new LogicCircuit(cGate, vetoGate)));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern});
+        // Step 1 also holds a veto gate on D (filter 2): a D event while step 1 waits restarts the attempt.
+        sequence = Sequence.builder(0)
+                           .step(LogicCircuit.builder().root(gate(Gates::and).input(filter(0))))
+                           .step(LogicCircuit.builder().root(gate(Gates::and).input(filter(1))).vetoGate(gate(Gates::and).input(filter(2))))
+                           .filters(bpattern, cpattern, dpattern);
         installLoop(2);
         createSession();
         SequenceMemory memory = sequencerMemory.getSequenceMemory(seq0);
@@ -218,11 +200,9 @@ public class PhreakSequencerSequenceLoopTest extends AbstractPhreakSequencerSubs
     @Test
     public void loopingStepWithADelayFromMatchTimerReleasesEachPassAtItsOwnDelay() {
         // One step: the B gate holds its match for 1000 ms before the step ends; three passes.
-        LogicGate bGate = new LogicGate(Gates::and, 0, new int[]{0}, new int[]{0}, 0);
-        bGate.setPropagationTimer(new DelayFromMatchTimer(new DurationTimer(1000)));
-        bGate.setOutput(TerminatingSignalProcessor.get());
-        seq0 = new Sequence(0, Step.of(new LogicCircuit(bGate)));
-        seq0.setFilters(new Pattern[]{bpattern});
+        sequence = Sequence.builder(0)
+                           .step(LogicCircuit.builder().root(gate(Gates::and).input(filter(0)).timer(new DelayFromMatchTimer(new DurationTimer(1000)))))
+                           .filters(bpattern);
         installLoop(2);
         createSession();
         SequenceMemory memory = sequencerMemory.getSequenceMemory(seq0);

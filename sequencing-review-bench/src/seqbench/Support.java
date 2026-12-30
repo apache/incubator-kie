@@ -15,7 +15,6 @@ import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
 import org.drools.base.reteoo.sequencing.signalprocessors.SignalIndex;
 import org.drools.base.reteoo.sequencing.signalprocessors.SignalProcessor;
-import org.drools.base.reteoo.sequencing.steps.Step;
 import org.drools.base.rule.ContextEntry;
 import org.drools.base.rule.Declaration;
 import org.drools.base.rule.constraint.AlphaNodeFieldConstraint;
@@ -28,8 +27,9 @@ final class Support {
     private Support() { }
 
     static SequenceMemory memory(SequencerMemory sequencerMemory, int gates, int adapters) {
-        LogicGate gate = new LogicGate(LogicGate.AND, 0, new int[]{0}, new int[]{0}, 0);
-        Sequence sequence = new Sequence(0, Step.of(new LogicCircuit(gate)));
+        Sequence sequence = Sequence.builder(0)
+                                    .step(LogicCircuit.builder().root(LogicCircuit.gate(LogicGate.AND).input(LogicCircuit.filter(0))))
+                                    .build();
         return new SequenceMemory(sequencerMemory, sequence, new CircularArrayList<>(Object.class, 8),
                                   new SignalAdapter[adapters], new long[gates], new long[0]);
     }

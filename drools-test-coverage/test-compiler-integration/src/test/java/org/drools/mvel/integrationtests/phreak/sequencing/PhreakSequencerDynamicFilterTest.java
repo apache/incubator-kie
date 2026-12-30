@@ -33,13 +33,11 @@ import org.drools.base.reteoo.SignalAdapter;
 import org.drools.base.reteoo.sequencing.Sequence;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 import org.drools.base.reteoo.sequencing.SequencerMemory;
-import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
 import org.drools.base.reteoo.sequencing.signalprocessors.SignalProcessor;
 import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
 import org.drools.base.reteoo.sequencing.signalprocessors.VetoSignalProcessor;
-import org.drools.base.reteoo.sequencing.steps.Step;
 import org.drools.base.rule.ContextEntry;
 import org.drools.base.rule.Declaration;
 import org.drools.base.rule.MutableTypeConstraint;
@@ -50,6 +48,8 @@ import org.junit.jupiter.api.Test;
 import org.kie.api.runtime.rule.FactHandle;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.filter;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.gate;
 
 public class PhreakSequencerDynamicFilterTest extends AbstractPhreakSequencerSubsequenceTest {
 
@@ -58,10 +58,8 @@ public class PhreakSequencerDynamicFilterTest extends AbstractPhreakSequencerSub
         // Step 0: F0, true for a BEvent "x" with the key of the tuple's A, into a gate whose output restarts the
         // sequence. Step 1: F1, never reached. Two tuples, A(0) and A(1), wait on F0.
         initKBaseWithEmptyRule();
-        CountingGate restartingGate = new CountingGate(0, new int[]{0}, new int[]{0});
-        restartingGate.setOutput(VetoSignalProcessor.get());
-        LogicGate step1Gate = terminatingGate(1, 1);
-        install(new Sequence(0, Step.of(new LogicCircuit(restartingGate)), Step.of(new LogicCircuit(step1Gate))),
+        CountingOutput restarting = new CountingOutput(VetoSignalProcessor.get());
+        install(Sequence.builder(0).step(on(0).output(restarting)).step(on(1)),
                 betaPattern((anchor, event) -> event.getText().equals("x") && anchor.getObject().equals(event.getObject())),
                 betaPattern((anchor, event) -> false));
 
@@ -76,8 +74,8 @@ public class PhreakSequencerDynamicFilterTest extends AbstractPhreakSequencerSub
         session.insert(new BEvent(0, "x"));
         session.fireAllRules();
 
-        assertThat(restartingGate.received(first)).as("the restarting event reached the first tuple once").isEqualTo(1);
-        assertThat(restartingGate.received(second)).as("the event has the first tuple's key").isZero();
+        assertThat(restarting.received(first)).as("the restarting event reached the first tuple once").isEqualTo(1);
+        assertThat(restarting.received(second)).as("the event has the first tuple's key").isZero();
         assertThat(first.getStep()).as("restarted to the same step").isZero();
         assertThat(first.getStepEpoch()).as("one restart, not a second one from the new adapter").isEqualTo(stepEpochBefore + 1);
         assertThat(firstAdapter.isActive()).isTrue();
@@ -87,8 +85,8 @@ public class PhreakSequencerDynamicFilterTest extends AbstractPhreakSequencerSub
 
         session.insert(new BEvent(0, "x"));                // the adapter registered again is reached by a later event
         session.fireAllRules();
-        assertThat(restartingGate.received(first)).isEqualTo(2);
-        assertThat(restartingGate.received(second)).isZero();
+        assertThat(restarting.received(first)).isEqualTo(2);
+        assertThat(restarting.received(second)).isZero();
         assertThat(first.getStepEpoch()).isEqualTo(stepEpochBefore + 2);
     }
 
@@ -100,10 +98,8 @@ public class PhreakSequencerDynamicFilterTest extends AbstractPhreakSequencerSub
         DynamicFilter[] f0 = new DynamicFilter[1];
         SignalAdapter[] slot0WhenTheSecondWasTested = new SignalAdapter[1];
         boolean[] secondTested = new boolean[1];
-        CountingGate step0Gate = new CountingGate(0, new int[]{0}, new int[]{0});
-        step0Gate.setOutput(TerminatingSignalProcessor.get());
-        LogicGate step1Gate = terminatingGate(1, 1);
-        install(new Sequence(0, Step.of(new LogicCircuit(step0Gate)), Step.of(new LogicCircuit(step1Gate))),
+        CountingOutput step0Output = new CountingOutput(TerminatingSignalProcessor.get());
+        install(Sequence.builder(0).step(on(0).output(step0Output)).step(on(1)),
                 betaPattern((anchor, event) -> {
                     if (anchor.getObject().equals(1)) {
                         secondTested[0] = true;
@@ -125,8 +121,8 @@ public class PhreakSequencerDynamicFilterTest extends AbstractPhreakSequencerSub
 
         assertThat(secondTested[0]).isTrue();
         assertThat(slot0WhenTheSecondWasTested[0]).as("the first tuple had left F0, its slot freed in place").isNull();
-        assertThat(step0Gate.received(first)).isEqualTo(1);
-        assertThat(step0Gate.received(second)).as("the second tuple received the event once").isEqualTo(1);
+        assertThat(step0Output.received(first)).isEqualTo(1);
+        assertThat(step0Output.received(second)).as("the second tuple received the event once").isEqualTo(1);
         assertThat(first.getStep()).isEqualTo(1);
         assertThat(second.getStep()).isEqualTo(1);
         assertThat(f0[0].slotsInUse()).as("both slots closed when the delivery ended").isZero();
@@ -140,10 +136,8 @@ public class PhreakSequencerDynamicFilterTest extends AbstractPhreakSequencerSub
         // on F0 in slots 0, 1 and 2.
         initKBaseWithEmptyRule();
         TaskOutput output = new TaskOutput();
-        CountingGate step0Gate = new CountingGate(0, new int[]{0}, new int[]{0});
-        step0Gate.setOutput(output);
-        LogicGate step1Gate = terminatingGate(1, 1);
-        install(new Sequence(0, Step.of(new LogicCircuit(step0Gate)), Step.of(new LogicCircuit(step1Gate))),
+        CountingOutput step0Output = new CountingOutput(output);
+        install(Sequence.builder(0).step(on(0).output(step0Output)).step(on(1)),
                 betaPattern((anchor, event) -> event.getText().equals("x") && anchor.getObject().equals(event.getObject())),
                 betaPattern((anchor, event) -> event.getText().equals("y")));
 
@@ -168,9 +162,9 @@ public class PhreakSequencerDynamicFilterTest extends AbstractPhreakSequencerSub
 
         assertThat(slotsInUseAfterTheInnerDelivery[0]).as("no slot closed inside the outer delivery").isEqualTo(3);
         assertThat(freedSlots).as("first and third tuples' slots freed in place").containsExactly(true, false, true);
-        assertThat(step0Gate.received(first)).isEqualTo(1);
-        assertThat(step0Gate.received(second)).as("neither event has the second tuple's key").isZero();
-        assertThat(step0Gate.received(third)).as("the inner event only").isEqualTo(1);
+        assertThat(step0Output.received(first)).isEqualTo(1);
+        assertThat(step0Output.received(second)).as("neither event has the second tuple's key").isZero();
+        assertThat(step0Output.received(third)).as("the inner event only").isEqualTo(1);
         assertThat(first.getStep()).isEqualTo(1);
         assertThat(second.getStep()).isZero();
         assertThat(third.getStep()).isEqualTo(1);
@@ -182,9 +176,8 @@ public class PhreakSequencerDynamicFilterTest extends AbstractPhreakSequencerSub
         assertThat(nodeMemory.getFilters()[1].slotsInUse()).isEqualTo(2);
     }
 
-    private void install(Sequence sequence, Pattern... filters) {
-        seq0 = sequence;
-        seq0.setFilters(filters);
+    private void install(Sequence.Builder sequence, Pattern... filters) {
+        seq0 = sequence.filters(filters).build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
     }
@@ -200,10 +193,8 @@ public class PhreakSequencerDynamicFilterTest extends AbstractPhreakSequencerSub
         return handle;
     }
 
-    private static LogicGate terminatingGate(int gateIndex, int filterIndex) {
-        LogicGate gate = new LogicGate(Gates::and, gateIndex, new int[]{filterIndex}, new int[]{gateIndex}, 0);
-        gate.setOutput(TerminatingSignalProcessor.get());
-        return gate;
+    private static LogicCircuit.Builder on(int filterIndex) {
+        return LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(filterIndex)));
     }
 
     private static Pattern betaPattern(BiPredicate<A, BEvent> test) {
@@ -219,12 +210,16 @@ public class PhreakSequencerDynamicFilterTest extends AbstractPhreakSequencerSub
         return slot.getInt(adapter);
     }
 
-    /** An AND gate that counts, for each sequence memory, the signals its filters deliver to it. */
-    private static class CountingGate extends LogicGate {
+    /**
+     * The output of a gate with one input, which propagates every signal it receives: counts, for each sequence memory,
+     * the signals the filter delivers to the gate, then passes each on.
+     */
+    private static class CountingOutput extends SignalProcessor {
+        private final SignalProcessor next;
         private final Map<SequenceMemory, Integer> received = new IdentityHashMap<>();
 
-        CountingGate(int gateIndex, int[] filterIndexes, int[] signalAdapterIndexes) {
-            super(Gates::and, gateIndex, filterIndexes, signalAdapterIndexes, 0);
+        CountingOutput(SignalProcessor next) {
+            this.next = next;
         }
 
         int received(SequenceMemory memory) {
@@ -232,9 +227,18 @@ public class PhreakSequencerDynamicFilterTest extends AbstractPhreakSequencerSub
         }
 
         @Override
-        public void consume(long signalBitMask, SequenceMemory memory, ValueResolver valueResolver) {
+        public void consume(SequenceMemory memory, ValueResolver valueResolver) {
             received.merge(memory, 1, Integer::sum);
-            super.consume(signalBitMask, memory, valueResolver);
+            next.consume(memory, valueResolver);
+        }
+
+        @Override
+        public void consume(long signalBitMask, SequenceMemory memory, ValueResolver valueResolver) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        protected void reset(SequenceMemory memory, ValueResolver valueResolver) {
         }
     }
 

@@ -21,19 +21,17 @@ package org.drools.mvel.integrationtests.phreak.sequencing;
 import org.drools.base.reteoo.SignalAdapter;
 import org.drools.base.reteoo.sequencing.Sequence;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
+import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.GateSpec;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
-import org.drools.base.reteoo.sequencing.signalprocessors.LogicGateOutputSignalProcessor;
-import org.drools.base.reteoo.sequencing.signalprocessors.SignalIndex;
-import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
 import org.drools.base.reteoo.sequencing.signalprocessors.VetoSignalProcessor;
-import org.drools.base.reteoo.sequencing.steps.Step;
-import org.drools.base.reteoo.sequencing.steps.Step.StepFactory;
 import org.drools.base.rule.Pattern;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.filter;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.gate;
 
 public class PhreakSequencerMatchedMaskTest extends AbstractPhreakSequencerSubsequenceTest {
 
@@ -43,21 +41,14 @@ public class PhreakSequencerMatchedMaskTest extends AbstractPhreakSequencerSubse
         //   bLeaf (filter 0) and cLeaf (filter 1) → XOR gate, statusCanRevert, reversion output VetoSignalProcessor
         //   XOR gate and dLeaf (filter 2) → AND gate, statusCanRevert because its XOR input can revert → terminates
         initKBaseWithEmptyRule();
-        LogicGate bLeaf = new LogicGate(LogicGate.AND, 0, new int[]{0}, new int[]{0}, 0);
-        LogicGate cLeaf = new LogicGate(LogicGate.AND, 1, new int[]{1}, new int[]{1}, 0);
-        LogicGate xorGate = new LogicGate(LogicGate.XOR, 2, new int[0], new int[0], 2, true);
-        xorGate.setInputGates(bLeaf, cLeaf);
-        xorGate.setReversionOutput(VetoSignalProcessor.get());
-        LogicGate dLeaf = new LogicGate(LogicGate.AND, 3, new int[]{2}, new int[]{2}, 0);
-        LogicGate andGate = new LogicGate(LogicGate.AND, 4, new int[0], new int[0], 2, true);
-        andGate.setInputGates(xorGate, dLeaf);
-        andGate.setOutput(TerminatingSignalProcessor.get());
-        bLeaf.setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(xorGate, 1)));
-        cLeaf.setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(xorGate, 2)));
-        xorGate.setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(andGate, 1)));
-        dLeaf.setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(andGate, 2)));
-        install(new Sequence(0, Step.of(new LogicCircuit(bLeaf, cLeaf, xorGate, dLeaf, andGate))),
+        GateSpec oneOfBAndC = gate(LogicGate.XOR)
+                .input(gate(LogicGate.AND).input(filter(0)))
+                .input(gate(LogicGate.AND).input(filter(1)))
+                .reversionOutput(VetoSignalProcessor.get());
+        install(Sequence.builder(0).step(LogicCircuit.builder().root(gate(LogicGate.AND).input(oneOfBAndC).input(gate(LogicGate.AND).input(filter(2))))),
                 bpattern, cpattern, dpattern);
+        LogicGate xorGate = seq0.getGates()[2];
+        LogicGate andGate = seq0.getGates()[4];
         createSession();
         SequenceMemory memory = sequencerMemory.getSequenceMemory(seq0);
 
@@ -82,21 +73,19 @@ public class PhreakSequencerMatchedMaskTest extends AbstractPhreakSequencerSubse
     }
 
     @Test
-    public void circuitOfSixtyFiveGatesIsRejectedBeforeAnyGateGetsABit() {
-        LogicGate[] gates = gates(Long.SIZE + 1);
+    public void circuitOfSixtyFiveGatesIsRejected() {
+        LogicCircuit.Builder circuit = circuitOf(Long.SIZE + 1);
 
-        assertThatThrownBy(() -> new LogicCircuit(gates))
+        assertThatThrownBy(circuit::build)
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("LogicCircuit: supports at most 64 gates; got 65");
-        assertThat(gates[0].getMatchedBit()).isZero();
     }
 
     @Test
     public void circuitOfSixtyFourGatesGivesEachGateItsPositionAsItsBitUpToTheSignBit() {
         LogicGate[] gates = gates(Long.SIZE);
 
-        new LogicCircuit(gates);
-
+        assertThat(gates).hasSize(Long.SIZE);
         for (int i = 0; i < gates.length; i++) {
             assertThat(gates[i].getMatchedBit()).as("gate at position %d", i).isEqualTo(1L << i);
         }
@@ -109,23 +98,19 @@ public class PhreakSequencerMatchedMaskTest extends AbstractPhreakSequencerSubse
         // Gate indexes run 0..99 across the sequence; the matched bits are 1 and 2 in every step.
         initKBaseWithEmptyRule();
         int steps = 50;
-        StepFactory[] stepFactories = new StepFactory[steps];
-        LogicGate[] leaves = new LogicGate[steps];
+        Sequence.Builder sequence = Sequence.builder(0);
         for (int step = 0; step < steps; step++) {
-            leaves[step] = new LogicGate(LogicGate.AND, 2 * step, new int[]{0}, new int[]{step}, 0);
-            LogicGate stepGate = new LogicGate(LogicGate.AND, 2 * step + 1, new int[0], new int[0], 1);
-            stepGate.setInputGates(leaves[step]);
-            stepGate.setOutput(TerminatingSignalProcessor.get());
-            leaves[step].setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(stepGate, 1)));
-            stepFactories[step] = Step.of(new LogicCircuit(leaves[step], stepGate));
+            sequence.step(LogicCircuit.builder().root(gate(LogicGate.AND).input(gate(LogicGate.AND).input(filter(0)))));
         }
-        install(new Sequence(0, stepFactories), bpattern);
+        install(sequence, bpattern);
+        LogicGate firstLeaf = seq0.getGates()[0];
+        LogicGate leafOfStepForty = seq0.getGates()[80];
         createSession();
         SequenceMemory memory = sequencerMemory.getSequenceMemory(seq0);
 
         assertThat(seq0.getGates()).hasSize(100);
-        assertThat(leaves[40].getGateIndex()).isEqualTo(80);
-        assertThat(leaves[40].getMatchedBit()).isEqualTo(leaves[0].getMatchedBit()).isEqualTo(1L);
+        assertThat(leafOfStepForty.getGateIndex()).isEqualTo(80);
+        assertThat(leafOfStepForty.getMatchedBit()).isEqualTo(firstLeaf.getMatchedBit()).isEqualTo(1L);
 
         for (int event = 0; event < steps - 1; event++) {
             session.insert(new BEvent(event, "b"));
@@ -143,12 +128,12 @@ public class PhreakSequencerMatchedMaskTest extends AbstractPhreakSequencerSubse
         // Step 0: a revertible OR gate on filter 0 (B), which keeps its bit when it propagates.
         // Step 1: an AND gate on filter 1 (C) at the same position in its circuit, so with the same bit.
         initKBaseWithEmptyRule();
-        LogicGate stepZeroGate = new LogicGate(LogicGate.OR, 0, new int[]{0}, new int[]{0}, 0, true);
-        stepZeroGate.setOutput(TerminatingSignalProcessor.get());
-        LogicGate stepOneGate = new LogicGate(LogicGate.AND, 1, new int[]{1}, new int[]{1}, 0);
-        stepOneGate.setOutput(TerminatingSignalProcessor.get());
-        install(new Sequence(0, Step.of(new LogicCircuit(stepZeroGate)), Step.of(new LogicCircuit(stepOneGate))),
+        install(Sequence.builder(0)
+                        .step(LogicCircuit.builder().root(gate(LogicGate.OR).input(filter(0)).revertable()))
+                        .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(1)))),
                 bpattern, cpattern);
+        LogicGate stepZeroGate = seq0.getGates()[0];
+        LogicGate stepOneGate = seq0.getGates()[1];
         createSession();
         SequenceMemory memory = sequencerMemory.getSequenceMemory(seq0);
         assertThat(stepOneGate.getMatchedBit()).isEqualTo(stepZeroGate.getMatchedBit());
@@ -169,7 +154,6 @@ public class PhreakSequencerMatchedMaskTest extends AbstractPhreakSequencerSubse
     @Test
     public void incrementStepClearsTheMatchedBitOfEveryGate() {
         LogicGate[] gates = gates(Long.SIZE);
-        new LogicCircuit(gates);
         SequenceMemory memory = memoryForGates(gates.length);
         setAllMatched(memory, gates);
 
@@ -181,7 +165,6 @@ public class PhreakSequencerMatchedMaskTest extends AbstractPhreakSequencerSubse
     @Test
     public void setStepClearsTheMatchedBitOfEveryGate() {
         LogicGate[] gates = gates(Long.SIZE);
-        new LogicCircuit(gates);
         SequenceMemory memory = memoryForGates(gates.length);
         setAllMatched(memory, gates);
 
@@ -194,7 +177,6 @@ public class PhreakSequencerMatchedMaskTest extends AbstractPhreakSequencerSubse
     public void resetLogicGateMemoryClearsOnlyThatGatesBitAndRegister() {
         // the first and the last position of a full circuit: bit 0 and the sign bit
         LogicGate[] gates = gates(Long.SIZE);
-        new LogicCircuit(gates);
         LogicGate first = gates[0];
         LogicGate last = gates[63];
         SequenceMemory memory = memoryForGates(gates.length);
@@ -214,7 +196,6 @@ public class PhreakSequencerMatchedMaskTest extends AbstractPhreakSequencerSubse
     @Test
     public void setLogicGateMatchedFalseClearsOnlyThatGate() {
         LogicGate[] gates = gates(3);
-        new LogicCircuit(gates);
         SequenceMemory memory = memoryForGates(gates.length);
         setAllMatched(memory, gates);
 
@@ -225,19 +206,23 @@ public class PhreakSequencerMatchedMaskTest extends AbstractPhreakSequencerSubse
         assertThat(memory.isLogicGateMatched(gates[2])).isTrue();
     }
 
-    private void install(Sequence sequence, Pattern... filters) {
-        seq0 = sequence;
-        seq0.setFilters(filters);
+    private void install(Sequence.Builder sequence, Pattern... filters) {
+        seq0 = sequence.filters(filters).build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
     }
 
     private static LogicGate[] gates(int count) {
-        LogicGate[] gates = new LogicGate[count];
-        for (int i = 0; i < count; i++) {
-            gates[i] = new LogicGate(LogicGate.AND, i, new int[0], new int[0], 0);
+        return circuitOf(count).build().getGates();
+    }
+
+    // Unconnected gates, each on filter 0: every gate but the last is a veto gate, the last is the root.
+    private static LogicCircuit.Builder circuitOf(int gates) {
+        LogicCircuit.Builder circuit = LogicCircuit.builder();
+        for (int i = 0; i < gates - 1; i++) {
+            circuit.vetoGate(filter(0));
         }
-        return gates;
+        return circuit.root(gate(LogicGate.AND).input(filter(0)));
     }
 
     private static SequenceMemory memoryForGates(int gates) {

@@ -26,14 +26,11 @@ import org.drools.base.base.ClassObjectType;
 import org.drools.base.base.ValueResolver;
 import org.drools.base.reteoo.BaseTuple;
 import org.drools.base.reteoo.sequencing.Sequence;
-import org.drools.base.reteoo.sequencing.Sequence.LoopController;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 import org.drools.base.reteoo.sequencing.signalprocessors.ConditionalSignalCounter;
 import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
-import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
-import org.drools.base.reteoo.sequencing.steps.Step;
 import org.drools.base.rule.ContextEntry;
 import org.drools.base.rule.Declaration;
 import org.drools.base.rule.EntryPointId;
@@ -52,6 +49,8 @@ import org.junit.jupiter.api.Test;
 import org.kie.api.runtime.rule.FactHandle;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.filter;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.gate;
 
 public class ZeroAllocationTest extends AbstractPhreakSequencerSubsequenceTest {
 
@@ -83,13 +82,10 @@ public class ZeroAllocationTest extends AbstractPhreakSequencerSubsequenceTest {
     public void alphaSignalsThatDoNotCompleteAStepAllocateNothing() {
         initKBaseWithEmptyRule();
 
-        LogicGate bAndCGate = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask), 0,
-                                            new int[] {0, 1},
-                                            new int[] {0, 1},
-                                            0);
-        bAndCGate.setOutput(TerminatingSignalProcessor.get());
-        seq0 = new Sequence(0, Step.of(new LogicCircuit(bAndCGate)));
-        seq0.setFilters(new Pattern[] {bpattern, cpattern});
+        seq0 = Sequence.builder(0)
+                       .step(LogicCircuit.builder().root(gate(Gates::and).input(filter(0)).input(filter(1))))
+                       .filters(bpattern, cpattern)
+                       .build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
         createSession();
@@ -131,14 +127,12 @@ public class ZeroAllocationTest extends AbstractPhreakSequencerSubsequenceTest {
         // 1-step recording sequence under a loop that never ends: one gate over filter 0 (B) behind an atLeast(20) input
         // counter, so every pass records 20 signals. The first pass grows the history from 8 to 16 to 32.
         int passLength = 20;
-        LogicGate bGate = new LogicGate(LogicGate.AND, 0, new int[] {0}, new int[] {0}, 0);
-        ConditionalSignalCounter bCounter = new ConditionalSignalCounter(0, 1L, ConditionalSignalCounter.atLeast(passLength));
-        bCounter.setOutput(bGate);
-        bGate.setInputCounters(new ConditionalSignalCounter[] {bCounter});
-        bGate.setOutput(TerminatingSignalProcessor.get());
-        seq0 = new Sequence(0, null, null, true, -1, Step.of(new LogicCircuit(bGate)));
-        seq0.setController(new LoopController(m -> true));
-        seq0.setFilters(new Pattern[] {bpattern});
+        seq0 = Sequence.builder(0)
+                       .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0).counter(ConditionalSignalCounter.atLeast(passLength)))))
+                       .loop(m -> true)
+                       .recordsEvents()
+                       .filters(bpattern)
+                       .build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
         createSession();
@@ -175,13 +169,11 @@ public class ZeroAllocationTest extends AbstractPhreakSequencerSubsequenceTest {
 
         // 1-step sequence: one AND gate over filter 0 (B, counted by atLeast(1_000_000), so the counter never hands the
         // gate its bit) and filter 1 (C), which never arrives. Every signal goes through the counter's count.
-        LogicGate bAndCGate = new LogicGate(LogicGate.AND, 0, new int[] {0, 1}, new int[] {0, 1}, 0);
-        ConditionalSignalCounter bCounter = new ConditionalSignalCounter(0, 1L, ConditionalSignalCounter.atLeast(1_000_000));
-        bCounter.setOutput(bAndCGate);
-        bAndCGate.setInputCounters(new ConditionalSignalCounter[] {bCounter, null});
-        bAndCGate.setOutput(TerminatingSignalProcessor.get());
-        seq0 = new Sequence(0, Step.of(new LogicCircuit(bAndCGate)));
-        seq0.setFilters(new Pattern[] {bpattern, cpattern});
+        seq0 = Sequence.builder(0)
+                       .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0).counter(ConditionalSignalCounter.atLeast(1_000_000))).input(filter(1))))
+                       .filters(bpattern, cpattern)
+                       .build();
+        ConditionalSignalCounter bCounter = seq0.getGates()[0].getInputCounters()[0];
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
         createSession();
@@ -226,13 +218,10 @@ public class ZeroAllocationTest extends AbstractPhreakSequencerSubsequenceTest {
         bOfAnchorPattern.addConstraint(new NegConstraint(false));
         bOfAnchorPattern.addConstraint(keyOfAnchor);
 
-        LogicGate bAndCGate = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask), 0,
-                                            new int[] {0, 1},
-                                            new int[] {0, 1},
-                                            0);
-        bAndCGate.setOutput(TerminatingSignalProcessor.get());
-        seq0 = new Sequence(0, Step.of(new LogicCircuit(bAndCGate)));
-        seq0.setFilters(new Pattern[] {bOfAnchorPattern, cpattern});
+        seq0 = Sequence.builder(0)
+                       .step(LogicCircuit.builder().root(gate(Gates::and).input(filter(0)).input(filter(1))))
+                       .filters(bOfAnchorPattern, cpattern)
+                       .build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
         createSession();
@@ -279,12 +268,8 @@ public class ZeroAllocationTest extends AbstractPhreakSequencerSubsequenceTest {
 
         // Root of one step, a child sequence of one step (one gate over filter 0, B), under a loop that never ends: every B
         // completes the child, pops it, ends the root's pass, and the next pass activates the child again on the same memory.
-        LogicGate bGate = new LogicGate(LogicGate.AND, 0, new int[] {0}, new int[] {0}, 0);
-        bGate.setOutput(TerminatingSignalProcessor.get());
-        seq1 = new Sequence(1, Step.of(new LogicCircuit(bGate)));
-        seq0 = new Sequence(0, Step.of(seq1));
-        seq0.setController(new LoopController(m -> true));
-        seq0.setFilters(new Pattern[] {bpattern});
+        seq1 = Sequence.builder(1).step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0)))).build();
+        seq0 = Sequence.builder(0).step(seq1).loop(m -> true).filters(bpattern).build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
         createSession();
@@ -324,13 +309,10 @@ public class ZeroAllocationTest extends AbstractPhreakSequencerSubsequenceTest {
         initKBaseWithEmptyRule();
 
         // 1-step sequence: one gate over filter 0 (B) alone, so each BEvent completes it; an update of A restarts it.
-        LogicGate bGate = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask), 0,
-                                        new int[] {0},
-                                        new int[] {0},
-                                        0);
-        bGate.setOutput(TerminatingSignalProcessor.get());
-        seq0 = new Sequence(0, Step.of(new LogicCircuit(bGate)));
-        seq0.setFilters(new Pattern[] {bpattern});
+        seq0 = Sequence.builder(0)
+                       .step(LogicCircuit.builder().root(gate(Gates::and).input(filter(0))))
+                       .filters(bpattern)
+                       .build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
         createSession();

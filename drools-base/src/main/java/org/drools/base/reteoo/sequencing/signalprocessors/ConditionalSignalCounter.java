@@ -62,7 +62,7 @@ public class ConditionalSignalCounter extends SignalProcessor {
         return output;
     }
 
-    public void setOutput(SignalProcessor output) {
+    void setOutput(SignalProcessor output) {
         this.output = output;
     }
 

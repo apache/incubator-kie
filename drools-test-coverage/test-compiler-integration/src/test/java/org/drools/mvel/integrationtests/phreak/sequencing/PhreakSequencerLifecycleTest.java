@@ -23,13 +23,9 @@ import java.util.concurrent.TimeUnit;
 import org.drools.base.reteoo.SignalAdapter;
 import org.drools.base.reteoo.sequencing.Sequence;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
-import org.drools.base.reteoo.sequencing.Sequence.TimeoutController;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate.TimeoutTimer;
-import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
-import org.drools.base.reteoo.sequencing.steps.Step;
-import org.drools.base.rule.Pattern;
 import org.drools.core.time.impl.DurationTimer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,6 +34,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.kie.api.time.SessionPseudoClock;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.filter;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.gate;
 
 public class PhreakSequencerLifecycleTest extends AbstractPhreakSequencerSubsequenceTest {
 
@@ -52,15 +50,12 @@ public class PhreakSequencerLifecycleTest extends AbstractPhreakSequencerSubsequ
     public void setup() {
         // two steps under a 10 s TimeoutController: step 0 = AND(B); step 1 = AND(C) with a 5 s TimeoutTimer
         initKBaseWithEmptyRule();
-        LogicGate bGate = new LogicGate(LogicGate.AND, 0, new int[]{0}, new int[]{0}, 0);
-        bGate.setOutput(TerminatingSignalProcessor.get());
-        LogicGate timedCGate = new LogicGate(LogicGate.AND, 1, new int[]{1}, new int[]{1}, 0);
-        timedCGate.setOutput(TerminatingSignalProcessor.get());
-        timedCGate.setPropagationTimer(new TimeoutTimer(new DurationTimer(STEP_TIMEOUT_MILLIS)));
-
-        seq0 = new Sequence(0, Step.of(new LogicCircuit(bGate)), Step.of(new LogicCircuit(timedCGate)));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern});
-        seq0.setController(new TimeoutController(new DurationTimer(DEADLINE_MILLIS)));
+        seq0 = Sequence.builder(0)
+                       .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0))))
+                       .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(1)).timer(new TimeoutTimer(new DurationTimer(STEP_TIMEOUT_MILLIS)))))
+                       .completeWithin(new DurationTimer(DEADLINE_MILLIS))
+                       .filters(bpattern, cpattern)
+                       .build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
         createSession();

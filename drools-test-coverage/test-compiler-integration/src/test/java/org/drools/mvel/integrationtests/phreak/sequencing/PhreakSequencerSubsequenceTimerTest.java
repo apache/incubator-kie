@@ -18,17 +18,12 @@
  */
 package org.drools.mvel.integrationtests.phreak.sequencing;
 
-import org.drools.base.rule.Pattern;
 import org.drools.base.time.JobHandle;
 import org.drools.core.common.InternalFactHandle;
 import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
-import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
 import org.drools.base.reteoo.sequencing.Sequence;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
-import org.drools.base.reteoo.sequencing.Sequence.TimeoutController;
-import org.drools.base.reteoo.sequencing.steps.Step;
-import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
 import org.drools.core.time.impl.DurationTimer;
 import org.drools.core.time.impl.PseudoClockScheduler;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,53 +32,36 @@ import org.junit.jupiter.api.Test;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.filter;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.gate;
 
 public class PhreakSequencerSubsequenceTimerTest extends AbstractPhreakSequencerSubsequenceTest {
 
     @BeforeEach
     public void setup() {
         initKBaseWithEmptyRule();
+    }
 
-        LogicGate gate1 = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask),0,
-                                        new int[] {0}, // B
-                                        new int[] {0}, //
-                                        0);
-        gate1.setOutput(TerminatingSignalProcessor.get());
-        LogicCircuit circuit1 = new LogicCircuit(gate1);
+    private void installTwoChildren(boolean deadlineOnSeq2) {
+        seq1 = Sequence.builder(1).step(andOverB()).step(andOverB()).completeWithin(new DurationTimer(1000)).build();
+        Sequence.Builder second = Sequence.builder(2).step(andOverB()).step(andOverB());
+        if (deadlineOnSeq2) {
+            second.completeWithin(new DurationTimer(1000));
+        }
+        seq2 = second.build();
 
-        LogicGate gate2 = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask),1,
-                                        new int[] {0}, // B
-                                        new int[] {1}, //
-                                        0);
-        gate2.setOutput(TerminatingSignalProcessor.get());
-        LogicCircuit circuit2 = new LogicCircuit(gate2);
-
-        LogicGate gate3 = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask),0,
-                                        new int[] {0}, // B
-                                        new int[] {0}, //
-                                        0);
-        gate3.setOutput(TerminatingSignalProcessor.get());
-        LogicCircuit circuit3 = new LogicCircuit(gate3);
-
-        LogicGate gate4 = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask),1,
-                                        new int[] {0}, // B
-                                        new int[] {1}, //
-                                        0);
-        gate4.setOutput(TerminatingSignalProcessor.get());
-        LogicCircuit circuit4 = new LogicCircuit(gate4);
-
-        seq1 = new Sequence(1, Step.of(circuit1), Step.of(circuit2));
-        seq2 = new Sequence(2, Step.of(circuit3), Step.of(circuit4));
-
-        seq0 = new Sequence(0, Step.of(seq1), Step.of(seq2));
-        seq0.setFilters(new Pattern[]{bpattern});
+        seq0 = Sequence.builder(0).step(seq1).step(seq2).filters(bpattern).build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
     }
 
+    private static LogicCircuit.Builder andOverB() {
+        return LogicCircuit.builder().root(gate(Gates::and).input(filter(0)));
+    }
+
     @Test
     public void testSubSequenceFailSeq1() {
-        seq1.setController(new TimeoutController(new DurationTimer(1000)));
+        installTwoChildren(false);
         createSession();
 
         assertThat(sequencerMemory.getStackDepth()).isEqualTo(2);
@@ -103,8 +81,7 @@ public class PhreakSequencerSubsequenceTimerTest extends AbstractPhreakSequencer
 
     @Test
     public void testSubSequenceFailSeq2() {
-        seq1.setController(new TimeoutController(new DurationTimer(1000)));
-        seq2.setController(new TimeoutController(new DurationTimer(1000)));
+        installTwoChildren(true);
         createSession();
 
         assertThat(sequencerMemory.getStackDepth()).isEqualTo(2);
@@ -133,8 +110,7 @@ public class PhreakSequencerSubsequenceTimerTest extends AbstractPhreakSequencer
 
     @Test
     public void testSubSequenceComplete() {
-        seq1.setController(new TimeoutController(new DurationTimer(1000)));
-        seq2.setController(new TimeoutController(new DurationTimer(1000)));
+        installTwoChildren(true);
         createSession();
 
         assertThat(sequencerMemory.getStackDepth()).isEqualTo(2);

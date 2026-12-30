@@ -18,20 +18,18 @@
  */
 package org.drools.mvel.integrationtests.phreak.sequencing;
 
-import org.drools.base.rule.Pattern;
 import org.drools.base.reteoo.sequencing.Sequence;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
-import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
-import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
 import org.drools.base.reteoo.sequencing.signalprocessors.VetoSignalProcessor;
-import org.drools.base.reteoo.sequencing.steps.Step;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.filter;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.gate;
 
 public class VetoSignalProcessorTest extends AbstractPhreakSequencerSubsequenceTest {
 
@@ -41,16 +39,10 @@ public class VetoSignalProcessorTest extends AbstractPhreakSequencerSubsequenceT
     public void setup() {
         initKBaseWithEmptyRule();
 
-        LogicGate gate1 = new LogicGate((inputMask, sourceMask) -> Gates.and(inputMask, sourceMask), 0,
-                                        new int[]{0},  // filter index 0 (bpattern)
-                                        new int[]{0},  // signal adapter index 0
-                                        0);
-        gate1.setOutput(TerminatingSignalProcessor.get());
-
-        LogicCircuit circuit1 = new LogicCircuit(gate1);
-
-        seq0 = new Sequence(0, Step.of(circuit1));
-        seq0.setFilters(new Pattern[]{bpattern});
+        seq0 = Sequence.builder(0)
+                       .step(LogicCircuit.builder().root(gate(Gates::and).input(filter(0))))
+                       .filters(bpattern)
+                       .build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
 

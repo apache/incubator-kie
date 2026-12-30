@@ -25,16 +25,12 @@ import org.drools.base.reteoo.sequencing.Sequence;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 import org.drools.base.reteoo.sequencing.Sequence.TimeoutController;
 import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
+import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.GateSpec;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate.LogicGateTimerAction;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate.LogicGateTimerJobContext;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate.TimeoutTimer;
-import org.drools.base.reteoo.sequencing.signalprocessors.LogicGateOutputSignalProcessor;
-import org.drools.base.reteoo.sequencing.signalprocessors.SignalIndex;
-import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
-import org.drools.base.reteoo.sequencing.signalprocessors.VetoSignalProcessor;
-import org.drools.base.reteoo.sequencing.steps.Step;
 import org.drools.core.time.impl.DurationTimer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,6 +39,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.kie.api.time.SessionPseudoClock;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.filter;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.gate;
 
 /**
  * Runtime-layer tests for per-step {@code within} timeouts (wired as {@link TimeoutTimer})
@@ -62,17 +60,10 @@ public class PhreakSequencerTimeoutTest extends AbstractPhreakSequencerSubsequen
     public void setup() {
         initKBaseWithEmptyRule();
 
-        LogicGate gate0 = new LogicGate(Gates::and, 0,
-                                        new int[]{0}, // bpattern
-                                        new int[]{0}, // signal adapter 0
-                                        0);
-        gate0.setOutput(TerminatingSignalProcessor.get());
-        gate0.setPropagationTimer(new TimeoutTimer(new DurationTimer(5_000L)));
-
-        LogicCircuit circuit = new LogicCircuit(gate0);
-
-        seq0 = new Sequence(0, Step.of(circuit));
-        seq0.setFilters(new Pattern[]{bpattern});
+        seq0 = Sequence.builder(0)
+                       .step(LogicCircuit.builder().root(gate(Gates::and).input(filter(0)).timer(new TimeoutTimer(new DurationTimer(5_000L)))))
+                       .filters(bpattern)
+                       .build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
     }
@@ -129,17 +120,11 @@ public class PhreakSequencerTimeoutTest extends AbstractPhreakSequencerSubsequen
         initKBaseWithEmptyRule();
 
         // Rebuild seq0 WITHOUT per-step timeout, but WITH a TimeoutController (global deadline = 10 s)
-        LogicGate gate0 = new LogicGate(Gates::and, 0,
-                                        new int[]{0},
-                                        new int[]{0},
-                                        0);
-        gate0.setOutput(TerminatingSignalProcessor.get());
-
-        LogicCircuit circuit = new LogicCircuit(gate0);
-
-        seq0 = new Sequence(0, Step.of(circuit));
-        seq0.setFilters(new Pattern[]{bpattern});
-        seq0.setController(new TimeoutController(new DurationTimer(10_000L)));
+        seq0 = Sequence.builder(0)
+                       .step(LogicCircuit.builder().root(gate(Gates::and).input(filter(0))))
+                       .completeWithin(new DurationTimer(10_000L))
+                       .filters(bpattern)
+                       .build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
 
@@ -172,17 +157,11 @@ public class PhreakSequencerTimeoutTest extends AbstractPhreakSequencerSubsequen
         initKBaseWithEmptyRule();
 
         // Rebuild seq0 WITHOUT per-step timeout, WITH a TimeoutController (global deadline = 5 s)
-        LogicGate gate0 = new LogicGate(Gates::and, 0,
-                                        new int[]{0},
-                                        new int[]{0},
-                                        0);
-        gate0.setOutput(TerminatingSignalProcessor.get());
-
-        LogicCircuit circuit = new LogicCircuit(gate0);
-
-        seq0 = new Sequence(0, Step.of(circuit));
-        seq0.setFilters(new Pattern[]{bpattern});
-        seq0.setController(new TimeoutController(new DurationTimer(5_000L)));
+        seq0 = Sequence.builder(0)
+                       .step(LogicCircuit.builder().root(gate(Gates::and).input(filter(0))))
+                       .completeWithin(new DurationTimer(5_000L))
+                       .filters(bpattern)
+                       .build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
 
@@ -238,13 +217,11 @@ public class PhreakSequencerTimeoutTest extends AbstractPhreakSequencerSubsequen
     public void timeoutTimerOnAGateTrueAtActivationSchedulesThenCancelsItsJobAndTheStepAdvancesAtOnce() {
         // two steps: step 0 = XNOR(B, C) with a TimeoutTimer, true with no input matched; step 1 = D
         initKBaseWithEmptyRule();
-        LogicGate xnorRoot = new LogicGate(LogicGate.XNOR, 0, new int[]{0, 1}, new int[]{0, 1}, 0);
-        xnorRoot.setOutput(TerminatingSignalProcessor.get());
-        xnorRoot.setPropagationTimer(new TimeoutTimer(new DurationTimer(TIMEOUT_MILLIS)));
-        LogicGate dGate = new LogicGate(LogicGate.AND, 1, new int[]{2}, new int[]{2}, 0);
-        dGate.setOutput(TerminatingSignalProcessor.get());
-        install(new Sequence(0, Step.of(new LogicCircuit(xnorRoot)), Step.of(new LogicCircuit(dGate))),
+        install(Sequence.builder(0)
+                        .step(LogicCircuit.builder().root(gate(LogicGate.XNOR).input(filter(0)).input(filter(1)).timer(new TimeoutTimer(new DurationTimer(TIMEOUT_MILLIS)))))
+                        .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(2)))),
                 bpattern, cpattern, dpattern);
+        LogicGate xnorRoot = seq0.getGates()[0];
 
         createSession();
         SequenceMemory memory = sequencerMemory.getSequenceMemory(seq0);
@@ -327,13 +304,11 @@ public class PhreakSequencerTimeoutTest extends AbstractPhreakSequencerSubsequen
     public void revertableTimedChildThatMatchesThenRevertsIsNotReArmedAndTheStepWaitsPastTheDeadline() {
         // one step: xorChild = XOR(B, D), statusCanRevert, TimeoutTimer → bit 2 of parent = AND(C, xorChild) → terminates
         initKBaseWithEmptyRule();
-        LogicGate xorChild = new LogicGate(LogicGate.XOR, 0, new int[]{0, 2}, new int[]{0, 2}, 0, true);
-        xorChild.setPropagationTimer(new TimeoutTimer(new DurationTimer(TIMEOUT_MILLIS)));
-        parent = new LogicGate(LogicGate.AND, 1, new int[]{1}, new int[]{1}, 1);
-        parent.setInputGates(xorChild);
-        parent.setOutput(TerminatingSignalProcessor.get());
-        xorChild.setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(parent, 2)));
-        install(new Sequence(0, Step.of(new LogicCircuit(xorChild, parent))), bpattern, cpattern, dpattern);
+        GateSpec xorOfBAndD = gate(LogicGate.XOR).input(filter(0)).input(filter(2)).timer(new TimeoutTimer(new DurationTimer(TIMEOUT_MILLIS)));
+        install(Sequence.builder(0).step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(1)).input(xorOfBAndD))),
+                bpattern, cpattern, dpattern);
+        LogicGate xorChild = seq0.getGates()[0];
+        parent = seq0.getGates()[1];
         createSession();
         SequenceMemory memory = sequencerMemory.getSequenceMemory(seq0);
 
@@ -417,33 +392,31 @@ public class PhreakSequencerTimeoutTest extends AbstractPhreakSequencerSubsequen
     private void installTimedChildUnderParentAnd(boolean revertableChild) {
         // one step: timedChild = AND(B) with a TimeoutTimer → bit 2 of parent = AND(C, timedChild) → terminates
         initKBaseWithEmptyRule();
-        timedChild = new LogicGate(LogicGate.AND, 0, new int[]{0}, new int[]{0}, 0, revertableChild);
-        timedChild.setPropagationTimer(new TimeoutTimer(new DurationTimer(TIMEOUT_MILLIS)));
-        parent = new LogicGate(LogicGate.AND, 1, new int[]{1}, new int[]{1}, 1);
-        parent.setInputGates(timedChild);
-        parent.setOutput(TerminatingSignalProcessor.get());
-        timedChild.setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(parent, 2)));
-        install(new Sequence(0, Step.of(new LogicCircuit(timedChild, parent))), bpattern, cpattern);
+        GateSpec timedGate = gate(LogicGate.AND).input(filter(0)).timer(new TimeoutTimer(new DurationTimer(TIMEOUT_MILLIS)));
+        if (revertableChild) {
+            timedGate.revertable();
+        }
+        install(Sequence.builder(0).step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(1)).input(timedGate))),
+                bpattern, cpattern);
+        timedChild = seq0.getGates()[0];
+        parent = seq0.getGates()[1];
     }
 
     private void installVetoStep(boolean timerOnVetoRoot) {
         // two steps, wired as KiePackagesBuilder folds an absence: step 0 = vetoGate(D) → VetoSignalProcessor and
         // mainRoot(B) → terminates, the veto gate first; step 1 = C. The TimeoutTimer goes on one of the two roots.
         initKBaseWithEmptyRule();
-        LogicGate vetoGate = new LogicGate(LogicGate.AND, 0, new int[]{1}, new int[]{1}, 0);
-        vetoGate.setOutput(VetoSignalProcessor.get());
-        LogicGate mainRoot = new LogicGate(LogicGate.AND, 1, new int[]{0}, new int[]{0}, 0);
-        mainRoot.setOutput(TerminatingSignalProcessor.get());
-        LogicGate cGate = new LogicGate(LogicGate.AND, 2, new int[]{2}, new int[]{2}, 0);
-        cGate.setOutput(TerminatingSignalProcessor.get());
-        (timerOnVetoRoot ? vetoGate : mainRoot).setPropagationTimer(new TimeoutTimer(new DurationTimer(TIMEOUT_MILLIS)));
-        install(new Sequence(0, Step.of(new LogicCircuit(vetoGate, mainRoot)), Step.of(new LogicCircuit(cGate))),
+        GateSpec vetoGate = gate(LogicGate.AND).input(filter(1));
+        GateSpec mainRoot = gate(LogicGate.AND).input(filter(0));
+        (timerOnVetoRoot ? vetoGate : mainRoot).timer(new TimeoutTimer(new DurationTimer(TIMEOUT_MILLIS)));
+        install(Sequence.builder(0)
+                        .step(LogicCircuit.builder().root(mainRoot).vetoGate(vetoGate))
+                        .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(2)))),
                 bpattern, dpattern, cpattern);
     }
 
-    private void install(Sequence sequence, Pattern... filters) {
-        seq0 = sequence;
-        seq0.setFilters(filters);
+    private void install(Sequence.Builder sequence, Pattern... filters) {
+        seq0 = sequence.filters(filters).build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
     }

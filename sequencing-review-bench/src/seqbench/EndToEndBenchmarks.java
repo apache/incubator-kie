@@ -4,13 +4,9 @@ import java.util.concurrent.TimeUnit;
 
 import org.drools.base.base.ClassObjectType;
 import org.drools.base.reteoo.sequencing.Sequence;
-import org.drools.base.reteoo.sequencing.Sequence.LoopController;
 import org.drools.base.reteoo.sequencing.signalprocessors.ConditionalSignalCounter;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
-import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
-import org.drools.base.reteoo.sequencing.steps.Step;
-import org.drools.base.reteoo.sequencing.steps.Step.StepFactory;
 import org.drools.base.rule.Pattern;
 import org.drools.core.common.InternalFactHandle;
 import org.drools.model.Model;
@@ -222,6 +218,10 @@ public class EndToEndBenchmarks {
         return s.completions.count;
     }
 
+    static LogicCircuit.Builder step(int filterIndex) {
+        return LogicCircuit.builder().root(LogicCircuit.gate(LogicGate.AND).input(LogicCircuit.filter(filterIndex)));
+    }
+
     @State(Scope.Thread)
     public static class CounterOverhead {
         @Param({"none", "any"})
@@ -235,27 +235,19 @@ public class EndToEndBenchmarks {
 
         @Setup(Level.Trial)
         public void setup() {
-            LogicGate bGate = stepGate(0);
-            LogicGate cGate = stepGate(1);
-            LogicGate dGate = stepGate(2);
-            Sequence sequence = new Sequence(0, Step.of(new LogicCircuit(bGate)), Step.of(new LogicCircuit(cGate)),
-                                             Step.of(new LogicCircuit(dGate)));
+            Sequence.Builder sequence = Sequence.builder(0).step(step(0)).step(step(1)).step(step(2));
             session = SessionSupport.session(sequence, filter(BEvent.class, "b"), filter(CEvent.class, "c"),
                                              filter(DEvent.class, "d"));
             driver = session.getFactHandles().iterator().next();
             driverFact = (Driver) ((InternalFactHandle) driver).getObject();
         }
 
-        // Gate, filter and adapter index are the step's; a counter's bit is 1, its position among its step's counters.
-        LogicGate stepGate(int step) {
-            LogicGate gate = new LogicGate(LogicGate.AND, step, new int[]{step}, new int[]{step}, 0);
+        LogicCircuit.Builder step(int filterIndex) {
+            LogicCircuit.InputSpec input = LogicCircuit.filter(filterIndex);
             if ("any".equals(variant)) {
-                ConditionalSignalCounter counter = new ConditionalSignalCounter(step, 1L, ConditionalSignalCounter.ANY);
-                counter.setOutput(gate);
-                gate.setInputCounters(new ConditionalSignalCounter[]{counter});
+                input.counter(ConditionalSignalCounter.ANY);
             }
-            gate.setOutput(TerminatingSignalProcessor.get());
-            return gate;
+            return LogicCircuit.builder().root(LogicCircuit.gate(LogicGate.AND).input(input));
         }
 
         static Pattern filter(Class<? extends Event> type, String text) {
@@ -308,17 +300,13 @@ public class EndToEndBenchmarks {
 
         @Setup(Level.Trial)
         public void setup() {
-            Sequence sequence;
+            Sequence.Builder sequence = Sequence.builder(0);
             if ("loop".equals(variant)) {
-                sequence = new Sequence(0, Step.of(new LogicCircuit(stepGate(0))));
-                sequence.setController(new LoopController(m -> m.getCount() < PASSES - 1));
+                sequence.step(step(0)).loop(m -> m.getCount() < PASSES - 1);
             } else {
-                // One adapter index per step: an adapter stays bound to the gate it was created for. Every step reads filter 0.
-                StepFactory[] steps = new StepFactory[PASSES];
                 for (int i = 0; i < PASSES; i++) {
-                    steps[i] = Step.of(new LogicCircuit(stepGate(i)));
+                    sequence.step(step(0));
                 }
-                sequence = new Sequence(0, steps);
             }
             session = SessionSupport.session(sequence, CounterOverhead.filter(BEvent.class, "b"));
             driver = session.getFactHandles().iterator().next();
@@ -341,12 +329,6 @@ public class EndToEndBenchmarks {
             }
             session.update(driver, driverFact);
             session.fireAllRules();
-        }
-
-        static LogicGate stepGate(int index) {
-            LogicGate gate = new LogicGate(LogicGate.AND, index, new int[]{0}, new int[]{index}, 0);
-            gate.setOutput(TerminatingSignalProcessor.get());
-            return gate;
         }
 
         @TearDown(Level.Trial)
@@ -392,10 +374,9 @@ public class EndToEndBenchmarks {
 
         @Setup(Level.Trial)
         public void setup() {
-            Sequence sequence = new Sequence(levels, Step.of(new LogicCircuit(stepGate(0))), Step.of(new LogicCircuit(stepGate(1))),
-                                             Step.of(new LogicCircuit(stepGate(2))));
+            Sequence.Builder sequence = Sequence.builder(levels).step(step(0)).step(step(1)).step(step(2));
             for (int level = levels - 1; level >= 0; level--) {
-                sequence = new Sequence(level, Step.of(sequence));
+                sequence = Sequence.builder(level).step(sequence.build());
             }
             session = SessionSupport.session(sequence, CounterOverhead.filter(BEvent.class, "b"), CounterOverhead.filter(CEvent.class, "c"),
                                              CounterOverhead.filter(DEvent.class, "d"));
@@ -420,13 +401,6 @@ public class EndToEndBenchmarks {
             session.delete(d);
             session.update(driver, driverFact);
             session.fireAllRules();
-        }
-
-        // Gate, filter and adapter index are the step's, in the innermost sequence.
-        static LogicGate stepGate(int step) {
-            LogicGate gate = new LogicGate(LogicGate.AND, step, new int[]{step}, new int[]{step}, 0);
-            gate.setOutput(TerminatingSignalProcessor.get());
-            return gate;
         }
 
         @TearDown(Level.Trial)

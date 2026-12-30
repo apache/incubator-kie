@@ -22,14 +22,13 @@ import org.drools.base.base.ClassObjectType;
 import org.drools.base.reteoo.sequencing.Sequence;
 import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
-import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
-import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
-import org.drools.base.reteoo.sequencing.steps.Step;
 import org.drools.base.rule.Pattern;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.filter;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.gate;
 
 /**
  * The active filters of one object type are the bits of one long, at the filter's position among the filters of
@@ -46,11 +45,10 @@ public class PhreakSequencerFilterMaskTest extends AbstractPhreakSequencerSubseq
     // One step over the last filter; every other filter is on BEvent and is never active.
     private Sequence sequenceOverLastOf(Pattern[] filters) {
         int last = filters.length - 1;
-        LogicGate gate = new LogicGate(Gates::and, 0, new int[]{last}, new int[]{0}, 0);
-        gate.setOutput(TerminatingSignalProcessor.get());
-        Sequence sequence = new Sequence(0, Step.of(new LogicCircuit(gate)));
-        sequence.setFilters(filters);
-        return sequence;
+        return Sequence.builder(0)
+                       .step(LogicCircuit.builder().root(gate(Gates::and).input(filter(last))))
+                       .filters(filters)
+                       .build();
     }
 
     private static Pattern[] bEventFilters(int count) {
@@ -97,12 +95,11 @@ public class PhreakSequencerFilterMaskTest extends AbstractPhreakSequencerSubseq
         initKBaseWithEmptyRule();
         // Filters B, C, B: the second B filter is position 1 of the BEvent adapter, the C filter position 0 of its own.
         // Step 0 = and(filter 2), step 1 = and(filter 1).
-        LogicGate onSecondB = new LogicGate(Gates::and, 0, new int[]{2}, new int[]{0}, 0);
-        onSecondB.setOutput(TerminatingSignalProcessor.get());
-        LogicGate onC = new LogicGate(Gates::and, 1, new int[]{1}, new int[]{1}, 0);
-        onC.setOutput(TerminatingSignalProcessor.get());
-        seq0 = new Sequence(0, Step.of(new LogicCircuit(onSecondB)), Step.of(new LogicCircuit(onC)));
-        seq0.setFilters(new Pattern[]{bEventPattern("never"), cpattern, bEventPattern("b")});
+        seq0 = Sequence.builder(0)
+                       .step(LogicCircuit.builder().root(gate(Gates::and).input(filter(2))))
+                       .step(LogicCircuit.builder().root(gate(Gates::and).input(filter(1))))
+                       .filters(bEventPattern("never"), cpattern, bEventPattern("b"))
+                       .build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
 

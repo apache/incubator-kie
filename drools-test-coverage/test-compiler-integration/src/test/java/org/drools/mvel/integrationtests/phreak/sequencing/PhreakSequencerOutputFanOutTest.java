@@ -18,6 +18,7 @@
  */
 package org.drools.mvel.integrationtests.phreak.sequencing;
 
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;
@@ -26,7 +27,6 @@ import org.drools.base.base.ValueResolver;
 import org.drools.base.reteoo.SignalAdapter;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
-import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.LongBiPredicate;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGateOutputSignalProcessor;
@@ -53,7 +53,7 @@ public class PhreakSequencerOutputFanOutTest {
         LogicGateOutputSignalProcessor output = new LogicGateOutputSignalProcessor(SignalIndex.of(leftParent, 1),
                                                                                    SignalIndex.of(rightParent, 2));
         LogicGate child = child(output);
-        circuit(child, leftParent, rightParent);
+        assignMatchedBits(child, leftParent, rightParent);
 
         child.consume(1, memory, null);
 
@@ -95,7 +95,7 @@ public class PhreakSequencerOutputFanOutTest {
         LogicGate[] parents = parents(Gates::nor, targets, propagated);
         LogicGateOutputSignalProcessor output = fanOut(parents);
         LogicGate child = child(output);
-        circuit(child, parents);
+        assignMatchedBits(child, parents);
 
         child.consume(1, memory, null);
         for (int gate = 1; gate <= targets; gate++) {
@@ -118,7 +118,7 @@ public class PhreakSequencerOutputFanOutTest {
         List<Integer> propagated = new ArrayList<>();
         LogicGate[] parents = parents(Gates::or, targets, propagated);
         LogicGate child = child(fanOut(parents));
-        circuit(child, parents);
+        assignMatchedBits(child, parents);
 
         child.consume(1, memory, null);
 
@@ -141,25 +141,32 @@ public class PhreakSequencerOutputFanOutTest {
         return new LogicGateOutputSignalProcessor(signalIndexes);
     }
 
-    // Since 2.3 a gate's matched bit is its position in its circuit; a gate in no circuit is never seen as matched.
-    private static void circuit(LogicGate child, LogicGate... parents) {
-        LogicGate[] gates = new LogicGate[parents.length + 1];
-        gates[0] = child;
-        System.arraycopy(parents, 0, gates, 1, parents.length);
-        new LogicCircuit(gates);
+    // Reflection: only a circuit assigns the bits, and its builder allows a recording output on the root alone.
+    // Without a bit, isLogicGateMatched is false for a gate whatever the gate does.
+    private static void assignMatchedBits(LogicGate child, LogicGate... parents) {
+        try {
+            Method assignMatchedBit = LogicGate.class.getDeclaredMethod("assignMatchedBit", long.class);
+            assignMatchedBit.setAccessible(true);
+            assignMatchedBit.invoke(child, 1L);
+            for (int i = 0; i < parents.length; i++) {
+                assignMatchedBit.invoke(parents[i], 1L << (i + 1));
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
     }
 
     private static LogicGate parent(LongBiPredicate predicate,
                                     int gateIndex, int inputs, List<Integer> propagated) {
-        LogicGate parent = new LogicGate(predicate, gateIndex, new int[0], new int[0], inputs);
-        parent.setOutput(new RecordingOutput(gateIndex, propagated));
-        return parent;
+        return LogicGate.builder(gateIndex)
+                        .function(predicate)
+                        .inputGates(inputs)
+                        .output(new RecordingOutput(gateIndex, propagated))
+                        .build();
     }
 
     private static LogicGate child(LogicGateOutputSignalProcessor output) {
-        LogicGate child = new LogicGate(Gates::and, CHILD_GATE, new int[]{0}, new int[]{0}, 0);
-        child.setOutput(output);
-        return child;
+        return LogicGate.builder(CHILD_GATE).function(Gates::and).filterBinding(0, 0).output(output).build();
     }
 
     private static SequenceMemory memoryForGates(int gates) {

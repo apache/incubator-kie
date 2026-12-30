@@ -66,14 +66,11 @@ import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.ga
 
 public class PhreakSequencerBuilderTest extends AbstractPhreakSequencerSubsequenceTest {
 
-    // ---- invariant 1: the builder and the constructor with setters give the same gate ----
+    // ---- invariant 1: every field of a built gate ----
 
     @Test
-    public void builtAndGateHasTheSameAccessorValuesAsTheConstructedOne() {
+    public void builtAndGateHasTheGivenValuesAndTheDefaultsOfAllOthers() {
         // AND gate 3 over filter 0 (adapter 0) and filter 1 (adapter 1), terminating output
-        LogicGate constructed = new LogicGate(LogicGate.AND, 3, new int[] {0, 1}, new int[] {0, 1}, 0);
-        constructed.setOutput(TerminatingSignalProcessor.get());
-
         LogicGate built = LogicGate.builder(3)
                                    .function(LogicGate.AND)
                                    .filterBinding(0, 0)
@@ -81,27 +78,23 @@ public class PhreakSequencerBuilderTest extends AbstractPhreakSequencerSubsequen
                                    .output(TerminatingSignalProcessor.get())
                                    .build();
 
-        assertSameGate(built, constructed);
+        assertAndGateOutsideACircuit(built, 3);
+        assertThat(built.getFilterIndexes()).containsExactly(0, 1);
+        assertThat(built.getSignalAdapterIndexes()).containsExactly(0, 1);
         assertThat(built.getAllMatched()).isEqualTo(0b11L);
         assertThat(built.getReversionOutput()).isNull();
         assertThat(built.getPropagationTimer()).isNull();
-        assertThat(built.getInputCounters()).as("no counter: the shared empty array").isSameAs(constructed.getInputCounters());
+        assertThat(built.getInputCounters()).isEmpty();
+        assertThat(built.getInputCounters()).as("no counter: the shared empty array")
+                                            .isSameAs(gateWithOneFilterBinding().function(LogicGate.AND).build().getInputCounters());
     }
 
     @Test
-    public void builtGateWithTimerReversionOutputAndInputCounterHasTheSameAccessorValuesAsTheConstructedOne() {
+    public void builtGateWithTimerReversionOutputAndInputCounterHasTheGivenValues() {
         // AND gate 1 over filter 2 (adapter 4, counted: exactly 3), filter 5 (adapter 6) and one child gate;
         // timeout timer and veto reversion output
         PropagationTimer timer = new TimeoutTimer(new DurationTimer(5_000L));
         LongPredicate threeEvents = exactly(3);
-
-        LogicGate constructed = new LogicGate(LogicGate.AND, 1, new int[] {2, 5}, new int[] {4, 6}, 1);
-        constructed.setOutput(TerminatingSignalProcessor.get());
-        constructed.setPropagationTimer(timer);
-        constructed.setReversionOutput(VetoSignalProcessor.get());
-        ConditionalSignalCounter wiredCounter = new ConditionalSignalCounter(7, 1L << 3, threeEvents);
-        wiredCounter.setOutput(constructed);
-        constructed.setInputCounters(new ConditionalSignalCounter[] {wiredCounter, null});
 
         LogicGate built = LogicGate.builder(1)
                                    .function(LogicGate.AND)
@@ -114,7 +107,16 @@ public class PhreakSequencerBuilderTest extends AbstractPhreakSequencerSubsequen
                                    .counter(0, 7, 1L << 3, threeEvents)
                                    .build();
 
-        assertSameGate(built, constructed);
+        assertAndGateOutsideACircuit(built, 1);
+        assertThat(built.getFilterIndexes()).containsExactly(2, 5);
+        assertThat(built.getSignalAdapterIndexes()).containsExactly(4, 6);
+        ConditionalSignalCounter[] counters = built.getInputCounters();
+        assertThat(counters).hasSize(2);
+        assertThat(counters[1]).isNull();
+        assertThat(counters[0].getCounterIndex()).isEqualTo(7);
+        assertThat(counters[0].getMatchedBit()).isEqualTo(1L << 3);
+        assertThat(constraintOf(counters[0])).isSameAs(threeEvents);
+        assertThat(counters[0].getOutput()).as("the counter's output is its own gate").isSameAs(built);
         assertThat(built.getAllMatched()).as("two filter bindings and one input gate").isEqualTo(0b111L);
         assertThat(built.getPropagationTimer()).isSameAs(timer);
         assertThat(built.getReversionOutput()).isSameAs(VetoSignalProcessor.get());
@@ -138,14 +140,10 @@ public class PhreakSequencerBuilderTest extends AbstractPhreakSequencerSubsequen
     public void builtGateWithAnInputCounterCompletesItsStepOnTheThirdEvent() {
         // one-step sequence: AND gate 0 over filter 0 (B), counted: exactly 3 Bs
         initKBaseWithEmptyRule();
-        LogicGate countedGate = LogicGate.builder(0)
-                                         .function(LogicGate.AND)
-                                         .filterBinding(0, 0)
-                                         .counter(0, 0, 1L, exactly(3))
-                                         .output(TerminatingSignalProcessor.get())
-                                         .build();
-        Sequence seq = new Sequence(0, Step.of(new LogicCircuit(countedGate)));
-        seq.setFilters(new Pattern[] {bpattern, cpattern});
+        Sequence seq = Sequence.builder(0)
+                               .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0).counter(exactly(3)))))
+                               .filters(bpattern, cpattern)
+                               .build();
         rule.addSequence(seq);
         kbase.addPackage(pkg);
 
@@ -416,7 +414,7 @@ public class PhreakSequencerBuilderTest extends AbstractPhreakSequencerSubsequen
                                                          .input(filter(0))
                                                          .input(gate(LogicGate.OR).input(filter(1)).input(filter(2))))
                                            .build();
-        LogicGate[] sharedEmpty = new LogicGate(LogicGate.AND, 0, new int[] {0}, new int[] {0}, 0).getInputGates();
+        LogicGate[] sharedEmpty = gateWithOneFilterBinding().function(LogicGate.AND).build().getInputGates();
 
         assertThat(circuit.getGates()[0].getInputGates()).as("veto gate").isSameAs(sharedEmpty);
         assertThat(circuit.getGates()[1].getInputGates()).as("OR gate").isSameAs(sharedEmpty);
@@ -486,8 +484,7 @@ public class PhreakSequencerBuilderTest extends AbstractPhreakSequencerSubsequen
         LogicGate vetoGate = step1Circuit.getGates()[0];
         assertThat(vetoGate.getFilterIndexes()).as("the veto tree's gate is before the main tree's").containsExactly(2, 3);
 
-        Sequence seq = new Sequence(0, Step.of(step0Circuit), Step.of(step1Circuit));
-        seq.setFilters(new Pattern[] {bpattern, cpattern, dpattern, epattern});
+        Sequence seq = Sequence.builder(0).step(step0Circuit).step(step1Circuit).filters(bpattern, cpattern, dpattern, epattern).build();
         rule.addSequence(seq);
         kbase.addPackage(pkg);
         createSession();
@@ -624,8 +621,7 @@ public class PhreakSequencerBuilderTest extends AbstractPhreakSequencerSubsequen
                                            .build();
         LogicGate firstAnd  = circuit.getGates()[1];
         LogicGate secondAnd = circuit.getGates()[2];
-        Sequence seq = new Sequence(0, Step.of(circuit));
-        seq.setFilters(new Pattern[] {bpattern, cpattern, dpattern, epattern});
+        Sequence seq = Sequence.builder(0).step(circuit).filters(bpattern, cpattern, dpattern, epattern).build();
         rule.addSequence(seq);
         kbase.addPackage(pkg);
         createSession();
@@ -779,10 +775,11 @@ public class PhreakSequencerBuilderTest extends AbstractPhreakSequencerSubsequen
     }
 
     @Test
-    public void sequenceConstructedWithoutTheBuilderHasANullLabelForEveryStep() {
-        Sequence seq = new Sequence(0,
-                                    Step.of(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0))).build()),
-                                    Step.of(memory -> {}));
+    public void sequenceBuiltWithoutStepLabelsHasANullLabelForEveryStep() {
+        Sequence seq = Sequence.builder(0)
+                               .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0))))
+                               .action(memory -> {})
+                               .build();
 
         assertThat(seq.getStepLabels()).containsExactly(null, null);
     }
@@ -868,7 +865,7 @@ public class PhreakSequencerBuilderTest extends AbstractPhreakSequencerSubsequen
     }
 
     @Test
-    public void builtSequenceWithADeadlineFailsAtTheDeadlineAsTheOneBuiltWithTheConstructorAndSetters() {
+    public void builtSequenceWithADeadlineFailsAtTheDeadline() {
         // two steps: AND(B), then AND(C); whole-sequence deadline 10 s. Events: C (ignored), B, then 11 s pass.
         Runnable[] drive = {
                 () -> session.insert(new CEvent(0, "c")),
@@ -881,22 +878,15 @@ public class PhreakSequencerBuilderTest extends AbstractPhreakSequencerSubsequen
                                                  .completeWithin(new DurationTimer(10_000L))
                                                  .filters(bpattern, cpattern)
                                                  .build(), drive);
-        List<String> constructed = trace(() -> {
-            Sequence seq = new Sequence(0, Step.of(new LogicCircuit(andGate(0, 0, 0))), Step.of(new LogicCircuit(andGate(1, 1, 1))));
-            seq.setFilters(new Pattern[] {bpattern, cpattern});
-            seq.setController(new Sequence.TimeoutController(new DurationTimer(10_000L)));
-            return seq;
-        }, drive);
 
         assertThat(built).containsExactly("step 0, depth 1, jobs 1, fired 0",
                                           "step 0, depth 1, jobs 1, fired 0",
                                           "step 1, depth 1, jobs 1, fired 0",
-                                          "step 2, depth 0, jobs 0, fired 0")
-                         .isEqualTo(constructed);
+                                          "step 2, depth 0, jobs 0, fired 0");
     }
 
     @Test
-    public void builtLoopWithADeadlineCompletesAfterTwoPassesAsTheOneBuiltWithTheConstructorAndSetters() {
+    public void builtLoopWithADeadlineCompletesAfterTwoPassesAndCancelsTheDeadline() {
         // two steps: AND(B), then AND(C); loops while fewer than one pass has ended; deadline 10 s. Events: B, C, B, C.
         Runnable[] drive = {
                 () -> session.insert(new BEvent(0, "b")),
@@ -911,20 +901,12 @@ public class PhreakSequencerBuilderTest extends AbstractPhreakSequencerSubsequen
                                                  .completeWithin(new DurationTimer(10_000L))
                                                  .filters(bpattern, cpattern)
                                                  .build(), drive);
-        List<String> constructed = trace(() -> {
-            Sequence seq = new Sequence(0, Step.of(new LogicCircuit(andGate(0, 0, 0))), Step.of(new LogicCircuit(andGate(1, 1, 1))));
-            seq.setFilters(new Pattern[] {bpattern, cpattern});
-            seq.setController(new Sequence.CompositeController(new Sequence.LoopController(memory -> memory.getCount() < 1),
-                                                               new Sequence.TimeoutController[] {new Sequence.TimeoutController(new DurationTimer(10_000L))}));
-            return seq;
-        }, drive);
 
         assertThat(built).containsExactly("step 0, depth 1, jobs 1, fired 0",
                                           "step 1, depth 1, jobs 1, fired 0",
                                           "step 0, depth 1, jobs 1, fired 0",
                                           "step 1, depth 1, jobs 1, fired 0",
-                                          "step 2, depth 1, jobs 0, fired 1")
-                         .isEqualTo(constructed);
+                                          "step 2, depth 1, jobs 0, fired 1");
     }
 
     @Test
@@ -1073,12 +1055,6 @@ public class PhreakSequencerBuilderTest extends AbstractPhreakSequencerSubsequen
         }
     }
 
-    private static LogicGate andGate(int gateIndex, int filterIndex, int adapterIndex) {
-        LogicGate gate = new LogicGate(LogicGate.AND, gateIndex, new int[] {filterIndex}, new int[] {adapterIndex}, 0);
-        gate.setOutput(TerminatingSignalProcessor.get());
-        return gate;
-    }
-
     private List<String> trace(Supplier<Sequence> sequence, Runnable[] actions) {
         initKBaseWithEmptyRule();
         snode = null;
@@ -1204,35 +1180,17 @@ public class PhreakSequencerBuilderTest extends AbstractPhreakSequencerSubsequen
         return builder;
     }
 
-    private static void assertSameGate(LogicGate built, LogicGate constructed) {
-        assertThat(built.getGateIndex()).isEqualTo(constructed.getGateIndex());
-        assertThat(built.getOp()).isEqualTo(constructed.getOp());
-        assertThat(built.getPredicate()).isSameAs(constructed.getPredicate());
-        assertThat(built.getFilterIndexes()).isEqualTo(constructed.getFilterIndexes());
-        assertThat(built.getSignalAdapterIndexes()).isEqualTo(constructed.getSignalAdapterIndexes());
-        assertThat(built.getAllMatched()).isEqualTo(constructed.getAllMatched());
-        assertThat(built.isStatusCanRevert()).isEqualTo(constructed.isStatusCanRevert());
-        assertThat(built.getOutput()).isSameAs(constructed.getOutput());
-        assertThat(built.getReversionOutput()).isSameAs(constructed.getReversionOutput());
-        assertThat(built.getPropagationTimer()).isSameAs(constructed.getPropagationTimer());
-        assertThat(built.getInputGates()).isSameAs(constructed.getInputGates());
-        assertThat(built.getMatchedBit()).isEqualTo(constructed.getMatchedBit());
-        assertThat(built.isVetoInput()).isEqualTo(constructed.isVetoInput());
-
-        ConditionalSignalCounter[] builtCounters       = built.getInputCounters();
-        ConditionalSignalCounter[] constructedCounters = constructed.getInputCounters();
-        assertThat(builtCounters).hasSameSizeAs(constructedCounters);
-        for (int i = 0; i < builtCounters.length; i++) {
-            if (constructedCounters[i] == null) {
-                assertThat(builtCounters[i]).as("counter %d", i).isNull();
-                continue;
-            }
-            assertThat(builtCounters[i].getCounterIndex()).isEqualTo(constructedCounters[i].getCounterIndex());
-            assertThat(builtCounters[i].getMatchedBit()).isEqualTo(constructedCounters[i].getMatchedBit());
-            assertThat(constraintOf(builtCounters[i])).isSameAs(constraintOf(constructedCounters[i]));
-            assertThat(builtCounters[i].getOutput()).as("each counter's output is its own gate").isSameAs(built);
-            assertThat(constructedCounters[i].getOutput()).isSameAs(constructed);
-        }
+    // A not revertable AND gate that completes its step, with nothing a circuit would set on it.
+    private static void assertAndGateOutsideACircuit(LogicGate gate, int gateIndex) {
+        assertThat(gate.getGateIndex()).isEqualTo(gateIndex);
+        assertThat(gate.getOp()).isEqualTo(LogicGate.AND);
+        assertThat(gate.getPredicate()).isNull();
+        assertThat(gate.isStatusCanRevert()).isFalse();
+        assertThat(gate.getOutput()).isSameAs(TerminatingSignalProcessor.get());
+        assertThat(gate.getInputGates()).as("no child gates wired: the shared empty array")
+                                        .isSameAs(gateWithOneFilterBinding().function(LogicGate.AND).build().getInputGates());
+        assertThat(gate.getMatchedBit()).isZero();
+        assertThat(gate.isVetoInput()).isFalse();
     }
 
     private static Object constraintOf(ConditionalSignalCounter counter) {

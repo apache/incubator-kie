@@ -45,7 +45,7 @@ public class LogicGate extends SignalProcessor {
 
     private final int op;
 
-    private SignalProcessor output;
+    private final SignalProcessor output;
 
     private final boolean statusCanRevert;
 
@@ -55,11 +55,11 @@ public class LogicGate extends SignalProcessor {
 
     private LogicGate[] inputGates = EMPTY_INPUT_GATES;
 
-    private ConditionalSignalCounter[] inputCounters;
+    private final ConditionalSignalCounter[] inputCounters;
 
-    private PropagationTimer propagationTimer;
+    private final PropagationTimer propagationTimer;
 
-    private SignalProcessor reversionOutput;
+    private final SignalProcessor reversionOutput;
 
     private final LongBiPredicate predicate;
 
@@ -68,14 +68,6 @@ public class LogicGate extends SignalProcessor {
     private static final LogicGate[] EMPTY_INPUT_GATES = new LogicGate[0];
 
     private static final ConditionalSignalCounter[] EMPTY_INPUT_COUNTERS = new ConditionalSignalCounter[0];
-
-    public LogicGate(LongBiPredicate predicate, int gateIndex, int[] filterIndexes, int[] signalAdapterIndexes, int nbrOfInputGates) {
-        this(predicate, gateIndex, filterIndexes, signalAdapterIndexes, nbrOfInputGates, false);
-    }
-
-    public LogicGate(int op, int gateIndex, int[] filterIndexes, int[] signalAdapterIndexes, int nbrOfInputGates) {
-        this(op, gateIndex, filterIndexes, signalAdapterIndexes, nbrOfInputGates, false);
-    }
 
     private LogicGate(int op, LongBiPredicate predicate, int gateIndex, int[] filterIndexes, int[] signalAdapterIndexes,
                       int nbrOfInputGates, boolean statusCanRevert, SignalProcessor output, SignalProcessor reversionOutput,
@@ -92,10 +84,6 @@ public class LogicGate extends SignalProcessor {
         this.signalAdapterIndexes = signalAdapterIndexes;
 
         int totalInputs = signalAdapterIndexes.length + nbrOfInputGates;
-        if (totalInputs > Long.SIZE) {
-            throw new IllegalArgumentException(
-                    "LogicGate supports at most " + Long.SIZE + " inputs; got " + totalInputs);
-        }
         long all = 0L;
         for (int i = 0; i < totalInputs; i++) {
             all = all | (1L << i);
@@ -104,21 +92,6 @@ public class LogicGate extends SignalProcessor {
 
         this.gateIndex       = gateIndex;
         this.statusCanRevert = statusCanRevert;
-    }
-
-    public LogicGate(LongBiPredicate predicate, int gateIndex, int[] filterIndexes,
-                     int[] signalAdapterIndexes, int nbrOfInputGates, boolean statusCanRevert) {
-        this(CUSTOM, predicate, gateIndex, filterIndexes, signalAdapterIndexes, nbrOfInputGates, statusCanRevert,
-             null, null, null, EMPTY_INPUT_COUNTERS);
-    }
-
-    public LogicGate(int op, int gateIndex, int[] filterIndexes,
-                     int[] signalAdapterIndexes, int nbrOfInputGates, boolean statusCanRevert) {
-        this(op, null, gateIndex, filterIndexes, signalAdapterIndexes, nbrOfInputGates, statusCanRevert,
-             null, null, null, EMPTY_INPUT_COUNTERS);
-        if (op < AND || op >= CUSTOM) {
-            throw new IllegalArgumentException("LogicGate op must be AND, OR, XOR, XNOR, NOR or NAND (0 to 5); got " + op);
-        }
     }
 
     public static Builder builder(int gateIndex) {
@@ -170,20 +143,12 @@ public class LogicGate extends SignalProcessor {
         return propagationTimer;
     }
 
-    public void setPropagationTimer(PropagationTimer propagationTimer) {
-        this.propagationTimer = propagationTimer;
-    }
-
     public int[] getFilterIndexes() {
         return filterIndexes;
     }
 
     public int[] getSignalAdapterIndexes() {
         return signalAdapterIndexes;
-    }
-
-    public void setInputGates(LogicGate... inputGates) {
-        this.inputGates = inputGates;
     }
 
     public LogicGate[] getInputGates() {
@@ -210,28 +175,12 @@ public class LogicGate extends SignalProcessor {
         return inputCounters;
     }
 
-    public void setInputCounters(ConditionalSignalCounter[] inputCounters) {
-        if (inputCounters.length != filterIndexes.length) {
-            throw new IllegalArgumentException("LogicGate " + gateIndex + " has " + filterIndexes.length +
-                                               " filter inputs; got " + inputCounters.length + " input counters");
-        }
-        this.inputCounters = inputCounters;
-    }
-
     public SignalProcessor getOutput() {
         return output;
     }
 
-    public void setOutput(SignalProcessor output) {
-        this.output = output;
-    }
-
     public SignalProcessor getReversionOutput() {
         return reversionOutput;
-    }
-
-    public void setReversionOutput(SignalProcessor reversionOutput) {
-        this.reversionOutput = reversionOutput;
     }
 
     @Override

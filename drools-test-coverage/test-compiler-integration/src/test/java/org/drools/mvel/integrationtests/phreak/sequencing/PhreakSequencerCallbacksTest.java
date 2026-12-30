@@ -25,16 +25,10 @@ import java.util.function.Consumer;
 
 import org.drools.base.reteoo.SignalAdapter;
 import org.drools.base.reteoo.sequencing.Sequence;
-import org.drools.base.reteoo.sequencing.Sequence.LoopController;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
-import org.drools.base.reteoo.sequencing.Sequence.TimeoutController;
 import org.drools.base.reteoo.sequencing.SequencerMemory;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
-import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
-import org.drools.base.reteoo.sequencing.signalprocessors.VetoSignalProcessor;
-import org.drools.base.reteoo.sequencing.steps.Step;
-import org.drools.base.rule.Pattern;
 import org.drools.base.util.CircularArrayList;
 import org.drools.core.common.InternalFactHandle;
 import org.drools.core.time.impl.DurationTimer;
@@ -44,6 +38,8 @@ import org.junit.jupiter.api.Test;
 import org.kie.api.time.SessionPseudoClock;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.filter;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.gate;
 
 public class PhreakSequencerCallbacksTest extends AbstractPhreakSequencerSubsequenceTest {
 
@@ -63,19 +59,18 @@ public class PhreakSequencerCallbacksTest extends AbstractPhreakSequencerSubsequ
     }
 
     private Sequence loopingSequence() {
-        LogicGate bGate = new LogicGate(LogicGate.AND, 0, new int[]{0}, new int[]{0}, 0);
-        bGate.setOutput(TerminatingSignalProcessor.get());
-        LogicGate cGate = new LogicGate(LogicGate.AND, 1, new int[]{1}, new int[]{1}, 0);
-        cGate.setOutput(TerminatingSignalProcessor.get());
-        LogicGate vetoGate = new LogicGate(LogicGate.AND, 2, new int[]{2}, new int[]{2}, 0);
-        vetoGate.setOutput(VetoSignalProcessor.get());
+        return Sequence.builder(0)
+                       .step(on(0))
+                       .step(on(1).vetoGate(filter(2)))
+                       .onStart(m -> onStartCalls.add("count=" + m.getCount() + " slots=" + slots(m)))
+                       .onEnd(m -> onEndCalls.add("count=" + m.getCount() + " slots=" + slots(m)))
+                       .loop(m -> m.getCount() < 2)
+                       .filters(bpattern, cpattern, dpattern)
+                       .build();
+    }
 
-        Consumer<SequenceMemory> onStart = m -> onStartCalls.add("count=" + m.getCount() + " slots=" + slots(m));
-        Consumer<SequenceMemory> onEnd   = m -> onEndCalls.add("count=" + m.getCount() + " slots=" + slots(m));
-        Sequence sequence = new Sequence(0, onStart, onEnd, Step.of(new LogicCircuit(bGate)), Step.of(new LogicCircuit(cGate, vetoGate)));
-        sequence.setFilters(new Pattern[]{bpattern, cpattern, dpattern});
-        sequence.setController(new LoopController(m -> m.getCount() < 2));
-        return sequence;
+    private static LogicCircuit.Builder on(int filterIndex) {
+        return LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(filterIndex)));
     }
 
     private void installAndCreateSession() {
@@ -167,16 +162,14 @@ public class PhreakSequencerCallbacksTest extends AbstractPhreakSequencerSubsequ
     }
 
     private void timedSequence(Consumer<SequenceMemory> onStart, Consumer<SequenceMemory> onEnd) {
-        LogicGate bGate = new LogicGate(LogicGate.AND, 0, new int[]{0}, new int[]{0}, 0);
-        bGate.setOutput(TerminatingSignalProcessor.get());
-        LogicGate vetoGate = new LogicGate(LogicGate.AND, 1, new int[]{2}, new int[]{1}, 0);
-        vetoGate.setOutput(VetoSignalProcessor.get());
-        LogicGate cGate = new LogicGate(LogicGate.AND, 2, new int[]{1}, new int[]{2}, 0);
-        cGate.setOutput(TerminatingSignalProcessor.get());
-
-        seq0 = new Sequence(0, onStart, onEnd, Step.of(new LogicCircuit(bGate, vetoGate)), Step.of(new LogicCircuit(cGate)));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern});
-        seq0.setController(new TimeoutController(new DurationTimer(DEADLINE_MILLIS)));
+        seq0 = Sequence.builder(0)
+                       .step(on(0).vetoGate(filter(2)))
+                       .step(on(1))
+                       .onStart(onStart)
+                       .onEnd(onEnd)
+                       .completeWithin(new DurationTimer(DEADLINE_MILLIS))
+                       .filters(bpattern, cpattern, dpattern)
+                       .build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
         createSession();

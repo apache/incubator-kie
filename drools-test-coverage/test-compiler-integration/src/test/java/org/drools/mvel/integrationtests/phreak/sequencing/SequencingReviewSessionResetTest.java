@@ -22,19 +22,16 @@ import org.drools.base.reteoo.sequencing.Sequence;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceTimerAction;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceTimerJobContext;
-import org.drools.base.reteoo.sequencing.Sequence.TimeoutController;
 import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
-import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
-import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
-import org.drools.base.reteoo.sequencing.steps.Step;
-import org.drools.base.rule.Pattern;
 import org.drools.core.time.impl.DurationTimer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.filter;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.gate;
 
 /**
  * What a session reset does to a running sequence: scheduled jobs are dropped, and a timer action that was
@@ -45,13 +42,12 @@ public class SequencingReviewSessionResetTest extends AbstractPhreakSequencerSub
     @BeforeEach
     public void setup() {
         initKBaseWithEmptyRule();
-        LogicGate step0 = new LogicGate(Gates::and, 0, new int[]{0}, new int[]{0}, 0);
-        step0.setOutput(TerminatingSignalProcessor.get());
-        LogicGate step1 = new LogicGate(Gates::and, 1, new int[]{1}, new int[]{1}, 0);
-        step1.setOutput(TerminatingSignalProcessor.get());
-        seq0 = new Sequence(0, Step.of(new LogicCircuit(step0)), Step.of(new LogicCircuit(step1)));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern});
-        seq0.setController(new TimeoutController(new DurationTimer(10_000L)));
+        seq0 = Sequence.builder(0)
+                       .step(LogicCircuit.builder().root(gate(Gates::and).input(filter(0))))
+                       .step(LogicCircuit.builder().root(gate(Gates::and).input(filter(1))))
+                       .completeWithin(new DurationTimer(10_000L))
+                       .filters(bpattern, cpattern)
+                       .build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
     }
