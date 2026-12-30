@@ -20,9 +20,7 @@ package org.kie.dmn.feel.runtime.functions;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 
 import org.kie.dmn.api.feel.runtime.events.FEELEvent.Severity;
 import org.kie.dmn.feel.runtime.FEELCollectionFunction;
@@ -42,16 +40,15 @@ public class UnionFunction
             return FEELFnResult.ofError(new InvalidParametersEvent(Severity.ERROR, "lists", "cannot be null"));
         }
 
-        final Set<Object> resultSet = new LinkedHashSet<>();
+        final List<Object> allValues = new ArrayList<>();
         for ( final Object list : lists ) {
             if ( list instanceof Collection ) {
-                resultSet.addAll((Collection) list);
+                allValues.addAll((Collection) list);
             } else {
-                resultSet.add(list);
+                allValues.add(list);
             }
         }
 
-        // spec requires us to return a new list
-        return FEELFnResult.ofResult( new ArrayList<>(resultSet) );
+        return DistinctValuesFunction.INSTANCE.invoke( allValues );
     }
 }

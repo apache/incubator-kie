@@ -20,6 +20,9 @@ package org.kie.dmn.feel.util;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -95,6 +98,27 @@ class NumberEvalHelperTest {
     void coerceIntegerNumber_withNull() {
         Optional<Integer> result = NumberEvalHelper.coerceIntegerNumber(null);
         assertThat(result).isEmpty();
+    }
+
+    @Test
+    void normalizeNumbers() {
+        Object expected = NumberEvalHelper.normalizeNumbers(BigDecimal.valueOf(100));
+        for (Number number : List.of(new BigDecimal("100.00"), new BigDecimal("1E+2"), 100, 100L, 100.0d, 100.0f, BigInteger.valueOf(100))) {
+            assertThat(NumberEvalHelper.normalizeNumbers(number)).isEqualTo(expected).hasSameHashCodeAs(expected);
+        }
+        assertThat(NumberEvalHelper.normalizeNumbers(new BigDecimal("0.00"))).isEqualTo(NumberEvalHelper.normalizeNumbers(0));
+        assertThat(NumberEvalHelper.normalizeNumbers(new BigDecimal("100.01"))).isNotEqualTo(expected);
+        assertThat(NumberEvalHelper.normalizeNumbers(0.1d)).isEqualTo(NumberEvalHelper.normalizeNumbers(new BigDecimal("0.10")));
+        assertThat(NumberEvalHelper.normalizeNumbers(1.0E10d)).isEqualTo(NumberEvalHelper.normalizeNumbers(BigDecimal.valueOf(10000000000L)));
+        assertThat(NumberEvalHelper.normalizeNumbers(Arrays.asList(null, Map.of("a", 100), "100")))
+                .isEqualTo(NumberEvalHelper.normalizeNumbers(Arrays.asList(null, Map.of("a", new BigDecimal("100.0")), "100")));
+    }
+
+    @Test
+    void normalizeNumbers_otherValues() {
+        assertThat(NumberEvalHelper.normalizeNumbers(null)).isNull();
+        assertThat(NumberEvalHelper.normalizeNumbers("100.00")).isEqualTo("100.00");
+        assertThat(NumberEvalHelper.normalizeNumbers(Double.NaN)).isEqualTo(Double.NaN);
     }
 
 }

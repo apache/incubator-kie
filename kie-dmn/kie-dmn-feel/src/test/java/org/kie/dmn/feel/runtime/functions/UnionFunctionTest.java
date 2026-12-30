@@ -103,6 +103,6 @@ class UnionFunctionTest {
     void invokeMixedTypes() {
         FunctionTestUtil.assertResultList(
                 unionFunction.invoke(new Object[]{"test", Arrays.asList(10, "test", 5), BigDecimal.TEN}),
-                Arrays.asList("test", 10, 5, BigDecimal.TEN));
+                Arrays.asList("test", 10, 5));
     }
 }

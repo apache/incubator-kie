@@ -45,8 +45,9 @@ public class NNModeFunction
             return FEELFnResult.ofResult( null );
         }
 
-        Map<BigDecimal, Long> collect = new HashMap<>();
-        long maxFreq = 0;
+        Map<Object, Integer> frequencies = new HashMap<>();
+        Map<Object, BigDecimal> firstNumbers = new HashMap<>();
+        int maxFreq = 0;
         for( int i = 0; i < list.size(); i++ ) {
             Object original = list.get( i );
             BigDecimal value = NumberEvalHelper.getBigDecimalOrNull(original );
@@ -54,24 +55,20 @@ public class NNModeFunction
                 // conversion error
                 return FEELFnResult.ofError(new InvalidParametersEvent(FEELEvent.Severity.ERROR, "list", "contains items that are not numbers"));
             } else if( value != null ) {
-                Long previous = collect.get( value );
-                long newCount = previous != null ? previous + 1 : 1;
-
-                collect.put( value, newCount );
-                if( maxFreq < newCount ) {
-                    maxFreq = newCount;
-                }
+                Object key = NumberEvalHelper.normalizeNumbers( value );
+                firstNumbers.putIfAbsent( key, value );
+                maxFreq = Math.max( maxFreq, frequencies.merge( key, 1, Integer::sum ) );
             }
         }
 
-        if( collect.isEmpty() ) {
+        if( frequencies.isEmpty() ) {
             return FEELFnResult.ofResult( null );
         }
 
-        final long maxF = maxFreq;
-        List<BigDecimal> mostFrequents = collect.entrySet().stream()
+        final int maxF = maxFreq;
+        List<BigDecimal> mostFrequents = frequencies.entrySet().stream()
                                        .filter(kv -> kv.getValue() == maxF)
-                                       .map(Map.Entry::getKey)
+                                       .map(kv -> firstNumbers.get(kv.getKey()))
                                        .collect(Collectors.toList());
 
         return FEELFnResult.ofResult(mostFrequents.stream().sorted().collect(Collectors.toList()));

@@ -21,9 +21,10 @@ package org.kie.dmn.feel.runtime.functions;
 import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 import org.kie.dmn.api.feel.runtime.events.FEELEvent;
@@ -48,13 +49,20 @@ public class ModeFunction
             return FEELFnResult.ofResult( Collections.emptyList() );
         }
 
-        Map<BigDecimal, Long> collect = list.stream().map(NumberEvalHelper::getBigDecimalOrNull).collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
+        Map<Object, Integer> frequencies = new HashMap<>();
+        Map<Object, BigDecimal> firstNumbers = new HashMap<>();
+        int maxFreq = 0;
+        for (Object item : list) {
+            BigDecimal value = Objects.requireNonNull(NumberEvalHelper.getBigDecimalOrNull(item));
+            Object key = NumberEvalHelper.normalizeNumbers(value);
+            firstNumbers.putIfAbsent(key, value);
+            maxFreq = Math.max(maxFreq, frequencies.merge(key, 1, Integer::sum));
+        }
 
-        long maxFreq = collect.values().stream().mapToLong(Long::longValue).max().orElse(-1);
-
-        List<BigDecimal> mostFrequents = collect.entrySet().stream()
-                                       .filter(kv -> kv.getValue() == maxFreq)
-                                       .map(Map.Entry::getKey)
+        final int maxF = maxFreq;
+        List<BigDecimal> mostFrequents = frequencies.entrySet().stream()
+                                       .filter(kv -> kv.getValue() == maxF)
+                                       .map(kv -> firstNumbers.get(kv.getKey()))
                                        .collect(Collectors.toList());
 
         return FEELFnResult.ofResult(mostFrequents.stream().sorted().collect(Collectors.toList()));
