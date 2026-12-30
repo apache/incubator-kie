@@ -50,6 +50,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
+// Lifecycle: docs/sequencing-lifecycle.md
 public class Sequence implements RuleConditionElement {
     private final int sequenceIndex;
 
@@ -290,9 +291,8 @@ public class Sequence implements RuleConditionElement {
     public void abort(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
         sequenceMemory.cancelDeadline(valueResolver);
         sequenceMemory.clearHistory();
-        int step = sequenceMemory.getStep();
-        if (step < steps.length) {
-            steps[step].deactivate(sequenceMemory, valueResolver);
+        if (!sequenceMemory.isFinished()) {
+            steps[sequenceMemory.getStep()].deactivate(sequenceMemory, valueResolver);
             sequenceMemory.setStep(steps.length);
         }
     }
@@ -665,9 +665,8 @@ public class Sequence implements RuleConditionElement {
         @Override
         public void restart(SequenceMemory sequenceMemory, ValueResolver valueResolver) {
             Sequence sequence = sequenceMemory.getSequence();
-            int step = sequenceMemory.getStep();
-            if (step < sequence.steps.length) {
-                sequence.steps[step].deactivate(sequenceMemory, valueResolver);
+            if (!sequenceMemory.isFinished()) {
+                sequence.steps[sequenceMemory.getStep()].deactivate(sequenceMemory, valueResolver);
             }
             sequenceMemory.setCount(0);
             sequenceMemory.clearData();
@@ -835,6 +834,10 @@ public class Sequence implements RuleConditionElement {
             matchedMask = 0;
             counterMatchedMask = 0;
             this.step = step;
+        }
+
+        public boolean isFinished() {
+            return step == sequence.steps.length;
         }
 
         public int getStepEpoch() {
