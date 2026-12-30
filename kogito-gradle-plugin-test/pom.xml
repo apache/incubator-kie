@@ -40,6 +40,8 @@
     <exec.plugin.version>3.6.3</exec.plugin.version>
     <!-- Since there are no java code to compile, we can skip javadoc generation -->
     <maven.javadoc.skip>true</maven.javadoc.skip>
+    <!-- The Spring Boot modules below are not managed by the parent; they carry the reactor version -->
+    <enforcer.no-managed-deps.phase>none</enforcer.no-managed-deps.phase>
   </properties>
 
   <dependencies>
@@ -70,6 +72,45 @@
         <exclusion>
           <groupId>com.google.code.findbugs</groupId>
           <artifactId>jsr305</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <!-- build.gradle resolves these modules from the local Maven repository. Declaring them here makes Maven, and the CI
+         build scope, build them before this module. Their dependencies are excluded: this module only needs the order. -->
+    <dependency>
+      <groupId>org.kie.kogito</groupId>
+      <artifactId>kogito-spring-boot-bom</artifactId>
+      <version>${project.version}</version>
+      <type>pom</type>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>*</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.jbpm</groupId>
+      <artifactId>jbpm-spring-boot-starter</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>*</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.drools</groupId>
+      <artifactId>drools-decisions-spring-boot-starter</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>*</groupId>
+          <artifactId>*</artifactId>
         </exclusion>
       </exclusions>
     </dependency>

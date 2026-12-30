@@ -23,10 +23,12 @@ import java.io.File;
 
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
+import org.gradle.api.artifacts.Configuration;
 import org.gradle.api.file.FileCollection;
 import org.gradle.api.plugins.JavaPluginExtension;
 import org.gradle.api.tasks.SourceSet;
 import org.gradle.api.tasks.SourceSetContainer;
+import org.gradle.api.tasks.TaskProvider;
 import org.gradle.api.tasks.compile.JavaCompile;
 
 import static org.kie.kogito.gradle.plugin.GenerateModelTask.GENERATE_MODEL_TASK_NAME;
@@ -49,7 +51,26 @@ public class KogitoGradlePlugin implements Plugin<Project> {
         generateModelTask.setGradleCompilerJavaVersion(javaExt.getTargetCompatibility().toString());
         SourceSetContainer sourceSets = javaExt.getSourceSets();
         SourceSet main = sourceSets.getByName(SourceSet.MAIN_SOURCE_SET_NAME);
+        configureProjectInputs(project, generateModelTask, main);
         registerCompileSecondaryJavaTask(project, secondaryGenDir, main);
+    }
+
+    private void configureProjectInputs(Project project, GenerateModelTask generateModelTask, SourceSet main) {
+        Configuration compileClasspath = project.getConfigurations().getByName(main.getCompileClasspathConfigurationName());
+        Configuration runtimeClasspath = project.getConfigurations().getByName(main.getRuntimeClasspathConfigurationName());
+        generateModelTask.getCompileClasspathArtifacts().set(compileClasspath.getIncoming().getArtifacts().getResolvedArtifacts());
+        generateModelTask.getRuntimeClasspathArtifacts().set(runtimeClasspath.getIncoming().getArtifacts().getResolvedArtifacts());
+        generateModelTask.getClassesDirs().from(project.getProjectDir().toPath()
+                .resolve("build")
+                .resolve(CLASSES)
+                .resolve("java")
+                .resolve("main")
+                .toFile());
+        generateModelTask.getProjectGroup().set(project.provider(() -> project.getGroup().toString()));
+        generateModelTask.getProjectName().set(project.getName());
+        generateModelTask.getProjectVersion().set(project.provider(() -> project.getVersion().toString()));
+        TaskProvider<JavaCompile> compileJava = project.getTasks().named(main.getCompileJavaTaskName(), JavaCompile.class);
+        generateModelTask.getSourceEncoding().set(project.provider(() -> compileJava.get().getOptions().getEncoding()));
     }
 
     private void registerCompileSecondaryJavaTask(Project project, File secondaryGenDir, SourceSet main) {

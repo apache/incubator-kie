@@ -24,19 +24,20 @@ import java.io.IOException;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 
 import javax.inject.Inject;
 
 import org.gradle.api.DefaultTask;
 import org.gradle.api.GradleException;
-import org.gradle.api.Project;
+import org.gradle.api.artifacts.result.ResolvedArtifactResult;
+import org.gradle.api.file.ConfigurableFileCollection;
+import org.gradle.api.model.ObjectFactory;
 import org.gradle.api.provider.Property;
+import org.gradle.api.provider.SetProperty;
 import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.OutputDirectory;
-import org.gradle.api.tasks.compile.CompileOptions;
 import org.kie.kogito.codegen.manager.BuilderManager;
 import org.kie.kogito.codegen.manager.util.CodeGenManagerUtil;
 import org.kie.kogito.gradle.plugin.util.TaskUtil;
@@ -59,7 +60,25 @@ public abstract class AbstractKieTask extends DefaultTask {
     protected Property<File> projectBuildOutputDirectory;
 
     @Internal
-    private Project gradleProject;
+    private final SetProperty<ResolvedArtifactResult> compileClasspathArtifacts;
+
+    @Internal
+    private final SetProperty<ResolvedArtifactResult> runtimeClasspathArtifacts;
+
+    @Internal
+    private final ConfigurableFileCollection classesDirs;
+
+    @Internal
+    private final Property<String> projectGroup;
+
+    @Internal
+    private final Property<String> projectName;
+
+    @Internal
+    private final Property<String> projectVersion;
+
+    @Internal
+    private final Property<String> sourceEncoding;
 
     @Internal
     protected Map<String, String> properties;
@@ -70,26 +89,31 @@ public abstract class AbstractKieTask extends DefaultTask {
         generatedSourcesDir = kogitoGradleExtension.getGeneratedSourcesDir();
         projectBuildOutputDirectory = kogitoGradleExtension.getProjectBuildOutputDirectory();
         jsonSchemaVersion = kogitoGradleExtension.getJsonSchemaVersion();
-        gradleProject = kogitoGradleExtension.getGradleProject();
+        ObjectFactory objects = getProject().getObjects();
+        compileClasspathArtifacts = objects.setProperty(ResolvedArtifactResult.class);
+        runtimeClasspathArtifacts = objects.setProperty(ResolvedArtifactResult.class);
+        classesDirs = objects.fileCollection();
+        projectGroup = objects.property(String.class);
+        projectName = objects.property(String.class);
+        projectVersion = objects.property(String.class);
+        sourceEncoding = objects.property(String.class);
     }
 
     protected void buildProject() {
         getLogger().lifecycle("buildProject");
         executionLog();
         try {
-            Set<URI> projectFilesUris = TaskUtil.getProjectFiles(gradleProject, null);
-            List<String> classpathElements = TaskUtil.getRuntimeClasspathElements(gradleProject);
+            Set<URI> projectFilesUris = TaskUtil.getProjectFiles(compileClasspathArtifacts.get(), runtimeClasspathArtifacts.get(), classesDirs.getFiles());
+            List<String> classpathElements = TaskUtil.getRuntimeClasspathElements(runtimeClasspathArtifacts.get(), classesDirs.getFiles());
             classpathElements.forEach(classpathElement -> getLogger().lifecycle("classpath element: " + classpathElement));
             String jsonSchemaString = jsonSchemaVersion.isPresent() ? jsonSchemaVersion.get() : null;
-            String encoding = ((CompileOptions) Objects.requireNonNull(gradleProject.getTasks().findByName("compileJava")).property("options")).getEncoding();
-            String projectSourceEncoding = encoding != null ? encoding : "UTF-8";
             BuilderManager.BuildInfo buildInfo = new BuilderManager.BuildInfo(projectFilesUris,
                     projectBaseDir.get().toPath(),
                     projectBuildOutputDirectory.get().toPath(),
-                    gradleProject.getGroup().toString(),
-                    gradleProject.getName(),
-                    gradleProject.getVersion().toString(),
-                    projectSourceEncoding,
+                    projectGroup.get(),
+                    projectName.get(),
+                    projectVersion.get(),
+                    sourceEncoding.getOrElse("UTF-8"),
                     gradleCompilerJavaVersion,
                     jsonSchemaString,
                     false,
@@ -120,6 +144,34 @@ public abstract class AbstractKieTask extends DefaultTask {
         return jsonSchemaVersion;
     }
 
+    public SetProperty<ResolvedArtifactResult> getCompileClasspathArtifacts() {
+        return compileClasspathArtifacts;
+    }
+
+    public SetProperty<ResolvedArtifactResult> getRuntimeClasspathArtifacts() {
+        return runtimeClasspathArtifacts;
+    }
+
+    public ConfigurableFileCollection getClassesDirs() {
+        return classesDirs;
+    }
+
+    public Property<String> getProjectGroup() {
+        return projectGroup;
+    }
+
+    public Property<String> getProjectName() {
+        return projectName;
+    }
+
+    public Property<String> getProjectVersion() {
+        return projectVersion;
+    }
+
+    public Property<String> getSourceEncoding() {
+        return sourceEncoding;
+    }
+
     public String getGradleCompilerJavaVersion() {
         return gradleCompilerJavaVersion;
     }
@@ -138,11 +190,13 @@ public abstract class AbstractKieTask extends DefaultTask {
     }
 
     CodeGenManagerUtil.Framework discoverFramework() {
-        if (TaskUtil.hasDependency(gradleProject, CodeGenManagerUtil.Framework.QUARKUS)) {
+        Set<ResolvedArtifactResult> compileArtifacts = compileClasspathArtifacts.get();
+        Set<ResolvedArtifactResult> runtimeArtifacts = runtimeClasspathArtifacts.get();
+        if (TaskUtil.hasDependency(compileArtifacts, runtimeArtifacts, CodeGenManagerUtil.Framework.QUARKUS)) {
             return CodeGenManagerUtil.Framework.QUARKUS;
         }
 
-        if (TaskUtil.hasDependency(gradleProject, CodeGenManagerUtil.Framework.SPRING)) {
+        if (TaskUtil.hasDependency(compileArtifacts, runtimeArtifacts, CodeGenManagerUtil.Framework.SPRING)) {
             return CodeGenManagerUtil.Framework.SPRING;
         }
 
