@@ -51,6 +51,7 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 // Lifecycle: docs/sequencing-lifecycle.md
+/** Immutable after build. Its state for one left tuple is a SequenceMemory. */
 public class Sequence implements RuleConditionElement {
     private final int sequenceIndex;
 
@@ -723,6 +724,7 @@ public class Sequence implements RuleConditionElement {
         }
     }
 
+    /** Not thread-safe: one per left tuple, confined to the thread that evaluates the session. */
     public static class SequenceMemory {
         private final Sequence sequence;
 

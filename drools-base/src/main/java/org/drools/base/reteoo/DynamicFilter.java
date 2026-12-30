@@ -26,6 +26,7 @@ import org.drools.base.rule.constraint.AlphaNodeFieldConstraint;
 import org.drools.base.rule.constraint.BetaConstraint;
 import org.kie.api.runtime.rule.FactHandle;
 
+/** Not thread-safe: shared by every left tuple of the node, with its adapters and cached beta context; confined to the thread that evaluates the session. */
 public class DynamicFilter {
     private final AlphaNodeFieldConstraint constraint;
     private final int                 adapterIndex;

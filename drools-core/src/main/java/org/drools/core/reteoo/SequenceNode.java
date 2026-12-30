@@ -201,6 +201,7 @@ public class SequenceNode extends LeftTupleSource
         return NodeTypeEnums.SequenceNode;
     }
 
+    /** Not thread-safe: confined to the thread that evaluates the session. */
     public static class SequenceNodeMemory extends AbstractLinkedListNode<Memory>
         implements
         Externalizable,

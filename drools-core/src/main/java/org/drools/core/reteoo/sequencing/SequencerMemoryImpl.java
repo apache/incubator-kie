@@ -40,6 +40,7 @@ import org.drools.base.util.CircularArrayList;
 import java.util.Arrays;
 
 
+/** Not thread-safe: one per left tuple, confined to the thread that evaluates the session. */
 public class SequencerMemoryImpl implements SequencerMemory {
 
     private final TupleImpl lt;
