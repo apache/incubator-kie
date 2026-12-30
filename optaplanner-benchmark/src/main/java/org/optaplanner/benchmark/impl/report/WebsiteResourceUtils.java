@@ -29,6 +29,8 @@ public class WebsiteResourceUtils {
     private static final String RESOURCE_NAMESPACE = "/org/optaplanner/benchmark/impl/report/";
 
     public static void copyResourcesTo(File benchmarkReportDirectory) {
+        copyResource(benchmarkReportDirectory, "twitterbootstrap/LICENSE");
+        copyResource(benchmarkReportDirectory, "twitterbootstrap/NOTICE");
         copyResource(benchmarkReportDirectory, "twitterbootstrap/css/bootstrap.css");
         // copyResource(benchmarkReportDirectory, "twitterbootstrap/css/bootstrap.min.css");
         copyResource(benchmarkReportDirectory, "twitterbootstrap/css/prettify.css");

@@ -21,12 +21,26 @@ package org.optaplanner.benchmark.impl.report;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class BenchmarkReportTest {
+
+    @Test
+    void reportIncludesThirdPartyLicenses(@TempDir Path directory) throws IOException {
+        WebsiteResourceUtils.copyResourcesTo(directory.toFile());
+        Path resources = directory.resolve("twitterbootstrap");
+        assertThat(Files.readString(resources.resolve("LICENSE")))
+                .contains("Apache License", "Google Code Prettify", "JS Foundation", "Bootstrap Authors",
+                        "Permission is hereby granted");
+        assertThat(Files.readString(resources.resolve("NOTICE"))).contains("Apache Software Foundation");
+    }
 
     @Test
     void calculateBoxAndWhisker() {

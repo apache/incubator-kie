@@ -22,8 +22,8 @@
 ## Prerequisites
 
 - Java SDK 17 or 21 (OpenJDK recommended) — CI builds with both — and Git
-- Docker — not strictly required, but needed by some integration tests
-  (Testcontainers-based); those tests can be skipped
+- A running Docker daemon for the default Quarkus image builds and
+  Testcontainers integration tests. Skipping tests alone still builds images.
 - For GraalVM native image builds, follow the
   [Quarkus guide](https://quarkus.io/guides/building-native-image); on macOS,
   see [DEVELOP_ON_MACOS.md](./DEVELOP_ON_MACOS.md)
@@ -34,6 +34,12 @@ Build with Maven from the root:
 
 ```bash
 mvn clean install
+```
+
+To build without Docker, skip tests and disable container image builds.
+
+```bash
+mvn clean install -DskipTests -Dquarkus.container-image.build=false
 ```
 
 A full build with all tests takes a long time. Common ways to shorten the
