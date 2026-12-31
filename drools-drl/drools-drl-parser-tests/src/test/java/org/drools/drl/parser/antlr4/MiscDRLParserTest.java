@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.drools.drl.ast.descr.AccumulateDescr;
@@ -44,6 +45,7 @@ import org.drools.drl.ast.descr.BaseDescr;
 import org.drools.drl.ast.descr.BehaviorDescr;
 import org.drools.drl.ast.descr.CollectDescr;
 import org.drools.drl.ast.descr.ConditionalBranchDescr;
+import org.drools.drl.ast.descr.ConditionalElementDescr;
 import org.drools.drl.ast.descr.EntryPointDeclarationDescr;
 import org.drools.drl.ast.descr.EntryPointDescr;
 import org.drools.drl.ast.descr.EnumDeclarationDescr;
@@ -1616,6 +1618,47 @@ class MiscDRLParserTest {
         assertThat(dPattern.getObjectType()).isEqualTo("D");
         final PatternDescr ePattern = (PatternDescr) deAnd.getDescrs().get(1);
         assertThat(ePattern.getObjectType()).isEqualTo("E");
+    }
+
+    @ParameterizedTest
+    @MethodSource("mixedAndOrProvider")
+    void andBindsMoreTightlyThanOr(String lhs, String expected) {
+        PackageDescr pkg = parseAndGetPackageDescr("rule R\nwhen\n    " + lhs + "\nthen\nend");
+
+        List<BaseDescr> descrs = pkg.getRules().get(0).getLhs().getDescrs();
+        // a top level 'and' may be merged into the root AndDescr
+        BaseDescr top = descrs.size() == 1 ? descrs.get(0) : pkg.getRules().get(0).getLhs();
+        assertThat(toStructure(top)).isEqualTo(expected);
+    }
+
+    private static Stream<Arguments> mixedAndOrProvider() {
+        return Stream.of(
+                Arguments.of("A() and B() or C()", "or(and(A, B), C)"),
+                Arguments.of("A() or B() and C()", "or(A, and(B, C))"),
+                Arguments.of("A() and B() or C() and D()", "or(and(A, B), and(C, D))"),
+                Arguments.of("A() or B() and C() or D()", "or(A, and(B, C), D)"),
+                Arguments.of("A() and B() and C() or D() or E()", "or(and(A, B, C), D, E)"),
+                Arguments.of("not A() and B() or C()", "or(and(not(A), B), C)"),
+                Arguments.of("exists A() and B() or C()", "or(and(exists(A), B), C)"),
+                Arguments.of("exists( A() and B() or C() )", "exists(or(and(A, B), C))"),
+                Arguments.of("(A() and B()) or C()", "or(and(A, B), C)"),
+                Arguments.of("A() and (B() or C())", "and(A, or(B, C))"),
+                Arguments.of("(A() or B()) and C()", "and(or(A, B), C)")
+        );
+    }
+
+    private static String toStructure(BaseDescr descr) {
+        if (descr instanceof PatternDescr pattern) {
+            return pattern.getObjectType();
+        }
+        String name = descr instanceof AndDescr ? "and"
+                : descr instanceof OrDescr ? "or"
+                : descr instanceof NotDescr ? "not"
+                : descr instanceof ExistsDescr ? "exists"
+                : descr.getClass().getSimpleName();
+        return ((ConditionalElementDescr) descr).getDescrs().stream()
+                .map(child -> toStructure((BaseDescr) child))
+                .collect(Collectors.joining(", ", name + "(", ")"));
     }
 
     @Test

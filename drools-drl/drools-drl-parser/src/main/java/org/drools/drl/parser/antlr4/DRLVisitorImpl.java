@@ -1040,11 +1040,11 @@ public class DRLVisitorImpl extends DRL10ParserBaseVisitor<Object> {
                     .build();
             // For example, in case of A() or B() or C(),
             // Parser creates AST like this:
-            //  lhsOr
-            //   / \
-            // A() lhsOr
-            //     / \
-            //  B()  C()
+            //      lhsOr
+            //       / \
+            //   lhsOr C()
+            //    / \
+            //  A() B()
             // So, we need to flatten it so that OrDescr has A(), B() and C() as children.
             List<BaseDescr> flattenedDescrs = flattenOrDescr(descrList);
             flattenedDescrs.forEach(descr -> {
@@ -1092,11 +1092,11 @@ public class DRLVisitorImpl extends DRL10ParserBaseVisitor<Object> {
                     .build();
             // For example, in case of A() and B() and C(),
             // Parser creates AST like this:
-            //  lhsAnd
-            //   / \
-            // A() lhsAnd
-            //     / \
-            //  B()  C()
+            //      lhsAnd
+            //       / \
+            //   lhsAnd C()
+            //    / \
+            //  A() B()
             // So, we need to flatten it so that AndDescr has A(), B() and C() as children.
             List<BaseDescr> flattenedDescrs = flattenAndDescr(descrList);
             flattenedDescrs.forEach(descr -> {

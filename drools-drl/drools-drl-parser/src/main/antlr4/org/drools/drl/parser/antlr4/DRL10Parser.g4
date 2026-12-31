@@ -121,11 +121,13 @@ lhs : DRL_WHEN lhsExpression* ;
 
 queryLhs : lhsExpression* ;
 
+// Infix 'and' has to be listed before infix 'or' to have the higher precedence. The infix alternatives have to be in the plain
+// binary form, because ANTLR doesn't apply the precedence to the right operand of "lhsExpression (DRL_OR lhsExpression)+".
 lhsExpression : LPAREN lhsExpression RPAREN                             #lhsExpressionEnclosed
               | DRL_OR lhsExpression+                                   #lhsOr
-              | lhsExpression ((DRL_OR) lhsExpression)+              #lhsOr
               | DRL_AND lhsExpression+                                  #lhsAnd
-              | lhsExpression ((DRL_AND) lhsExpression)+            #lhsAnd
+              | lhsExpression DRL_AND lhsExpression                     #lhsAnd
+              | lhsExpression DRL_OR lhsExpression                      #lhsOr
               | lhsUnary                                                               #lhsUnarySingle
               ;
 
