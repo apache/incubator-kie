@@ -174,6 +174,21 @@ public class ConstraintCompilerTest implements CompilerTest {
                        "$bivalue.add(BigInteger.valueOf(10))");
     }
 
+    @Test
+    public void testChainedMethodCallOnQualifiedStaticMethod() {
+        testExpression(c -> c.setRootPatternPrefix(String.class, "_this"),
+                       "java.util.Objects.requireNonNull(trim()).toString()",
+                       "java.util.Objects.requireNonNull(_this.trim()).toString()");
+    }
+
+    @Test
+    public void testMethodCallOnTypedReceiverWithoutMatchingMethod() {
+        testExpression(c -> {
+            c.setRootPatternPrefix(Person.class, "_this");
+            c.addDeclaration("$other", Object.class);
+        }, "$other.isEven(1)", "$other.isEven(1)");
+    }
+
     public void testExpression(Consumer<MvelCompilerContext> testFunction,
                                String inputExpression,
                                String expectedResult,

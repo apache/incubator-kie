@@ -166,7 +166,7 @@ public final class MethodResolutionUtils {
                 .<Class<?>>map(ClassUtils::classFromType)
                 .map(scopeClazz -> MethodUtils.findMethod(scopeClazz, methodExpression.getNameAsString(), argumentsTypesClasses));
 
-        if (resolvedMethod.isEmpty()) {
+        if (resolvedMethod.isEmpty() && scope.isEmpty() && methodExpression.getScope().isEmpty()) {
             resolvedMethod = mvelCompilerContext.getRootPattern()
                     .map(scopeClazz -> MethodUtils.findMethod(scopeClazz, methodExpression.getNameAsString(), argumentsTypesClasses));
             if (resolvedMethod.isPresent()) {
