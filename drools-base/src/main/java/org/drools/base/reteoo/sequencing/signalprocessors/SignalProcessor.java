@@ -25,7 +25,13 @@ public abstract class SignalProcessor {
 
     public abstract void consume(SequenceMemory memory, ValueResolver valueResolver);
 
-    public abstract void consume(int signalBitIndex, SequenceMemory memory, ValueResolver valueResolver);
+    public abstract void consume(long signalBitMask, SequenceMemory memory, ValueResolver valueResolver);
 
     protected abstract void reset(SequenceMemory memory, ValueResolver valueResolver);
+
+    public boolean isVetoInput() {
+        return false;
+    }
+
+    public void clearParentBit(SequenceMemory memory, ValueResolver valueResolver) { }
 }

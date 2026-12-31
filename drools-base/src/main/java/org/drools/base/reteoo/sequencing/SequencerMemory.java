@@ -31,17 +31,35 @@ public interface SequencerMemory {
 
     Sequencer getSequencer();
 
-    SequenceMemory getChildSequenceMemory();
+    void pushSequence(SequenceMemory sequenceMemory);
 
-    void setChildSequenceMemory(SequenceMemory childSequenceMemory);
+    SequenceMemory popSequence();
+
+    SequenceMemory getCurrentSequence();
+
+    int getStackDepth();
+
+    void clearStack();
+
+    SequenceMemory getParentSequence(SequenceMemory child);
 
     SequenceMemory getOrCreateSequenceMemory(Sequence sequence, CircularArrayList<Object> newData);
 
     SequenceMemory getSequenceMemory(Sequence sequence);
 
+    /**
+     * False once the node memory this belongs to has been reset. A timer action that was queued before the
+     * reset checks this and does nothing.
+     */
+    boolean isValid();
+
     void match(ValueResolver valueResolver);
 
     DynamicFilter getActiveDynamicFilter(int filterIndex);
 
-    void removeActiveFilter(DynamicFilter filter);
+    /**
+     * A new stamp for an adapter registered now; every call returns a higher one. An event whose delivery has
+     * begun does not reach an adapter stamped since.
+     */
+    long getRegistrationStamp();
 }

@@ -23,6 +23,7 @@ import java.util.Collections;
 import java.util.function.Consumer;
 
 import org.drools.base.base.ValueResolver;
+import org.drools.base.phreak.actions.AbstractPropagationEntry;
 import org.drools.base.rule.EntryPointId;
 import org.drools.core.RuleSessionConfiguration;
 import org.drools.core.SessionConfiguration;
@@ -98,6 +99,24 @@ public interface ReteEvaluator extends ValueResolver {
     }
 
     void addPropagation(PropagationEntry<ReteEvaluator> propagationEntry);
+
+    /**
+     * Schedule a timer action to run on the session evaluation thread.
+     * Implements {@link org.drools.base.base.ValueResolver.TimerAction} dispatch by wrapping
+     * the action in a {@link AbstractPropagationEntry} and enqueuing it.
+     */
+    @Override
+    default void addTimerAction(ValueResolver.TimerAction action) {
+        addPropagation(new AbstractPropagationEntry<ReteEvaluator>() {
+            @Override
+            public boolean requiresImmediateFlushing() { return true; }
+
+            @Override
+            public void internalExecute(ReteEvaluator reteEvaluator) {
+                action.execute(reteEvaluator);
+            }
+        });
+    }
 
     long getNextPropagationIdCounter();
 

@@ -46,6 +46,7 @@ import org.drools.kiesession.rulebase.SessionsAwareKnowledgeBase;
 import org.drools.kiesession.session.StatefulKnowledgeSessionImpl;
 import org.drools.mvel.integrationtests.phreak.A;
 import org.kie.api.conf.EventProcessingOption;
+import org.kie.api.conf.KieBaseMutabilityOption;
 import org.kie.api.runtime.conf.ThreadSafeOption;
 import org.kie.internal.conf.CompositeBaseConfiguration;
 
@@ -61,6 +62,8 @@ public class AbstractPhreakSequencerSubsequenceTest {
     InternalFactHandle fhA0;
     BuildContext       buildContext;
     Sequence           seq0;
+    Sequence           seq1;
+    Sequence           seq2;
     SequenceNode       snode;
 
     Pattern bpattern;
@@ -73,8 +76,13 @@ public class AbstractPhreakSequencerSubsequenceTest {
     SessionsAwareKnowledgeBase kbase;
 
     public void initKBaseWithEmptyRule() {
+        initKBaseWithEmptyRule(KieBaseMutabilityOption.ALLOWED);
+    }
+
+    public void initKBaseWithEmptyRule(KieBaseMutabilityOption mutability) {
         CompositeBaseConfiguration conf = (CompositeBaseConfiguration) RuleBaseFactory.newKnowledgeBaseConfiguration();
         conf.setOption(EventProcessingOption.STREAM);
+        conf.setOption(mutability);
 
         KnowledgeBaseImpl rbase = new KnowledgeBaseImpl("ID", conf );
 
@@ -136,8 +144,12 @@ public class AbstractPhreakSequencerSubsequenceTest {
     }
 
     void createSession() {
+        createSession(ThreadSafeOption.NO);
+    }
+
+    void createSession(ThreadSafeOption threadSafe) {
         SessionConfiguration sessionConf = kbase.getSessionConfiguration();
-        sessionConf.setOption(ThreadSafeOption.NO);
+        sessionConf.setOption(threadSafe);
         sessionConf.setClockType(ClockType.PSEUDO_CLOCK);
 
         if (snode == null) {
@@ -162,7 +174,7 @@ public class AbstractPhreakSequencerSubsequenceTest {
     }
 
     public int getCurrentStep(SequencerMemory sqncrMemory) {
-        SequenceMemory sqncMemory = sqncrMemory.getChildSequenceMemory();
+        SequenceMemory sqncMemory = sqncrMemory.getSequenceMemory(sqncrMemory.getSequencer().getSequence());
 
         List<SequenceMemory> leafSequences = new ArrayList<>();
         getLeafSequences(sqncrMemory, sqncMemory, leafSequences);
@@ -171,6 +183,17 @@ public class AbstractPhreakSequencerSubsequenceTest {
             return -1;
         }
         return leafSequences.get(0).getStep();
+    }
+
+    public int getCurrentSequenceStep(SequencerMemory sqncrMemory) {
+        if (sqncrMemory.getStackDepth() == 0) {
+            return -1;
+        }
+        SequenceMemory current = sqncrMemory.getCurrentSequence();
+        if (current.getStep() == current.getSequence().getSteps().length) {
+            return -1;
+        }
+        return current.getStep();
     }
 
     public void getLeafSequences(SequencerMemory sqncrMemory, SequenceMemory sqncMemory, List<SequenceMemory> leafSequences) {

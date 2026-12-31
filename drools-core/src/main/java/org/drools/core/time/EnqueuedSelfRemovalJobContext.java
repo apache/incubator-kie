@@ -22,6 +22,7 @@ import java.util.Map;
 
 import org.drools.core.common.ReteEvaluator;
 import org.drools.base.phreak.actions.AbstractPropagationEntry;
+import org.drools.base.time.JobContext;
 import org.drools.core.time.impl.TimerJobInstance;
 
 public class EnqueuedSelfRemovalJobContext extends SelfRemovalJobContext {

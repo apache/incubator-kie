@@ -21,18 +21,14 @@ package org.drools.mvel.integrationtests.phreak.sequencing;
 import org.drools.base.reteoo.sequencing.Sequence;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
+import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.GateSpec;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
-import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
-import org.drools.base.reteoo.sequencing.signalprocessors.LogicGateOutputSignalProcessor;
-import org.drools.base.reteoo.sequencing.signalprocessors.SignalIndex;
-import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
-import org.drools.base.reteoo.sequencing.signalprocessors.VetoSignalProcessor;
-import org.drools.base.reteoo.sequencing.steps.Step;
-import org.drools.base.rule.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.filter;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.gate;
 
 public class PhreakSequencerAbsentOneOfNoneOrAllStepTest extends AbstractPhreakSequencerSubsequenceTest {
 
@@ -40,31 +36,15 @@ public class PhreakSequencerAbsentOneOfNoneOrAllStepTest extends AbstractPhreakS
     public void setup() {
         initKBaseWithEmptyRule();
 
-        // absent() blocker 1 (filter 0 = bpattern): fires -> VetoSignalProcessor
-        LogicGate absenceLeaf1 = new LogicGate(Gates::and, 0,
-                                               new int[]{0},  // filter index 0 (bpattern)
-                                               new int[]{0},  // signal adapter index 0
-                                               0);
-        absenceLeaf1.setOutput(VetoSignalProcessor.get());
+        LogicCircuit.Builder circuit = LogicCircuit.builder()
+                                                   // absent() blocker 1 (filter 0 = bpattern): fires -> VetoSignalProcessor
+                                                   .vetoGate(gate(Gates::and).input(filter(0)))
+                                                   // absent() blocker 2 (filter 1 = cpattern): fires -> VetoSignalProcessor
+                                                   .vetoGate(gate(Gates::and).input(filter(1)))
+                                                   // Positive leaf gate (filter 2 = dpattern): fires -> TerminatingSignalProcessor
+                                                   .root(gate(Gates::and).input(filter(2)));
 
-        // absent() blocker 2 (filter 1 = cpattern): fires -> VetoSignalProcessor
-        LogicGate absenceLeaf2 = new LogicGate(Gates::and, 1,
-                                               new int[]{1},  // filter index 1 (cpattern)
-                                               new int[]{1},  // signal adapter index 1
-                                               0);
-        absenceLeaf2.setOutput(VetoSignalProcessor.get());
-
-        // Positive leaf gate (filter 2 = dpattern): fires -> TerminatingSignalProcessor
-        LogicGate positiveLeaf = new LogicGate(Gates::and, 2,
-                                               new int[]{2},  // filter index 2 (dpattern)
-                                               new int[]{2},  // signal adapter index 2
-                                               0);
-        positiveLeaf.setOutput(TerminatingSignalProcessor.get());
-
-        LogicCircuit circuit = new LogicCircuit(absenceLeaf1, absenceLeaf2, positiveLeaf);
-
-        seq0 = new Sequence(0, Step.of(circuit));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern});
+        seq0 = Sequence.builder(0).step(circuit).filters(bpattern, cpattern, dpattern).build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
     }
@@ -162,46 +142,19 @@ public class PhreakSequencerAbsentOneOfNoneOrAllStepTest extends AbstractPhreakS
     //   gate 4: AND composite       → TerminatingSignalProcessor
     // -------------------------------------------------------------------------
 
-    private LogicCircuit buildXorAndCircuit() {
-        LogicGateOutputSignalProcessor xorToAnd;
-        LogicGateOutputSignalProcessor dToAnd;
-
-        // XOR children: B and C leaves
-        LogicGate bLeaf = new LogicGate(Gates::and, 0, new int[]{0}, new int[]{0}, 0);
-        LogicGate cLeaf = new LogicGate(Gates::and, 1, new int[]{1}, new int[]{1}, 0);
-
-        // XOR composite (gate 2): 2 input gates, statusCanRevert=true
-        LogicGate xorGate = new LogicGate(Gates::xor, 2, new int[0], new int[0], 2, true);
-        xorGate.setInputGates(bLeaf, cLeaf);
-
-        // AND children: XOR and D leaf
-        LogicGate dLeaf = new LogicGate(Gates::and, 3, new int[]{2}, new int[]{2}, 0);
-
-        // AND composite (gate 4): 2 input gates
-        LogicGate andGate = new LogicGate(Gates::and, 4, new int[0], new int[0], 2);
-        andGate.setInputGates(xorGate, dLeaf);
-        andGate.setOutput(TerminatingSignalProcessor.get());
-
-        // Wire XOR children to XOR composite
-        bLeaf.setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(xorGate, 1)));
-        cLeaf.setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(xorGate, 2)));
-
-        // Wire XOR and D leaf to AND composite
-        xorToAnd = new LogicGateOutputSignalProcessor(SignalIndex.of(andGate, 1));
-        dToAnd   = new LogicGateOutputSignalProcessor(SignalIndex.of(andGate, 2));
-        xorGate.setOutput(xorToAnd);
-        dLeaf.setOutput(dToAnd);
-
-        return new LogicCircuit(bLeaf, cLeaf, xorGate, dLeaf, andGate);
+    private static LogicCircuit.Builder buildXorAndCircuit() {
+        GateSpec xorGate = gate(Gates::xor)
+                .input(gate(Gates::and).input(filter(0)))
+                .input(gate(Gates::and).input(filter(1)))
+                .revertable();
+        return LogicCircuit.builder().root(gate(Gates::and).input(xorGate).input(gate(Gates::and).input(filter(2))));
     }
 
     @Test
     public void oneOfTwoPatternsExactlyOneFires() {
         // and(oneOf(B, C), D): exactly B inserted, then D → sequence advances (step terminates)
         initKBaseWithEmptyRule();
-        LogicCircuit circuit = buildXorAndCircuit();
-        seq0 = new Sequence(0, Step.of(circuit));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern});
+        seq0 = Sequence.builder(0).step(buildXorAndCircuit()).filters(bpattern, cpattern, dpattern).build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
 
@@ -223,9 +176,7 @@ public class PhreakSequencerAbsentOneOfNoneOrAllStepTest extends AbstractPhreakS
     public void oneOfTwoPatternsNoneDoesNotFire() {
         // and(oneOf(B, C), D): no B or C; D arrives → AND never fires (XOR bit never set)
         initKBaseWithEmptyRule();
-        LogicCircuit circuit = buildXorAndCircuit();
-        seq0 = new Sequence(0, Step.of(circuit));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern});
+        seq0 = Sequence.builder(0).step(buildXorAndCircuit()).filters(bpattern, cpattern, dpattern).build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
 
@@ -243,9 +194,7 @@ public class PhreakSequencerAbsentOneOfNoneOrAllStepTest extends AbstractPhreakS
         // and(oneOf(B, C), D): both B and C inserted → XOR reverts to UNMATCHED → AND bit 1 cleared
         // → D arrives but AND never fires
         initKBaseWithEmptyRule();
-        LogicCircuit circuit = buildXorAndCircuit();
-        seq0 = new Sequence(0, Step.of(circuit));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern});
+        seq0 = Sequence.builder(0).step(buildXorAndCircuit()).filters(bpattern, cpattern, dpattern).build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
 
@@ -275,46 +224,19 @@ public class PhreakSequencerAbsentOneOfNoneOrAllStepTest extends AbstractPhreakS
     //   gate 4: AND composite       → TerminatingSignalProcessor
     // -------------------------------------------------------------------------
 
-    private LogicCircuit buildXnorAndCircuit() {
-        LogicGateOutputSignalProcessor xnorToAnd;
-        LogicGateOutputSignalProcessor dToAnd;
-
-        // XNOR children: B and C leaves
-        LogicGate bLeaf = new LogicGate(Gates::and, 0, new int[]{0}, new int[]{0}, 0);
-        LogicGate cLeaf = new LogicGate(Gates::and, 1, new int[]{1}, new int[]{1}, 0);
-
-        // XNOR composite (gate 2): 2 input gates, statusCanRevert=true
-        LogicGate xnorGate = new LogicGate(Gates::xnor, 2, new int[0], new int[0], 2, true);
-        xnorGate.setInputGates(bLeaf, cLeaf);
-
-        // AND children: XNOR and D leaf
-        LogicGate dLeaf = new LogicGate(Gates::and, 3, new int[]{2}, new int[]{2}, 0);
-
-        // AND composite (gate 4): 2 input gates
-        LogicGate andGate = new LogicGate(Gates::and, 4, new int[0], new int[0], 2);
-        andGate.setInputGates(xnorGate, dLeaf);
-        andGate.setOutput(TerminatingSignalProcessor.get());
-
-        // Wire XNOR children to XNOR composite
-        bLeaf.setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(xnorGate, 1)));
-        cLeaf.setOutput(new LogicGateOutputSignalProcessor(SignalIndex.of(xnorGate, 2)));
-
-        // Wire XNOR and D leaf to AND composite
-        xnorToAnd = new LogicGateOutputSignalProcessor(SignalIndex.of(andGate, 1));
-        dToAnd   = new LogicGateOutputSignalProcessor(SignalIndex.of(andGate, 2));
-        xnorGate.setOutput(xnorToAnd);
-        dLeaf.setOutput(dToAnd);
-
-        return new LogicCircuit(bLeaf, cLeaf, xnorGate, dLeaf, andGate);
+    private static LogicCircuit.Builder buildXnorAndCircuit() {
+        GateSpec xnorGate = gate(Gates::xnor)
+                .input(gate(Gates::and).input(filter(0)))
+                .input(gate(Gates::and).input(filter(1)))
+                .revertable();
+        return LogicCircuit.builder().root(gate(Gates::and).input(xnorGate).input(gate(Gates::and).input(filter(2))));
     }
 
     @Test
     public void noneOrAllTwoPatternsNeitherFires() {
         // and(noneOrAll(B, C), D): neither B nor C inserted → XNOR MATCHED on activate → D inserted → sequence advances
         initKBaseWithEmptyRule();
-        LogicCircuit circuit = buildXnorAndCircuit();
-        seq0 = new Sequence(0, Step.of(circuit));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern});
+        seq0 = Sequence.builder(0).step(buildXnorAndCircuit()).filters(bpattern, cpattern, dpattern).build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
 
@@ -332,9 +254,7 @@ public class PhreakSequencerAbsentOneOfNoneOrAllStepTest extends AbstractPhreakS
     public void noneOrAllTwoPatternsBothFires() {
         // and(noneOrAll(B, C), D): both B and C inserted → XNOR MATCHED → D inserted → sequence advances
         initKBaseWithEmptyRule();
-        LogicCircuit circuit = buildXnorAndCircuit();
-        seq0 = new Sequence(0, Step.of(circuit));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern});
+        seq0 = Sequence.builder(0).step(buildXnorAndCircuit()).filters(bpattern, cpattern, dpattern).build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
 
@@ -357,9 +277,7 @@ public class PhreakSequencerAbsentOneOfNoneOrAllStepTest extends AbstractPhreakS
     public void noneOrAllTwoPatternsExactlyOneDoesNotFire() {
         // and(noneOrAll(B, C), D): exactly B inserted → XNOR UNMATCHED → D inserted → does not fire
         initKBaseWithEmptyRule();
-        LogicCircuit circuit = buildXnorAndCircuit();
-        seq0 = new Sequence(0, Step.of(circuit));
-        seq0.setFilters(new Pattern[]{bpattern, cpattern, dpattern});
+        seq0 = Sequence.builder(0).step(buildXnorAndCircuit()).filters(bpattern, cpattern, dpattern).build();
         rule.addSequence(seq0);
         kbase.addPackage(pkg);
 

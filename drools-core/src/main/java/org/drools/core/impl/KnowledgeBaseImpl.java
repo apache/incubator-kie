@@ -42,11 +42,13 @@ import org.drools.base.common.RuleBasePartitionId;
 import org.drools.base.definitions.InternalKnowledgePackage;
 import org.drools.base.definitions.rule.impl.RuleImpl;
 import org.drools.base.factmodel.ClassDefinition;
+import org.drools.base.reteoo.sequencing.Sequence;
 import org.drools.base.rule.DialectRuntimeRegistry;
 import org.drools.base.rule.EntryPointId;
 import org.drools.base.rule.Function;
 import org.drools.base.rule.ImportDeclaration;
 import org.drools.base.rule.InvalidPatternException;
+import org.drools.base.rule.RuleConditionElement;
 import org.drools.base.rule.TypeDeclaration;
 import org.drools.base.rule.WindowDeclaration;
 import org.drools.base.ruleunit.RuleUnitDescriptionRegistry;
@@ -517,8 +519,23 @@ public class KnowledgeBaseImpl implements InternalRuleBase {
                 disableParallelEvaluation( "Salience is not supported with parallel execution: disabling it" );
             } else if (rule.isQuery()) {
                 disableParallelEvaluation( "Queries are not supported with parallel execution: disabling it" );
+            } else if (ruleBaseConfig.isParallelExecution() && containsSequence( rule.getLhs() )) {
+                disableParallelEvaluation( "Rule '" + rule.getName() + "' contains a sequence, which is not supported with fully parallel execution" +
+                                           " because two threads could use the memory of its node at the same time: disabling it" );
             }
         }
+    }
+
+    private static boolean containsSequence(RuleConditionElement element) {
+        if (element instanceof Sequence) {
+            return true;
+        }
+        for (RuleConditionElement nested : element.getNestedElements()) {
+            if (containsSequence( nested )) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public boolean hasMultipleAgendaGroups() {

@@ -23,10 +23,16 @@ import org.drools.base.rule.constraint.AlphaNodeFieldConstraint;
 public class DynamicFilterProto {
     private AlphaNodeFieldConstraint constraint;
     private int                      adapterIndex;
+    private final String             label;
 
     public DynamicFilterProto(AlphaNodeFieldConstraint constraint, int adapterIndex) {
+        this(constraint, adapterIndex, null);
+    }
+
+    public DynamicFilterProto(AlphaNodeFieldConstraint constraint, int adapterIndex, String label) {
         this.constraint   = constraint;
         this.adapterIndex = adapterIndex;
+        this.label        = label;
     }
 
     public AlphaNodeFieldConstraint getConstraint() {
@@ -35,5 +41,9 @@ public class DynamicFilterProto {
 
     public int getAdapterIndex() {
         return adapterIndex;
+    }
+
+    public String getLabel() {
+        return label;
     }
 }

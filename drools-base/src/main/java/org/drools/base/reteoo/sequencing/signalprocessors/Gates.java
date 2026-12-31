@@ -33,4 +33,8 @@ public class Gates {
         return v == 0L || v == b;
     }
 
+    public static boolean nor(long a, long b)  {return (a & b) == 0L;}
+
+    public static boolean nand(long a, long b) {return (a & b) != b;}
+
 }

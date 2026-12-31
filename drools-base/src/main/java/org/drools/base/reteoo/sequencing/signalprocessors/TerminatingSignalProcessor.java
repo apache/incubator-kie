@@ -37,12 +37,12 @@ public class TerminatingSignalProcessor extends SignalProcessor {
     }
 
     @Override
-    public void consume(int signalBitIndex, SequenceMemory memory, ValueResolver valueResolver) {
+    public void consume(long signalBitMask, SequenceMemory memory, ValueResolver valueResolver) {
         throw new UnsupportedOperationException();
     }
 
     @Override
     protected void reset(SequenceMemory memory, ValueResolver valueResolver) {
-        throw new UnsupportedOperationException();
+        // LogicGate.deactivate resets every gate's output; this one holds no state
     }
 }

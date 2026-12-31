@@ -93,30 +93,50 @@ public class CombinedConstraint
     }
 
     @Override
+    @SuppressWarnings("unchecked")
     public CombinedContextEntry createContext() {
-        return new CombinedContextEntry();
+        ContextEntry[] entries = new ContextEntry[constraints.length];
+        for (int i = 0; i < constraints.length; i++) {
+            if (constraints[i] instanceof BetaConstraint) {
+                entries[i] = ((BetaConstraint<ContextEntry>) constraints[i]).createContext();
+            }
+        }
+        return new CombinedContextEntry(entries);
     }
 
-    /**
-     * Evaluates all children against the supplied fact handle and the anchor tuple
-     * stored in {@code context}. Alpha children (no required declarations) are
-     * evaluated via {@link AlphaNodeFieldConstraint#isAllowed}; beta children are
-     * evaluated via {@link BetaConstraint#isAllowedCachedLeft} with a fresh per-child
-     * context populated from the anchor tuple.
-     */
     @Override
     public boolean isAllowedCachedLeft(CombinedContextEntry context, FactHandle handle) {
-        for (AlphaNodeFieldConstraint c : constraints) {
-            if (c instanceof BetaConstraint) {
+        ContextEntry[] entries = context.entries;
+        for (int i = 0; i < constraints.length; i++) {
+            ContextEntry entry = entries[i];
+            if (entry != null) {
                 @SuppressWarnings("unchecked")
-                BetaConstraint<ContextEntry> beta = (BetaConstraint<ContextEntry>) c;
-                ContextEntry ctx = beta.createContext();
-                ctx.updateFromTuple(context.valueResolver, context.tuple);
-                if (!beta.isAllowedCachedLeft(ctx, handle)) {
+                BetaConstraint<ContextEntry> beta = (BetaConstraint<ContextEntry>) constraints[i];
+                if (!beta.isAllowedCachedLeft(entry, handle)) {
                     return false;
                 }
             } else {
-                if (!c.isAllowed(handle, context.valueResolver)) {
+                if (!constraints[i].isAllowed(handle, context.valueResolver)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public boolean isAllowedLeft(CombinedContextEntry context, BaseTuple tuple, FactHandle handle, ValueResolver valueResolver) {
+        ContextEntry[] entries = context.entries;
+        for (int i = 0; i < constraints.length; i++) {
+            ContextEntry entry = entries[i];
+            if (entry != null) {
+                @SuppressWarnings("unchecked")
+                BetaConstraint<ContextEntry> beta = (BetaConstraint<ContextEntry>) constraints[i];
+                if (!beta.isAllowedLeft(entry, tuple, handle, valueResolver)) {
+                    return false;
+                }
+            } else {
+                if (!constraints[i].isAllowed(handle, valueResolver)) {
                     return false;
                 }
             }
@@ -167,17 +187,35 @@ public class CombinedConstraint
     // -----------------------------------------------------------------------
 
     public static class CombinedContextEntry implements ContextEntry {
-        private BaseTuple     tuple;
-        private ValueResolver valueResolver;
+        private final ContextEntry[] entries;
+        private ValueResolver        valueResolver;
+
+        CombinedContextEntry(ContextEntry[] entries) {
+            this.entries = entries;
+        }
 
         @Override
         public void updateFromTuple(ValueResolver valueResolver, BaseTuple tuple) {
             this.valueResolver = valueResolver;
-            this.tuple         = tuple;
+            for (int i = 0; i < entries.length; i++) {
+                if (entries[i] != null) {
+                    entries[i].updateFromTuple(valueResolver, tuple);
+                }
+            }
         }
 
         @Override public void updateFromFactHandle(ValueResolver valueResolver, FactHandle handle) { /* not used */ }
-        @Override public void resetTuple()      { tuple = null; valueResolver = null; }
+
+        @Override
+        public void resetTuple() {
+            valueResolver = null;
+            for (int i = 0; i < entries.length; i++) {
+                if (entries[i] != null) {
+                    entries[i].resetTuple();
+                }
+            }
+        }
+
         @Override public void resetFactHandle() { /* not used */ }
 
         @Override public ContextEntry getNext()                     { throw new UnsupportedOperationException(); }

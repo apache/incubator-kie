@@ -18,27 +18,26 @@
  */
 package org.drools.mvel.integrationtests.phreak.sequencing;
 
+import org.drools.base.base.ClassObjectType;
 import org.drools.base.reteoo.sequencing.Sequence;
+import org.drools.base.reteoo.sequencing.Sequence.TimeoutController;
 import org.drools.base.reteoo.sequencing.signalprocessors.Gates;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
-import org.drools.base.reteoo.sequencing.signalprocessors.TerminatingSignalProcessor;
-import org.drools.base.reteoo.sequencing.steps.Step;
+import org.drools.base.rule.Pattern;
 import org.drools.base.rule.RuleConditionElement;
+import org.drools.core.time.impl.DurationTimer;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.filter;
+import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.gate;
 
 public class SequenceCloneTest {
 
     @Test
     public void cloneDoesNotThrow() {
-        LogicGate gate = new LogicGate(
-                (a, b) -> Gates.and(a, b), 0,
-                new int[]{0}, new int[]{0}, 0);
-        gate.setOutput(TerminatingSignalProcessor.get());
-
-        Sequence original = new Sequence(0, Step.of(new LogicCircuit(gate)));
+        Sequence original = Sequence.builder(0).step(LogicCircuit.builder().root(gate(Gates::and).input(filter(0)))).build();
 
         RuleConditionElement clone = original.clone();
 
@@ -48,18 +47,32 @@ public class SequenceCloneTest {
 
     @Test
     public void clonePreservesDescriptors() {
-        LogicGate gate = new LogicGate(
-                (a, b) -> Gates.and(a, b), 0,
-                new int[]{0}, new int[]{0}, 0);
-        gate.setOutput(TerminatingSignalProcessor.get());
-
-        Sequence original = new Sequence(0, Step.of(new LogicCircuit(gate)));
+        Sequence original = Sequence.builder(0)
+                                    .step(LogicCircuit.builder().root(gate(Gates::and).input(filter(0))))
+                                    .completeWithin(new DurationTimer(10_000L))
+                                    .filters(new Pattern(0, new ClassObjectType(BEvent.class)))
+                                    .build();
 
         Sequence clone = (Sequence) original.clone();
 
         assertThat(clone.getSteps()).isSameAs(original.getSteps());
         assertThat(clone.getGates()).isSameAs(original.getGates());
-        assertThat(clone.getFilters()).isSameAs(original.getFilters());
+        assertThat(clone.getFilters()).isSameAs(original.getFilters()).isNotNull();
+        assertThat(clone.getController()).isSameAs(original.getController()).isInstanceOf(TimeoutController.class);
         assertThat(clone).isNotSameAs(original);
+    }
+
+    @Test
+    public void cloneHasTheOwnedSlotsOfItsOriginal() {
+        // 2 steps: step 0 is AND over filters 0 and 1, step 1 is AND over filters 1 and 2 (filter 1 on both steps)
+        Sequence original = Sequence.builder(0)
+                                    .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0)).input(filter(1))))
+                                    .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(1)).input(filter(2))))
+                                    .build();
+
+        Sequence clone = (Sequence) original.clone();
+
+        assertThat(original.getOwnedSlots()).containsExactly(0, 1, 1, 2);
+        assertThat(clone.getOwnedSlots()).isSameAs(original.getOwnedSlots());
     }
 }

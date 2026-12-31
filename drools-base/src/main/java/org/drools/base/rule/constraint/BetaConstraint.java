@@ -18,7 +18,9 @@
  */
 package org.drools.base.rule.constraint;
 
+import org.drools.base.base.ValueResolver;
 import org.drools.base.reteoo.BaseTuple;
+import org.drools.base.rule.ContextEntry;
 import org.kie.api.runtime.rule.FactHandle;
 
 public interface BetaConstraint<C>
@@ -32,6 +34,14 @@ public interface BetaConstraint<C>
                                  C context);
 
     C createContext();
+
+    // One event tested against many left tuples (a sequence step). A constraint that can read the tuple directly
+    // overrides this: filling the context costs two reference stores per tuple, and nothing reads it twice.
+    default boolean isAllowedLeft(C context, BaseTuple tuple, FactHandle handle, ValueResolver valueResolver) {
+        // One context serves every tuple of the walk, nested deliveries included: it is refilled immediately before each test.
+        ((ContextEntry) context).updateFromTuple(valueResolver, tuple);
+        return isAllowedCachedLeft(context, handle);
+    }
 
     /**
      * Clone this constraints only if it is already used by a different node, otherwise returns this

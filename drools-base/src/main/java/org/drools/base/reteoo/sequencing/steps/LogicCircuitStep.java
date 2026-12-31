@@ -21,14 +21,13 @@ package org.drools.base.reteoo.sequencing.steps;
 import org.drools.base.base.ValueResolver;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
-import org.drools.base.reteoo.sequencing.Sequence;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
 
 public class LogicCircuitStep extends AbstractStep implements Step {
     private final LogicCircuit circuit;
 
-    public LogicCircuitStep(Sequence sequence, LogicCircuit circuit) {
-        super(sequence);
+    public LogicCircuitStep(LogicCircuit circuit, StepFailureHandler failureHandler) {
+        super(failureHandler);
         this.circuit = circuit;
     }
 
