@@ -475,7 +475,8 @@ attribute : name=( DRL_SALIENCE | DRL_ENABLED ) conditionalAttributeValue #expre
 
 conditionalAttributeValue : ( LPAREN conditionalExpression RPAREN | conditionalExpression ) ;
 
-chunk : .+?;
+// Matches balanced parentheses only, so that a chunk always ends at the RPAREN matching the enclosing LPAREN.
+chunk : ( ~(LPAREN | RPAREN) | LPAREN chunk? RPAREN )+ ;
 
 assignmentOperator : ASSIGN
                    |   ADD_ASSIGN
