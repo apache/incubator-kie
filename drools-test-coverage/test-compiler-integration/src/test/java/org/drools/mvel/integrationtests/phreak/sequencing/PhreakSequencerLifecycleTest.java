@@ -18,15 +18,22 @@
  */
 package org.drools.mvel.integrationtests.phreak.sequencing;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import org.drools.base.reteoo.SignalAdapter;
 import org.drools.base.reteoo.sequencing.Sequence;
 import org.drools.base.reteoo.sequencing.Sequence.SequenceMemory;
+import org.drools.base.reteoo.sequencing.SequencerMemory;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate;
 import org.drools.base.reteoo.sequencing.signalprocessors.LogicGate.TimeoutTimer;
+import org.drools.base.reteoo.sequencing.steps.AbstractStep.StepFailureHandler;
+import org.drools.base.reteoo.sequencing.steps.Step;
+import org.drools.core.common.InternalFactHandle;
 import org.drools.core.time.impl.DurationTimer;
+import org.drools.mvel.integrationtests.phreak.A;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -34,6 +41,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.kie.api.time.SessionPseudoClock;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.drools.base.reteoo.sequencing.signalprocessors.ConditionalSignalCounter.atLeast;
 import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.filter;
 import static org.drools.base.reteoo.sequencing.signalprocessors.LogicCircuit.gate;
 
@@ -45,6 +53,9 @@ public class PhreakSequencerLifecycleTest extends AbstractPhreakSequencerSubsequ
     private static final String COMPLETION   = "completion";
     private static final String DEADLINE     = "whole-sequence deadline";
     private static final String STEP_TIMEOUT = "step timeout";
+
+    private static final String FACT_UPDATE  = "update of the driving fact";
+    private static final String VETO_RESTART = "veto restart";
 
     @BeforeEach
     public void setup() {
@@ -175,6 +186,143 @@ public class PhreakSequencerLifecycleTest extends AbstractPhreakSequencerSubsequ
         assertNoAdapterRegistered(root);
         assertNoJobScheduled();
         assertThat(session.fireAllRules()).isZero();
+    }
+
+    @ParameterizedTest(name = "on a start by {0}")
+    @ValueSource(strings = {FACT_UPDATE, VETO_RESTART})
+    public void onStartThatStopsTheSequenceCallsNoFailureHandlerLeavesNoJobAndDoesNotTouchAnotherTuple(String start) {
+        // step 0 = AND(B counted by atLeast(1)) with a 5 s timeout; step 1 = AND(C) with a veto on D; a 10 s deadline.
+        // Step 0 has every kind of state that a deactivation resets: an adapter, a job, a gate register and a counter.
+        List<String> failures = new ArrayList<>();
+        StepFailureHandler recording = (step, cause, source, memory, valueResolver) -> failures.add(cause + " on step " + memory.getStep());
+        LogicCircuit countedAndTimed = LogicCircuit.builder()
+                .root(gate(LogicGate.AND).input(filter(0).counter(atLeast(1))).timer(new TimeoutTimer(new DurationTimer(STEP_TIMEOUT_MILLIS))))
+                .build();
+        LogicCircuit vetoed = LogicCircuit.builder(1, 1, 1).vetoGate(filter(2)).root(gate(LogicGate.AND).input(filter(1))).build();
+        SequenceMemory[] toStop = new SequenceMemory[1];
+        install(Sequence.builder(0)
+                        .step(Step.of(countedAndTimed).onFail(recording))
+                        .step(Step.of(vetoed).onFail(recording))
+                        .onStart(memory -> stopIf(memory == toStop[0], memory))
+                        .completeWithin(new DurationTimer(DEADLINE_MILLIS)));
+        SequenceMemory first = root();
+        session.insert(new BEvent(0, "b"));
+        assertThat(first.getStep()).isEqualTo(1);
+        InternalFactHandle secondAnchor = (InternalFactHandle) session.insert(new A(1));
+        session.fireAllRules();
+        SequencerMemory secondSequencer = (SequencerMemory) secondAnchor.getFirstLeftTuple().getContextObject();
+        SequenceMemory second = secondSequencer.getSequenceMemory(seq0);
+        assertThat(scheduledJobs()).as("two deadlines and the second tuple's step timeout").isEqualTo(3);
+
+        toStop[0] = first;
+        if (FACT_UPDATE.equals(start)) {
+            session.update(fhA0, fhA0.getObject());
+        } else {
+            session.insert(new DEvent(0, "d"));
+        }
+        assertThat(session.fireAllRules()).isZero();
+
+        assertThat(sequencerMemory.getStackDepth()).isZero();
+        assertThat(first.isFinished()).isTrue();
+        assertThat(first.getSignalAdapters()).allMatch(adapter -> adapter == null || !adapter.isActive());
+        assertThat(second.getStep()).isZero();
+        assertThat(second.getSignalAdapters()[0].isActive()).as("the second tuple still waits for B").isTrue();
+        assertThat(nodeMemory.getFilters()[0].slotsInUse()).as("only the second tuple's slot on filter B").isEqualTo(1);
+        assertThat(scheduledJobs()).as("the second tuple's deadline and step timeout").isEqualTo(2);
+
+        session.insert(new BEvent(1, "b"));
+        session.insert(new CEvent(1, "c"));
+        assertThat(session.fireAllRules()).as("the second tuple completes, the stopped one does not").isEqualTo(1);
+        assertThat(second.isFinished()).isTrue();
+        assertThat(sequencerMemory.getStackDepth()).isZero();
+        assertNoAdapterRegistered(first);
+        assertNoJobScheduled();
+        assertThat(failures).isEmpty();
+    }
+
+    @Test
+    public void onStartThatStopsTheStackWhenAChildWhoseFirstStepIsASequenceIsEnteredAgainLeavesEveryLevelTerminal() {
+        // root: one step, the middle sequence, in a loop; middle: one step, the inner sequence; inner: AND(B)
+        SequenceMemory[] toStop = new SequenceMemory[1];
+        Sequence inner = Sequence.builder(2).step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0)))).build();
+        Sequence middle = Sequence.builder(1).step(inner).onStart(memory -> stopIf(memory == toStop[0], memory)).build();
+        install(Sequence.builder(0).step(middle).loop(memory -> true).completeWithin(new DurationTimer(DEADLINE_MILLIS)));
+        SequenceMemory root = root();
+        SequenceMemory middleMemory = sequencerMemory.getSequenceMemory(middle);
+        SequenceMemory innerMemory = sequencerMemory.getSequenceMemory(inner);
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(3);
+
+        toStop[0] = middleMemory;
+        session.insert(new BEvent(0, "b"));
+
+        assertThat(root.getCount()).as("stopped on entry to the second pass").isEqualTo(1);
+        assertThat(sequencerMemory.getStackDepth()).isZero();
+        assertThat(root.isFinished()).isTrue();
+        assertThat(middleMemory.isFinished()).isTrue();
+        assertThat(innerMemory.isFinished()).isTrue();
+        assertNoAdapterRegistered(innerMemory);
+        assertNoJobScheduled();
+        assertThat(session.fireAllRules()).isZero();
+    }
+
+    @Test
+    public void failureHandlerThatRestartsAtTheEndOfAPassStartsTheSequenceAgainAtStepZeroAndFurtherEventsCompleteIt() {
+        // step 0 = AND(B); step 1 = AND(C), whose handler restarts the sequence; the first onEnd outlasts the 10 s deadline
+        List<String> calls = new ArrayList<>();
+        StepFailureHandler restarting = (step, cause, source, memory, valueResolver) -> {
+            calls.add(cause + " at step " + memory.getStep());
+            memory.getSequence().restart(memory, valueResolver);
+        };
+        LogicCircuit second = LogicCircuit.builder(1, 1, 0).root(gate(LogicGate.AND).input(filter(1))).build();
+        install(Sequence.builder(0)
+                        .step(LogicCircuit.builder().root(gate(LogicGate.AND).input(filter(0))))
+                        .step(Step.of(second).onFail(restarting))
+                        .onStart(memory -> calls.add("onStart at step " + memory.getStep()))
+                        .onEnd(memory -> {
+                            calls.add("onEnd at step " + memory.getStep());
+                            if (calls.size() == 2) {
+                                clock().advanceTime(DEADLINE_MILLIS + 1_000, TimeUnit.MILLISECONDS);
+                            }
+                        })
+                        .completeWithin(new DurationTimer(DEADLINE_MILLIS)));
+        SequenceMemory root = root();
+
+        session.insert(new BEvent(0, "b"));
+        session.insert(new CEvent(0, "c"));
+
+        assertThat(calls).containsExactly("onStart at step 0", "onEnd at step 2", "DEADLINE at step 2", "onStart at step 0");
+        assertThat(session.fireAllRules()).as("the pass that outlasted the deadline does not complete").isZero();
+        assertThat(root.getStep()).isZero();
+        assertThat(sequencerMemory.getStackDepth()).isEqualTo(1);
+        assertThat(root.getSignalAdapters()[0].isActive()).as("waits for B").isTrue();
+        assertThat(root.getSignalAdapters()[1].isActive()).as("does not wait for C").isFalse();
+        assertThat(scheduledJobs()).as("the new attempt's deadline").isEqualTo(1);
+
+        session.insert(new BEvent(1, "b"));
+        session.insert(new CEvent(1, "c"));
+
+        assertThat(calls).hasSize(5).endsWith("onEnd at step 2");
+        assertThat(session.fireAllRules()).isEqualTo(1);
+        assertThat(root.isFinished()).isTrue();
+        assertNoAdapterRegistered(root);
+        assertNoJobScheduled();
+    }
+
+    // In place of the sequence of setup().
+    private void install(Sequence.Builder sequence) {
+        initKBaseWithEmptyRule();
+        snode = null;
+        seq0 = sequence.filters(bpattern, cpattern, dpattern).build();
+        rule.addSequence(seq0);
+        kbase.addPackage(pkg);
+        createSession();
+    }
+
+    private void stopIf(boolean stop, SequenceMemory memory) {
+        if (stop) {
+            SequencerMemory stack = memory.getSequencerMemory();
+            stack.getSequencer().stop(stack, session);
+        }
     }
 
     private int failBy(String failure) {

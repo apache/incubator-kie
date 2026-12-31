@@ -161,6 +161,86 @@ public class PhreakSequencerCallbacksTest extends AbstractPhreakSequencerSubsequ
         assertThat(onEndCalls).containsExactly("count=0 slots=[b1, c1, null]");
     }
 
+    private void recordStepOnStart(SequenceMemory memory) {
+        onStartCalls.add("step=" + memory.getStep() + " finished=" + memory.isFinished());
+    }
+
+    // two steps, AND(B) then AND(C) with a veto on D
+    private void twoStepsWithARecordingOnStart() {
+        seq0 = Sequence.builder(0)
+                       .step(on(0))
+                       .step(on(1).vetoGate(filter(2)))
+                       .onStart(this::recordStepOnStart)
+                       .filters(bpattern, cpattern, dpattern)
+                       .build();
+        installAndCreateSession();
+    }
+
+    @Test
+    public void onStartReadsStepZeroOnAFirstStartAndAgainWhenTheDrivingFactIsUpdatedAfterCompletion() {
+        twoStepsWithARecordingOnStart();
+        assertThat(onStartCalls).as("first start").containsExactly("step=0 finished=false");
+        pass(1);
+        assertThat(session.fireAllRules()).isEqualTo(1);
+        assertThat(root().isFinished()).as("the first run completed").isTrue();
+
+        session.update(fhA0, fhA0.getObject());
+        session.fireAllRules();
+
+        assertThat(onStartCalls).containsExactly("step=0 finished=false", "step=0 finished=false");
+        assertThat(root().getStep()).isZero();
+        pass(2);
+        assertThat(root().isFinished()).as("the second run completes").isTrue();
+    }
+
+    @Test
+    public void onStartReadsStepZeroWhenTheDrivingFactIsUpdatedWhileTheSequenceWaitsOnStepOne() {
+        twoStepsWithARecordingOnStart();
+        session.insert(new BEvent(1, "b"));
+        assertThat(root().getStep()).isEqualTo(1);
+
+        session.update(fhA0, fhA0.getObject());
+        session.fireAllRules();
+
+        assertThat(onStartCalls).containsExactly("step=0 finished=false", "step=0 finished=false");
+        assertThat(root().getStep()).isZero();
+    }
+
+    @Test
+    public void onStartReadsStepZeroInARestartByAVetoThatArrivesOnStepOne() {
+        twoStepsWithARecordingOnStart();
+        session.insert(new BEvent(1, "b"));
+        assertThat(root().getStep()).isEqualTo(1);
+
+        session.insert(new DEvent(1, "d"));
+
+        assertThat(onStartCalls).containsExactly("step=0 finished=false", "step=0 finished=false");
+        assertThat(root().getStep()).isZero();
+        pass(2);
+        assertThat(session.fireAllRules()).as("the new attempt completes").isEqualTo(1);
+    }
+
+    @Test
+    public void onStartOfAChildReadsStepZeroEachTimeItsLoopingParentEntersIt() {
+        // the root's one step is the child, AND(B) then AND(C); the root makes two passes
+        seq1 = Sequence.builder(1).step(on(0)).step(on(1)).onStart(this::recordStepOnStart).build();
+        seq0 = Sequence.builder(0).step(seq1).loop(m -> m.getCount() < 1).filters(bpattern, cpattern).build();
+        installAndCreateSession();
+        SequenceMemory child = sequencerMemory.getSequenceMemory(seq1);
+        assertThat(onStartCalls).as("entered by the first pass").containsExactly("step=0 finished=false");
+
+        pass(1);
+
+        assertThat(onStartCalls).as("entered again by the second pass").containsExactly("step=0 finished=false", "step=0 finished=false");
+        assertThat(sequencerMemory.getSequenceMemory(seq1)).as("the memory is reused").isSameAs(child);
+        assertThat(sequencerMemory.getCurrentSequence()).isSameAs(child);
+        assertThat(child.getStep()).isZero();
+
+        pass(2);
+        assertThat(onStartCalls).hasSize(2);
+        assertThat(session.fireAllRules()).isEqualTo(1);
+    }
+
     private void timedSequence(Consumer<SequenceMemory> onStart, Consumer<SequenceMemory> onEnd) {
         seq0 = Sequence.builder(0)
                        .step(on(0).vetoGate(filter(2)))

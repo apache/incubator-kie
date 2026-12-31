@@ -44,14 +44,8 @@ from an aborted one. A session reset discards the memories without an abort.
 
 ## Where `isFinished()` is true and the sequence is still running
 
-In two places the step reads `steps.length` although the sequence is on the stack and has
-neither completed nor been aborted. Only code called from a callback can see either:
-
-- **At the end of a pass**, while `onEnd` and a loop predicate run. `DefaultController.next` has
-  advanced past the last step, and the sequence then completes or begins its next pass. The
-  whole-sequence deadline, if there is one, is still armed.
-- **When a sequence starts again**, while `onStart` runs. The memory is reused after a left-tuple
-  update, and when a parent activates the same child again, so it still holds the
-  `steps.length` of the run before. `controller.start` sets the step to 0 after `onStart`
-  returns. On a first start `onStart` reads step 0, and in a veto restart it reads the step
-  the veto arrived in.
+In one place the step reads `steps.length` although the sequence is on the stack and has neither
+completed nor been aborted. Only code called from a callback can see it: **at the end of a pass**,
+while `onEnd` and a loop predicate run. `DefaultController.next` has advanced past the last step,
+and the sequence then completes or begins its next pass. The whole-sequence deadline, if there is
+one, is still armed.

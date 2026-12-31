@@ -260,6 +260,8 @@ public class Sequence implements RuleConditionElement {
         memory.setCount(0);
         // A start after a left-tuple update reuses the memory: facts matched by the abandoned run must not survive.
         memory.clearData();
+        // A reused memory still reads steps.length from its last run: onStart must see a sequence that is starting.
+        memory.setStep(0);
         if (onStart != null) {
             int stepEpoch = memory.getStepEpoch();
             int runEpoch = memory.getRunEpoch();
@@ -674,6 +676,7 @@ public class Sequence implements RuleConditionElement {
             if (sequence.outputSlot >= 0) {
                 sequenceMemory.setOutput(null);
             }
+            sequenceMemory.setStep(0);
             if (sequence.onStart != null) {
                 int stepEpoch = sequenceMemory.getStepEpoch();
                 int runEpoch = sequenceMemory.getRunEpoch();

@@ -781,7 +781,7 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
         session.fireAllRules();
 
         assertThat(restartingGate.received(tuple)).as("not received again after the restart").isEqualTo(1);
-        assertThat(tuple.getStepEpoch()).as("restarted once").isEqualTo(stepEpochBefore + 1);
+        assertThat(tuple.getStepEpoch()).as("restarted once").isEqualTo(stepEpochBefore + 2);
         assertThat(tuple.getStep()).isZero();
         assertThat(filter.slotsInUse()).as("the freed slot is closed").isEqualTo(1);
         assertThat(filter.adapterAt(0).getAnchorTuple()).isSameAs(fhA0.getFirstLeftTuple());
@@ -809,8 +809,8 @@ public class SequencingReviewReproducerTest extends AbstractPhreakSequencerSubse
         session.insert(new BEvent(0, "x"));
         session.fireAllRules();
 
-        assertThat(first.getStepEpoch()).as("first tuple restarted once").isEqualTo(firstEpochBefore + 1);
-        assertThat(second.getStepEpoch()).as("second tuple restarted once").isEqualTo(secondEpochBefore + 1);
+        assertThat(first.getStepEpoch()).as("first tuple restarted once").isEqualTo(firstEpochBefore + 2);
+        assertThat(second.getStepEpoch()).as("second tuple restarted once").isEqualTo(secondEpochBefore + 2);
         assertSlotsClosed(sharedFilter, 4);
     }
 

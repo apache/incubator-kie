@@ -77,7 +77,7 @@ public class PhreakSequencerDynamicFilterTest extends AbstractPhreakSequencerSub
         assertThat(restarting.received(first)).as("the restarting event reached the first tuple once").isEqualTo(1);
         assertThat(restarting.received(second)).as("the event has the first tuple's key").isZero();
         assertThat(first.getStep()).as("restarted to the same step").isZero();
-        assertThat(first.getStepEpoch()).as("one restart, not a second one from the new adapter").isEqualTo(stepEpochBefore + 1);
+        assertThat(first.getStepEpoch()).as("one restart, not a second one from the new adapter").isEqualTo(stepEpochBefore + 2);
         assertThat(firstAdapter.isActive()).isTrue();
         assertThat(firstAdapter.getRegistrationStamp()).as("registered again during the delivery").isGreaterThan(stampBefore);
         assertThat(f0.slotsInUse()).isEqualTo(2);
@@ -87,7 +87,7 @@ public class PhreakSequencerDynamicFilterTest extends AbstractPhreakSequencerSub
         session.fireAllRules();
         assertThat(restarting.received(first)).isEqualTo(2);
         assertThat(restarting.received(second)).isZero();
-        assertThat(first.getStepEpoch()).isEqualTo(stepEpochBefore + 2);
+        assertThat(first.getStepEpoch()).isEqualTo(stepEpochBefore + 4);
     }
 
     @Test
