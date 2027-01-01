@@ -22,6 +22,7 @@ package org.drools.mvelcompiler.util;
 import com.github.javaparser.ast.NodeList;
 import com.github.javaparser.ast.expr.IntegerLiteralExpr;
 import com.github.javaparser.ast.expr.MethodCallExpr;
+import com.github.javaparser.ast.expr.NameExpr;
 import com.github.javaparser.ast.expr.StringLiteralExpr;
 import com.github.javaparser.utils.Pair;
 import org.assertj.core.api.Assertions;
@@ -34,6 +35,7 @@ import org.drools.mvelcompiler.ast.MapExprT;
 import org.drools.mvelcompiler.ast.ObjectCreationExpressionT;
 import org.drools.mvelcompiler.ast.StringLiteralExpressionT;
 import org.drools.mvelcompiler.ast.TypedExpression;
+import org.drools.mvelcompiler.ast.UnalteredTypedExpression;
 import org.drools.mvelcompiler.context.MvelCompilerContext;
 import org.junit.jupiter.api.Test;
 
@@ -314,6 +316,66 @@ public class MethodResolutionUtilsTest {
         Assertions.assertThat(resolvedMethodResult.a).isPresent();
         Assertions.assertThat(getTypedExpressionsClasses(arguments))
                 .containsExactlyElementsOf(List.of(ListExprT.class, MapExprT.class));
+    }
+
+    @Test
+    public void resolveMethodDoesNotFallbackToRootPatternWhenAstScopeIsPresent() {
+        final MvelCompilerContext context = new MvelCompilerContext(null);
+        context.setRootPatternPrefix(String.class, "_this");
+        final MethodCallExpr methodExpression = new MethodCallExpr(new NameExpr("receiver"), "toString");
+
+        final Pair<Optional<Method>, Optional<TypedExpression>> resolvedMethodResult =
+                MethodResolutionUtils.resolveMethod(
+                        methodExpression,
+                        context,
+                        Optional.empty(),
+                        Collections.emptyList());
+
+        Assertions.assertThat(resolvedMethodResult.a).isEmpty();
+        Assertions.assertThat(resolvedMethodResult.b).isEmpty();
+    }
+
+    @Test
+    public void resolveMethodDoesNotFallbackToRootPatternWhenScopeIsPresent() {
+        final MvelCompilerContext context = new MvelCompilerContext(null);
+        context.setRootPatternPrefix(String.class, "_this");
+        final MethodCallExpr methodExpression = new MethodCallExpr("toString");
+        final TypedExpression scope = new UnalteredTypedExpression(new NameExpr("receiver"));
+
+        final Pair<Optional<Method>, Optional<TypedExpression>> resolvedMethodResult =
+                MethodResolutionUtils.resolveMethod(
+                        methodExpression,
+                        context,
+                        Optional.of(scope),
+                        Collections.emptyList());
+
+        Assertions.assertThat(resolvedMethodResult.a).isEmpty();
+        Assertions.assertThat(resolvedMethodResult.b).containsSame(scope);
+    }
+
+    @Test
+    public void resolveMethodFallsBackToRootPatternWhenNoScopeIsPresent() {
+        final MvelCompilerContext context = new MvelCompilerContext(null);
+        context.setRootPatternPrefix(String.class, "_this");
+        final MethodCallExpr methodExpression = new MethodCallExpr("trim");
+
+        final Pair<Optional<Method>, Optional<TypedExpression>> resolvedMethodResult =
+                MethodResolutionUtils.resolveMethod(
+                        methodExpression,
+                        context,
+                        Optional.empty(),
+                        Collections.emptyList());
+
+        Assertions.assertThat(resolvedMethodResult.a)
+                .isPresent()
+                .get()
+                .extracting(Method::getDeclaringClass, Method::getName)
+                .containsExactly(String.class, "trim");
+        Assertions.assertThat(resolvedMethodResult.b)
+                .isPresent()
+                .get()
+                .extracting(expr -> expr.toJavaExpression().toString())
+                .isEqualTo("_this");
     }
 
     private List<Class<?>> getTypedExpressionsClasses(List<TypedExpression> typedExpressions) {
