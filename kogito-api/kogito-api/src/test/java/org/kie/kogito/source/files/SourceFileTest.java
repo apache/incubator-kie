@@ -18,13 +18,14 @@
  */
 package org.kie.kogito.source.files;
 
+import java.io.IOException;
 import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class SourceFileTests {
+class SourceFileTest {
 
     @Test
     void toPosixPath() {
@@ -33,6 +34,34 @@ class SourceFileTests {
         assertThat(SourceFile.toPosixPath(Path.of("foo/bar/test/petstore.json"))).isEqualTo("foo/bar/test/petstore.json");
         assertThat(SourceFile.toPosixPath(Path.of("test\\petstore.json"))).isEqualTo("test/petstore.json");
         assertThat(SourceFile.toPosixPath(Path.of("foo\\bar\\test\\petstore.json"))).isEqualTo("foo/bar/test/petstore.json");
+        assertThat(SourceFile.toPosixPath(Path.of("foo\\bar/test\\petstore.json"))).isEqualTo("foo/bar/test/petstore.json");
         assertThat(SourceFile.toPosixPath(Path.of("petstore.json"))).isEqualTo("petstore.json");
+    }
+
+    @Test
+    void constructorNormalizesWindowsPath() {
+        SourceFile windowsSourceFile = new SourceFile("it\\mypackage\\my-wf.bpmn2");
+        SourceFile posixSourceFile = new SourceFile("it/mypackage/my-wf.bpmn2");
+
+        assertThat(windowsSourceFile.getUri()).isEqualTo("it/mypackage/my-wf.bpmn2");
+        assertThat(windowsSourceFile).isEqualTo(posixSourceFile);
+    }
+
+    @Test
+    void setUriNormalizesWindowsPath() {
+        SourceFile sourceFile = new SourceFile();
+        sourceFile.setUri("it\\mypackage\\my-wf.bpmn2");
+
+        assertThat(sourceFile.getUri()).isEqualTo("it/mypackage/my-wf.bpmn2");
+    }
+
+    @Test
+    void readContentsWithWindowsPath() throws IOException {
+        SourceFile windowsSourceFile = new SourceFile("org\\kie\\kogito\\source\\files\\SourceFileTest.class");
+        SourceFile posixSourceFile = new SourceFile("org/kie/kogito/source/files/SourceFileTest.class");
+
+        assertThat(windowsSourceFile.readContents())
+                .isNotEmpty()
+                .isEqualTo(posixSourceFile.readContents());
     }
 }

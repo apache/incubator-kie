@@ -27,6 +27,7 @@ import java.util.stream.Collectors;
 
 import org.drools.codegen.common.AppPaths;
 import org.drools.compiler.kie.builder.impl.KieBuilderSetImpl;
+import org.jbpm.ruleflow.core.RuleFlowProcess;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.kie.api.definition.process.Process;
@@ -76,7 +77,7 @@ public class SourceFilesProviderProducerUtilTest {
         for (Path appResourcePath : appPaths.getResourcePaths()) {
             String fullWorkflowPath = appResourcePath.resolve(WORKFLOW_RELATIVE_PATH).toString();
             String calculatedRelativePath = getResourceRelativePath(context, new KieBuilderSetImpl.DummyResource(fullWorkflowPath));
-            assertThat(Path.of(calculatedRelativePath)).isEqualTo(Path.of(WORKFLOW_RELATIVE_PATH));
+            assertThat(calculatedRelativePath).isEqualTo(WORKFLOW_RELATIVE_PATH);
         }
     }
 
@@ -144,6 +145,34 @@ public class SourceFilesProviderProducerUtilTest {
                     .extracting(argumentExpr -> argumentExpr.asStringLiteralExpr().asString())
                     .contains(expectedResourceRelativePath);
         });
+    }
+
+    @Test
+    public void testAddSourceFilesToProviderNormalizesWindowsResourcePath() {
+        RuleFlowProcess relativeWorkflow = new RuleFlowProcess();
+        relativeWorkflow.setId("my_wf");
+        relativeWorkflow.setResource(new KieBuilderSetImpl.DummyResource("it\\mypackage\\my-wf.bpmn2"));
+
+        RuleFlowProcess resolvedWorkflow = new RuleFlowProcess();
+        resolvedWorkflow.setId("other_wf");
+        Path appResourcePath = appPaths.getResourcePaths()[0];
+        resolvedWorkflow.setResource(new KieBuilderSetImpl.DummyResource(appResourcePath.resolve("it\\mypackage\\other-wf.bpmn2").toString()));
+
+        Map<String, KogitoWorkflowProcess> workflows = new LinkedHashMap<>();
+        workflows.put(relativeWorkflow.getId(), relativeWorkflow);
+        workflows.put(resolvedWorkflow.getId(), resolvedWorkflow);
+
+        CompilationUnit compilationUnit = getCompilationUnit();
+
+        addSourceFilesToProvider(compilationUnit, workflows, context);
+
+        List<String> generatedPaths = compilationUnit.findAll(ObjectCreationExpr.class).stream()
+                .filter(expr -> "SourceFile".equals(expr.getType().asString()))
+                .map(expr -> expr.getArgument(0).asStringLiteralExpr().asString())
+                .toList();
+
+        assertThat(generatedPaths)
+                .containsExactly("it/mypackage/my-wf.bpmn2", "it/mypackage/other-wf.bpmn2");
     }
 
     @Test
