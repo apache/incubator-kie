@@ -123,6 +123,7 @@
                     <descriptors>
                         <descriptor>src/assembly/image-build-zip.xml</descriptor>
                     </descriptors>
+                    <recompressZippedFiles>false</recompressZippedFiles>
                 </configuration>
                 <executions>
                     <execution>

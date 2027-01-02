@@ -519,13 +519,7 @@
           <groupId>net.revelc.code.formatter</groupId>
           <artifactId>formatter-maven-plugin</artifactId>
           <version>${version.formatter.plugin}</version>
-          <dependencies>
-            <dependency>
-              <groupId>org.kie.kogito</groupId>
-              <artifactId>kogito-ide-config</artifactId>
-              <version>${project.version}</version>
-            </dependency>
-          </dependencies>
+          <!-- kogito-ide-config dependency moved to format-check profile. -->
           <configuration>
             <configFile>eclipse-format.xml</configFile>
             <lineEnding>LF</lineEnding>
@@ -749,6 +743,26 @@
   </reporting>
 
   <profiles>
+    <profile>
+      <id>format-check</id>
+      <build>
+        <pluginManagement>
+          <plugins>
+            <plugin>
+              <groupId>net.revelc.code.formatter</groupId>
+              <artifactId>formatter-maven-plugin</artifactId>
+              <dependencies>
+                <dependency>
+                  <groupId>org.kie.kogito</groupId>
+                  <artifactId>kogito-ide-config</artifactId>
+                  <version>${project.version}</version>
+                </dependency>
+              </dependencies>
+            </plugin>
+          </plugins>
+        </pluginManagement>
+      </build>
+    </profile>
     <profile>
       <id>run-code-coverage</id>
       <build>
