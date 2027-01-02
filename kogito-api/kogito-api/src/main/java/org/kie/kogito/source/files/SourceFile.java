@@ -57,11 +57,9 @@ public final class SourceFile {
             return null;
         }
 
-        if (path.getFileSystem().getSeparator().equals("/")) {
-            return path.toString();
-        }
-
-        return path.toString().replace(path.getFileSystem().getSeparator(), "/");
+        String separator = path.getFileSystem().getSeparator();
+        String normalized = "/".equals(separator) ? path.toString() : path.toString().replace(separator, "/");
+        return normalized.replace('\\', '/');
     }
 
     public byte[] readContents() throws IOException {

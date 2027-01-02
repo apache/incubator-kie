@@ -30,6 +30,7 @@ import org.kie.kogito.internal.SupportedExtensions;
 import org.kie.kogito.quarkus.addons.common.deployment.KogitoCapability;
 import org.kie.kogito.quarkus.addons.common.deployment.OneOfCapabilityKogitoAddOnProcessor;
 import org.kie.kogito.quarkus.common.deployment.KogitoBuildContextBuildItem;
+import org.kie.kogito.source.files.SourceFile;
 
 import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
@@ -62,7 +63,7 @@ class KogitoAddOnSourceFilesProcessor extends OneOfCapabilityKogitoAddOnProcesso
                 try (Stream<Path> walkedPaths = Files.walk(resourcePath)) {
                     walkedPaths.filter(this::isSourceFile)
                             .map(resourcePath::relativize)
-                            .map(Path::toString)
+                            .map(SourceFile::toPosixPath)
                             .forEach(sourceFiles::add);
                 }
             }

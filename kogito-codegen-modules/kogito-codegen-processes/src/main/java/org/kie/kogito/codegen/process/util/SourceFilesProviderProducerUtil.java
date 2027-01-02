@@ -28,6 +28,7 @@ import org.kie.kogito.codegen.api.context.KogitoBuildContext;
 import org.kie.kogito.codegen.process.DummyProcess;
 import org.kie.kogito.codegen.process.ProcessCodegenException;
 import org.kie.kogito.internal.process.runtime.KogitoWorkflowProcess;
+import org.kie.kogito.source.files.SourceFile;
 
 import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.body.ClassOrInterfaceDeclaration;
@@ -98,10 +99,12 @@ public class SourceFilesProviderProducerUtil {
 
         Path sourceFilePath = Path.of(resourcePath);
 
-        return Arrays.stream(context.getAppPaths().getResourcePaths())
+        Path relativePath = Arrays.stream(context.getAppPaths().getResourcePaths())
                 .filter(sourceFilePath::startsWith)
                 .findFirst()
-                .map(appPath -> appPath.relativize(sourceFilePath).toString())
-                .orElse(resourcePath);
+                .map(appPath -> appPath.relativize(sourceFilePath))
+                .orElse(sourceFilePath);
+
+        return SourceFile.toPosixPath(relativePath);
     }
 }
